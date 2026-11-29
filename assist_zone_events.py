@@ -22,6 +22,9 @@ import cv2, numpy as np
 # ------------------------------------------------------------------ configuration
 X_IN, X_OUT, DEPTH = 9.16, 29.0, 21.5          # zone: from 6-yd box edge to 5 m from touchline, 21.5 m deep
 MIN_FRAMES = 3                                  # consecutive processed frames inside to confirm an entry
+MARGIN = 0.75                                   # m: enter = 0.75 m inside the line, exit = 0.75 m outside (no jitter)
+REENTRY_S = 3.0                                 # same player leaving and re-entering within 3 s = same entry
+MEMORY_S = 4.0                                  # new track ID where a teammate just vanished = same player
 REANCHOR_EVERY = 10                             # processed frames between SIFT re-anchoring
 SMALL = 0.5                                     # scale for camera tracking
 TEAMS = {  # HSV ranges of the shirts (OpenCV H 0-179).  Adjust per match.
@@ -39,9 +42,10 @@ def make_zones(length):
     return z
 
 
-def zone_of(u, d, zones):
+def zone_of(u, d, zones, margin=0.0):
+    """margin > 0: must be that far inside; margin < 0: zone grown by |margin|."""
     for name, (u0, u1, d0, d1) in zones.items():
-        if u0 <= u <= u1 and d0 <= d <= d1:
+        if u0 + margin <= u <= u1 - margin and d0 + margin <= d <= d1 - margin:
             return name
     return None
 
@@ -221,12 +225,14 @@ def main():
     f0 = int(a.start * vfps); f1 = min(nframes, int(a.end * vfps)) if a.end else nframes
     cap.set(cv2.CAP_PROP_POS_FRAMES, f0)
 
+    import torch
+    print('GPU:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else
+          'NONE - running on CPU (very slow). In Kaggle: Settings -> Accelerator -> GPU T4', flush=True)
     model = YOLO(a.model); cam = CameraTracker(ref)
     writer = None
     team_votes = collections.defaultdict(collections.Counter)
-    inside_run = collections.Counter()       # (track, zone) -> consecutive frames inside
-    first_in = {}                            # (track, zone) -> (t, frame snapshot) of first inside frame
-    recent_exit = []                         # (t, zone, team, u, d) – to merge ID switches
+    state = {}                               # track -> dict(zone, cand, cnt, first, left)
+    memory = {}                              # track -> (zone, team, u, d, t) of confirmed occupants
     events = []
     last_check = -1e9; t_start = time.time(); fi = f0
 
@@ -248,6 +254,7 @@ def main():
         occupied = collections.defaultdict(list); now = {}
         if M is not None:
             I2W = np.linalg.inv(H0) @ M; W2I = np.linalg.inv(I2W)
+            cur_ids = set(ids.tolist())
             feet = project(I2W, [((b[0] + b[2]) / 2, b[3]) for b in boxes]) if len(boxes) else np.zeros((0, 2))
             for b, tid, (u, d) in zip(boxes, ids, feet):
                 if tid < 0:
@@ -255,40 +262,49 @@ def main():
                 if len(team_votes[tid]) == 0 or sum(team_votes[tid].values()) < 15:
                     team_votes[tid][team_of(img, b)] += 1
                 team = team_votes[tid].most_common(1)[0][0]
-                z = zone_of(u, d, zones)
-                for zz in zones:
-                    if zz != z and inside_run[(tid, zz)]:
-                        if inside_run[(tid, zz)] >= MIN_FRAMES:
-                            recent_exit.append((t, zz, team, u, d))
-                        inside_run[(tid, zz)] = 0; first_in.pop((tid, zz), None)
-                if z is None or team == 'other':
+                st = state.setdefault(tid, dict(zone=None, cand=None, cnt=0, first=None, left={}))
+                if st['zone']:                                     # confirmed inside: leave only when clearly out
+                    if zone_of(u, d, zones, -MARGIN) == st['zone'] and team != 'other':
+                        occupied[st['zone']].append(tid); now[tid] = st['zone']
+                        memory[tid] = (st['zone'], team, u, d, t)
+                    else:
+                        st['left'][st['zone']] = t; st['zone'] = None; st['cand'] = None; st['cnt'] = 0
                     continue
-                inside_run[(tid, z)] += 1
-                if inside_run[(tid, z)] == 1:
-                    first_in[(tid, z)] = (t, u, d, img.copy(), b, W2I)
-                if inside_run[(tid, z)] >= MIN_FRAMES:
-                    occupied[z].append(tid); now[tid] = z
-                if inside_run[(tid, z)] == MIN_FRAMES:
-                    t_in, u_in, d_in, snap, bsnap, w2i = first_in[(tid, z)]
-                    # same team re-appearing inside the same zone within 2 s close to where a track left = ID switch
-                    dup = any(z == zz and team == tt and 0 <= t_in - te <= 2 and math.hypot(u_in - ue, d_in - de) < 3
-                              for te, zz, tt, ue, de in recent_exit)
-                    if dup:
-                        continue
-                    n = len(events) + 1
-                    snap = draw_zones(snap, w2i, zones, {z: [tid]})
-                    x1, y1, x2, y2 = bsnap.astype(int)
-                    cv2.rectangle(snap, (x1 - 4, y1 - 4), (x2 + 4, y2 + 4), (0, 255, 255), 3)
-                    lab = f"#{n} {team.upper()} -> {z}  {fmt_t(t_in)}"
-                    cv2.putText(snap, lab, (30, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.3, (0, 0, 0), 6)
-                    cv2.putText(snap, lab, (30, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.3, (0, 255, 255), 2)
-                    fn = f"events/{n:04d}_{fmt_t(t_in).replace(':', '-')}_{z}_{team}.jpg"
-                    cv2.imwrite(os.path.join(a.out, fn), snap, [cv2.IMWRITE_JPEG_QUALITY, 85])
-                    ev = dict(n=n, time=fmt_t(t_in), seconds=round(t_in, 2), zone=z, team=team, track_id=int(tid),
-                              u_m=round(float(u_in), 1), d_m=round(float(d_in), 1), snapshot=fn)
-                    events.append(ev); cw.writerow(ev.values()); csvf.flush()
-                    print(f"ENTRY #{n}: {ev['time']}  {team:5s} -> {z}  (track {tid})", flush=True)
-            recent_exit = [e for e in recent_exit if t - e[0] < 3]
+                z = zone_of(u, d, zones, MARGIN)                   # must be clearly inside to start an entry
+                if z is None or team == 'other':
+                    st['cand'] = None; st['cnt'] = 0; continue
+                if st['cand'] != z:
+                    st['cand'] = z; st['cnt'] = 0; st['first'] = (t, u, d, img.copy(), b, W2I)
+                st['cnt'] += 1
+                if st['cnt'] < MIN_FRAMES:
+                    continue
+                st['zone'] = z; occupied[z].append(tid); now[tid] = z
+                t_in, u_in, d_in, snap, bsnap, w2i = st['first']
+                memory[tid] = (z, team, u, d, t)
+                # not a new entry if: the same track left this zone moments ago (boundary jitter), or a
+                # same-team occupant whose track just vanished was standing here (tracker gave a new ID)
+                if t_in - st['left'].get(z, -1e9) < REENTRY_S:
+                    continue
+                ghost = [k for k, (mz, mt, mu, md, mtime) in memory.items()
+                         if k != tid and k not in cur_ids and mz == z and mt == team and t - mtime < MEMORY_S
+                         and math.hypot(mu - u_in, md - d_in) < 5]
+                if ghost:
+                    for k in ghost: memory.pop(k, None)
+                    continue
+                n = len(events) + 1
+                snap = draw_zones(snap, w2i, zones, {z: [tid]})
+                x1, y1, x2, y2 = bsnap.astype(int)
+                cv2.rectangle(snap, (x1 - 4, y1 - 4), (x2 + 4, y2 + 4), (0, 255, 255), 3)
+                lab = f"#{n} {team.upper()} -> {z}  {fmt_t(t_in)}"
+                cv2.putText(snap, lab, (30, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.3, (0, 0, 0), 6)
+                cv2.putText(snap, lab, (30, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.3, (0, 255, 255), 2)
+                fn = f"events/{n:04d}_{fmt_t(t_in).replace(':', '-')}_{z}_{team}.jpg"
+                cv2.imwrite(os.path.join(a.out, fn), snap, [cv2.IMWRITE_JPEG_QUALITY, 85])
+                ev = dict(n=n, time=fmt_t(t_in), seconds=round(t_in, 2), zone=z, team=team, track_id=int(tid),
+                          u_m=round(float(u_in), 1), d_m=round(float(d_in), 1), snapshot=fn)
+                events.append(ev); cw.writerow(ev.values()); csvf.flush()
+                print(f"ENTRY #{n}: {ev['time']}  {team:5s} -> {z}  (track {tid})", flush=True)
+            memory ={k: v for k, v in memory.items() if t - v[4] < MEMORY_S}
             if t - last_check >= a.check_every:
                 chk = img.copy(); draw_pitch(chk, W2I, a.pitch_length); chk = draw_zones(chk, W2I, zones, {})
                 cv2.imwrite(os.path.join(a.out, 'calib_check', f"{fmt_t(t).replace(':', '-')}.jpg"), cv2.resize(chk, (960, 540)))
