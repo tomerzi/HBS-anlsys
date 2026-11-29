@@ -1,1 +1,4 @@
 yt-dlp[default]>=2026.11.23
+ultralytics>=8.3
+lap>=0.5.12
+opencv-python-headless

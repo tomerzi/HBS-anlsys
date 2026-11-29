@@ -34,3 +34,19 @@ python download_video.py "https://youtu.be/11EuFBSSIfk" --cookies-from-browser c
 
 > שים לב: GitHub חוסם קבצים מעל 100MB. כדי להעלות סרטון גדול לריפו צריך Git LFS:
 > `git lfs install && git lfs track "videos/*" && git add .gitattributes`
+
+## זיהוי כניסות ל-ASSIST ZONE (`assist_zone_events.py`)
+
+מזהה את הרגע שבו שחקן נכנס לאחד מאזורי ה-Assist (מקצה רחבת ה-5 ועד 5 מ' מקו האורך, 21.5 מ' לעומק) — גם כשהמצלמה של Veo זזה.
+
+- **עקיבת מצלמה**: מצלמת Veo קבועה ורק "מסתובבת" דיגיטלית, לכן כל פריים מתמפה לפריים הכיול (`calib/`) — optical flow בין פריימים + עיגון מחדש כל שנייה לבנק פריימי-מפתח שגדל אוטומטית.
+- **שחקנים**: YOLO + ByteTrack, קבוצה לפי צבע חולצה (`TEAMS` בראש הקובץ).
+- **פלט** (`--out`): `events.csv` (זמן, אזור, קבוצה, מיקום במטרים), תמונה לכל כניסה ב-`events/`, תמונות בדיקת כיול ב-`calib_check/`, ואופציונלית `annotated.mp4` (`--video-out`).
+- אזורים: `A-near`/`A-far` ליד השער שבפריים הכיול (near = הצד של המצלמה). עם `--pitch-length 105` נוספים גם `B-near`/`B-far` בשער השני.
+
+### Kaggle (GPU)
+```python
+!git clone -q -b claude/gifted-hypatia-1zxelx https://github.com/tomerzi/HBS-anlsys
+!pip install -q ultralytics lap
+!python HBS-anlsys/assist_zone_events.py /kaggle/working/game.mp4 --out /kaggle/working/assist_out --pitch-length 105
+```
