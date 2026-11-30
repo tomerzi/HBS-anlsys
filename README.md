@@ -50,3 +50,10 @@ python download_video.py "https://youtu.be/11EuFBSSIfk" --cookies-from-browser c
 !pip install -q ultralytics lap
 !python HBS-anlsys/assist_zone_events.py /kaggle/working/game.mp4 --out /kaggle/working/assist_out --pitch-length 105
 ```
+
+## שחקן עם כדור ב-ASSIST ZONE (`assist_ball_events.py`)
+1. **שלב 1 (מהיר, בלי GPU):** עוקב אחרי המצלמה ושומר רק את הקטעים שבהם רואים אזור Assist של שער A או B → `segments.csv`.
+2. **שלב 2:** בקטעים האלה מזהה שחקנים וכדור (כדורים מחוץ למגרש נזרקים). אירוע = הכדור בתוך האזור ושחקן במרחק ≤1.8 מ' ממנו → `events.csv`, תמונה ב-`events/`, קליפ מצויר ב-`clips/` (2 שניות לפני עד 3 אחרי).
+```python
+!python HBS-anlsys/assist_ball_events.py /kaggle/working/clip_10_12.mp4 --out /kaggle/working/ball_10_12
+```

@@ -57,7 +57,8 @@ S = np.diag([SMALL, SMALL, 1.0]); Si = np.linalg.inv(S)
 class CameraTracker:
     """Keeps M = (full-res pixel of current frame) -> (full-res pixel of reference frame)."""
 
-    def __init__(self, ref_img):
+    def __init__(self, ref_img, reanchor_every=REANCHOR_EVERY):
+        self.reanchor_every = reanchor_every
         self.sift = cv2.SIFT_create(2500)
         self.bf = cv2.BFMatcher()
         self.bank = []                     # keyframes: dict(kp, des, M, centre)
@@ -134,7 +135,7 @@ class CameraTracker:
                     if Hpc is not None and inl.sum() > 30:
                         self.M = self.M @ np.linalg.inv(Si @ Hpc @ S); ok = True
         self.since += 1
-        if not ok or self.since >= REANCHOR_EVERY:
+        if not ok or self.since >= self.reanchor_every:
             if self._reanchor(g, mask):
                 ok = True; self.since = 0
         if not ok:
