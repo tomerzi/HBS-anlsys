@@ -39,7 +39,7 @@ def main():
     n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)); dur = n / vfps
     f0 = int(a.start * vfps); f1 = int(min(a.end or dur, dur) * vfps)
     step = max(1, round(vfps / a.fps)); cap.set(cv2.CAP_PROP_POS_FRAMES, f0)
-    samples = []; fi = f0; t0 = time.time()
+    samples = []; seen = {}; fi = f0; t0 = time.time()
     while fi < f1:
         if not cap.grab():
             break
@@ -53,6 +53,8 @@ def main():
             if vis >= a.min_visible and vis > best_v:
                 goal, best_v = g, vis
         samples.append((t, goal if views else '?'))
+        if views:
+            seen[round(t, 1)] = {g: W2I for g, (_, W2I) in views.items()}   # for thumbnails
         if len(samples) % 900 == 0:
             done = (fi - f0) / max(1, f1 - f0); el = time.time() - t0
             print(f"[{fmt_t(t)}] {done:5.1%}  {mapper.stats()}  ETA {el / done * (1 - done) / 60:.0f} min", flush=True)
@@ -71,28 +73,28 @@ def main():
 
     # ---- outputs
     rows = []
+    print(f"scan done - cutting {len(segs)} clips ...", flush=True)
     for i, (s, e, g) in enumerate(segs, 1):
         name = f"{i:03d}_{fmt_t(s).replace(':', '-')[:-3]}_{g}"
         if not a.no_clips:
             subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', f'{s:.2f}', '-i', a.video, '-t', f'{e - s:.2f}',
                             '-c', 'copy', '-avoid_negative_ts', 'make_zero', os.path.join(a.out, 'clips', name + '.mp4')])
         rows.append([i, fmt_t(s), fmt_t(e), round(e - s, 1), g, round(s, 2), round(e, 2), f'clips/{name}.mp4', f'thumbs/{name}.jpg'])
-    # thumbnails: rerun the tracker cheaply around the middle of each stretch
-    for r in rows:   # thumbnails reuse the keyframe bank built while scanning (covers goal B too)
-
+    with open(os.path.join(a.out, 'segments.csv'), 'w', newline='') as f:   # saved before thumbnails
+        w = csv.writer(f); w.writerow(['n', 'start', 'end', 'seconds', 'goal', 'start_s', 'end_s', 'clip', 'thumb']); w.writerows(rows)
+    print(f"making {len(rows)} thumbnails ...", flush=True)
+    for r in rows:   # thumbnails use the camera position measured while scanning (no new search)
         tm = (r[5] + r[6]) / 2; cap.set(cv2.CAP_PROP_POS_FRAMES, int(tm * vfps)); ok, img = cap.read()
         if not ok:
             continue
-        mapper.reset()
-        for v in mapper.goals.values():
-            v['cam'].lost_retry = 1
-        img = draw_views(img, mapper.update(img, []), mapper, {}, pitch=True)
+        near = [k for k in seen if abs(k - tm) <= 0.4]
+        if near:
+            k = min(near, key=lambda k: abs(k - tm)); views = {g: (None, W) for g, W in seen[k].items()}
+            img = draw_views(img, views, mapper, {}, pitch=True)
         lab = f"#{r[0]}  goal {r[4]}  {r[1][:-3]} - {r[2][:-3]}"
         cv2.putText(img, lab, (30, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.4, (0, 0, 0), 7)
         cv2.putText(img, lab, (30, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.4, (0, 255, 255), 3)
         cv2.imwrite(os.path.join(a.out, r[8]), cv2.resize(img, (960, 540)), [cv2.IMWRITE_JPEG_QUALITY, 80])
-    with open(os.path.join(a.out, 'segments.csv'), 'w', newline='') as f:
-        w = csv.writer(f); w.writerow(['n', 'start', 'end', 'seconds', 'goal', 'start_s', 'end_s', 'clip', 'thumb']); w.writerows(rows)
 
     # ---- timeline image
     T0, T1 = a.start, max(t_last, a.start + 1); W, Hh = 1600, 120
