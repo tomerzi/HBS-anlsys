@@ -42,13 +42,13 @@ python download_video.py "https://youtu.be/11EuFBSSIfk" --cookies-from-browser c
 - **עקיבת מצלמה**: מצלמת Veo קבועה ורק "מסתובבת" דיגיטלית, לכן כל פריים מתמפה לפריים הכיול (`calib/`) — optical flow בין פריימים + עיגון מחדש כל שנייה לבנק פריימי-מפתח שגדל אוטומטית.
 - **שחקנים**: YOLO + ByteTrack, קבוצה לפי צבע חולצה (`TEAMS` בראש הקובץ).
 - **פלט** (`--out`): `events.csv` (זמן, אזור, קבוצה, מיקום במטרים), תמונה לכל כניסה ב-`events/`, תמונות בדיקת כיול ב-`calib_check/`, ואופציונלית `annotated.mp4` (`--video-out`).
-- אזורים: `A-near`/`A-far` ליד השער שבפריים הכיול (near = הצד של המצלמה). עם `--pitch-length 105` נוספים גם `B-near`/`B-far` בשער השני.
+- אזורים: `A-near`/`A-far` ליד השער שבפריים הכיול (near = הצד של המצלמה). `B-near`/`B-far` בשער השני (כיול נפרד: `calib/refB_frame.png`).
 
 ### Kaggle (GPU)
 ```python
 !git clone -q -b claude/gifted-hypatia-1zxelx https://github.com/tomerzi/HBS-anlsys
 !pip install -q ultralytics lap
-!python HBS-anlsys/assist_zone_events.py /kaggle/working/game.mp4 --out /kaggle/working/assist_out --pitch-length 105
+!python HBS-anlsys/assist_zone_events.py /kaggle/working/game.mp4 --out /kaggle/working/assist_out
 ```
 
 ## שחקן עם כדור ב-ASSIST ZONE (`assist_ball_events.py`)

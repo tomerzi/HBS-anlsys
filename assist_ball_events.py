@@ -11,7 +11,7 @@ Re-uses the calibration and camera tracker of assist_zone_events.py.
 """
 import argparse, collections, csv, math, os, time
 import cv2, numpy as np
-from assist_zone_events import (CameraTracker, make_zones, zone_of, project, draw_zones, draw_pitch,
+from assist_zone_events import (PitchMapper, zone_of, project, draw_zones, draw_pitch,
                                 fmt_t, team_of, TEAM_BGR)
 
 POSSESS_M = 1.8          # ball within this distance (m) of a player's feet = that player has it
@@ -22,9 +22,9 @@ BALL_HOLD_S = 0.6        # keep the last ball position this long when the ball i
 PRE_S, POST_S, MAX_CLIP_S = 2.0, 3.0, 15.0
 
 
-def pitch_box(length):
-    """u range and d range of the playing field (+1 m), used to drop spare balls / people off the pitch."""
-    return (-36.5, 35.5, -1.0, (length + 1.0) if length else 60.0)
+def pitch_box():
+    """u / d range of the playing field in a goal's coordinates (+~0.5 m), to drop spare balls / people off the pitch."""
+    return (-36.0, 34.8, -0.8, 60.0)
 
 
 def on_pitch(u, d, pb):
@@ -43,11 +43,13 @@ def zone_visible(W2I, zones, w, h):
 
 
 # ------------------------------------------------------------------ stage 1
-def find_segments(video, ref, H0, zones, start, end, fps, min_visible, pad):
+def find_segments(video, mapper, start, end, fps, min_visible, pad):
     cap = cv2.VideoCapture(video); vfps = cap.get(cv2.CAP_PROP_FPS) or 30
     n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)); f0 = int(start * vfps); f1 = min(n, int(end * vfps)) if end else n
     step = max(1, round(vfps / fps)); cap.set(cv2.CAP_PROP_POS_FRAMES, f0)
-    cam = CameraTracker(ref, reanchor_every=4)
+    for v in mapper.goals.values():
+        v['cam'].reanchor_every = 4
+    mapper.reset()
     hits = []; fi = f0; t0 = time.time()
     while fi < f1:
         if not cap.grab():
@@ -55,14 +57,11 @@ def find_segments(video, ref, H0, zones, start, end, fps, min_visible, pad):
         if (fi - f0) % step:
             fi += 1; continue
         _, img = cap.retrieve(); t = fi / vfps; fi += 1
-        M = cam.update(img, [])
-        goal = None
-        if M is not None:
-            W2I = np.linalg.inv(np.linalg.inv(H0) @ M)
-            vis = zone_visible(W2I, zones, img.shape[1], img.shape[0])
-            best = max(vis, key=vis.get)
-            if vis[best] >= min_visible:
-                goal = best[0]                          # 'A' or 'B'
+        goal = None; best_v = 0
+        for g, (_, W2I) in mapper.update(img, []).items():
+            vis = zone_visible(W2I, mapper.zones_of(g), img.shape[1], img.shape[0])
+            if max(vis.values()) >= min_visible and max(vis.values()) > best_v:
+                goal, best_v = g, max(vis.values())
         hits.append((t, goal))
         if len(hits) % 600 == 0:
             done = (fi - f0) / max(1, f1 - f0); el = time.time() - t0
@@ -105,7 +104,7 @@ class BallTracker:
         return None
 
 
-def annotate(img, W2I, zones, players, ball, trail, holder, length):
+def annotate(img, W2I, zones, players, ball, trail, holder):
     vis = draw_zones(img.copy(), W2I, zones, {holder[1]: [1]} if holder else {})
     for (x1, y1, x2, y2), tid, team in players:
         if holder and tid == holder[0]:
@@ -125,7 +124,6 @@ def main():
     ap.add_argument('video')
     ap.add_argument('--out', default='ball_out')
     ap.add_argument('--start', type=float, default=0); ap.add_argument('--end', type=float, default=None)
-    ap.add_argument('--pitch-length', type=float, default=0, help='metres; enables goal B')
     ap.add_argument('--scan-fps', type=float, default=3, help='stage 1 fps')
     ap.add_argument('--min-visible', type=float, default=0.35, help='part of a zone that must be on screen')
     ap.add_argument('--fps', type=float, default=10, help='stage 2 fps')
@@ -134,8 +132,8 @@ def main():
     a = ap.parse_args()
 
     here = os.path.dirname(os.path.abspath(__file__))
-    ref = cv2.imread(os.path.join(here, 'calib', 'ref_frame.png')); H0 = np.load(os.path.join(here, 'calib', 'ref_H.npy'))
-    zones = make_zones(a.pitch_length); pb = pitch_box(a.pitch_length)
+    mapper = PitchMapper(here); pb = pitch_box()
+    print('calibrated goals:', ', '.join(mapper.goals), flush=True)
     for d in ('events', 'clips'):
         os.makedirs(os.path.join(a.out, d), exist_ok=True)
     cap = cv2.VideoCapture(a.video); vfps = cap.get(cv2.CAP_PROP_FPS) or 30
@@ -144,10 +142,10 @@ def main():
 
     # ---------------- stage 1
     if a.skip_stage1:
-        segs = [(a.start, end, '?')]
+        segs = [(a.start, end, g) for g in mapper.goals]
     else:
         print('STAGE 1: finding the stretches where the camera shows an assist zone ...', flush=True)
-        segs = find_segments(a.video, ref, H0, zones, a.start, end, a.scan_fps, a.min_visible, pad=PRE_S + 1)
+        segs = find_segments(a.video, mapper, a.start, end, a.scan_fps, a.min_visible, pad=PRE_S + 1)
     with open(os.path.join(a.out, 'segments.csv'), 'w', newline='') as f:
         w = csv.writer(f); w.writerow(['start', 'end', 'goal', 'start_s', 'end_s'])
         for s0, s1, g in segs:
@@ -168,7 +166,9 @@ def main():
 
     for s0, s1, g in segs:
         model.predictor = None                         # fresh tracker per segment
-        cam = CameraTracker(ref); ball_tr = BallTracker()
+        mapper.reset(); ball_tr = BallTracker(); zones = mapper.zones_of(g)
+        for v in mapper.goals.values():
+            v['cam'].reanchor_every = 10
         team_votes = collections.defaultdict(collections.Counter)
         buf = collections.deque(maxlen=int(PRE_S * afps) + 1)
         trail = collections.deque(maxlen=int(1.5 * afps))
@@ -185,10 +185,10 @@ def main():
             bx = r.boxes.xyxy.cpu().numpy(); cl = r.boxes.cls.cpu().numpy().astype(int); cf = r.boxes.conf.cpu().numpy()
             ids = r.boxes.id.cpu().numpy().astype(int) if r.boxes.id is not None else np.full(len(bx), -1)
             pmask = (cl == 0) & (cf >= 0.15)
-            M = cam.update(img, bx[pmask])
-            if M is None:
+            views = mapper.update(img, bx[pmask])
+            if g not in views:
                 buf.append(None); continue
-            I2W = np.linalg.inv(H0) @ M; W2I = np.linalg.inv(I2W)
+            I2W, W2I = views[g]
             players = []; feet = []
             for b, tid in zip(bx[pmask], ids[pmask]):
                 u, d = project(I2W, [((b[0] + b[2]) / 2, b[3])])[0]
@@ -215,7 +215,7 @@ def main():
                         dist, tid, team = min(near)
                         if dist <= POSSESS_M:
                             holder = (tid, bz, team)
-            vis = annotate(img, W2I, zones, players, ball, trail, holder, a.pitch_length)
+            vis = annotate(img, W2I, zones, players, ball, trail, holder)
             cv2.putText(vis, fmt_t(t), (30, 50), cv2.FONT_HERSHEY_SIMPLEX, 1.1, (0, 0, 0), 5)
             cv2.putText(vis, fmt_t(t), (30, 50), cv2.FONT_HERSHEY_SIMPLEX, 1.1, (255, 255, 255), 2)
 

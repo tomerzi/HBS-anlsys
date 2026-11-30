@@ -34,12 +34,10 @@ TEAMS = {  # HSV ranges of the shirts (OpenCV H 0-179).  Adjust per match.
 TEAM_BGR = {'red': (60, 60, 235), 'green': (80, 200, 60), 'other': (200, 200, 200)}
 
 
-def make_zones(length):
-    z = {'A-far': (-X_OUT, -X_IN, 0, DEPTH), 'A-near': (X_IN, X_OUT, 0, DEPTH)}
-    if length:
-        z.update({'B-far': (-X_OUT, -X_IN, length - DEPTH, length),
-                  'B-near': (X_IN, X_OUT, length - DEPTH, length)})
-    return z
+def make_zones(goal):
+    """Zones of one goal in that goal's own pitch coordinates (u along its goal line, + = camera side;
+    d = metres from its goal line into the field)."""
+    return {f'{goal}-far': (-X_OUT, -X_IN, 0, DEPTH), f'{goal}-near': (X_IN, X_OUT, 0, DEPTH)}
 
 
 def zone_of(u, d, zones, margin=0.0):
@@ -57,8 +55,8 @@ S = np.diag([SMALL, SMALL, 1.0]); Si = np.linalg.inv(S)
 class CameraTracker:
     """Keeps M = (full-res pixel of current frame) -> (full-res pixel of reference frame)."""
 
-    def __init__(self, ref_img, reanchor_every=REANCHOR_EVERY):
-        self.reanchor_every = reanchor_every
+    def __init__(self, ref_img, reanchor_every=REANCHOR_EVERY, lost_retry=3):
+        self.reanchor_every = reanchor_every; self.lost_retry = lost_retry
         self.sift = cv2.SIFT_create(2500)
         self.bf = cv2.BFMatcher()
         self.bank = []                     # keyframes: dict(kp, des, M, centre)
@@ -124,6 +122,8 @@ class CameraTracker:
     def update(self, img, boxes):
         """Returns M (frame -> ref pixels) or None if the camera position is unknown."""
         g = self._small(img); mask = self._mask(g, boxes)
+        if self.M is None and self.lost % self.lost_retry:      # lost: only retry every few frames (cheap)
+            self.lost += 1; self.prev = (g, mask); return None
         ok = False
         if self.M is not None and self.prev is not None:
             p0 = cv2.goodFeaturesToTrack(self.prev[0], 400, 0.01, 8, mask=self.prev[1])
@@ -142,6 +142,61 @@ class CameraTracker:
             self.M = None; self.lost += 1
         self.prev = (g, mask)
         return self.M
+
+
+class PitchMapper:
+    """One CameraTracker per calibrated goal (calib/ref_frame.png = goal A, calib/refB_frame.png = goal B).
+    update() returns the goals whose calibration is valid for this frame: {goal: (I2W, W2I)}."""
+
+    def __init__(self, here, reanchor_every=REANCHOR_EVERY):
+        self.goals = {}
+        for g, img_name, h_name in (('A', 'ref_frame.png', 'ref_H.npy'), ('B', 'refB_frame.png', 'refB_H.npy')):
+            fi, fh = os.path.join(here, 'calib', img_name), os.path.join(here, 'calib', h_name)
+            if os.path.exists(fi) and os.path.exists(fh):
+                self.goals[g] = dict(cam=CameraTracker(cv2.imread(fi), reanchor_every), H=np.load(fh))
+        self.zones = {}
+        for g in self.goals:
+            self.zones.update(make_zones(g))
+
+    def update(self, img, boxes):
+        out = {}
+        for g, v in self.goals.items():
+            M = v['cam'].update(img, boxes)
+            if M is not None:
+                I2W = np.linalg.inv(v['H']) @ M
+                out[g] = (I2W, np.linalg.inv(I2W))
+        return out
+
+    def reset(self):
+        for v in self.goals.values():
+            v['cam'].M = None; v['cam'].prev = None; v['cam'].lost = 0
+
+    def stats(self):
+        return ' '.join(f"{g}:keys={v['cam'].bank.__len__()},lost={v['cam'].lost}" for g, v in self.goals.items())
+
+    def zones_of(self, g):
+        return {k: v for k, v in self.zones.items() if k.startswith(g + '-')}
+
+
+def locate(views, mapper, pts, margin=0.0):
+    """For image points -> list of (zone or None, goal, u, d). u, d in the coordinates of the goal used."""
+    res = [(None, None, np.nan, np.nan)] * len(pts)
+    for g, (I2W, _) in views.items():
+        w = project(I2W, pts) if len(pts) else np.zeros((0, 2))
+        zs = mapper.zones_of(g)
+        for i, (u, d) in enumerate(w):
+            z = zone_of(u, d, zs, margin)
+            if res[i][0] is None and (z or res[i][1] is None):
+                res[i] = (z, g, float(u), float(d))
+    return res
+
+
+def draw_views(img, views, mapper, occupied, pitch=False):
+    for g, (_, W2I) in views.items():
+        if pitch:
+            draw_pitch(img, W2I)
+        img = draw_zones(img, W2I, mapper.zones_of(g), occupied)
+    return img
 
 
 # ------------------------------------------------------------------ helpers
@@ -180,13 +235,9 @@ def draw_zones(img, W2I, zones, occupied):
     return cv2.addWeighted(ov, .35, img, .65, 0)
 
 
-def draw_pitch(img, W2I, length):
+def draw_pitch(img, W2I, length=0):
     lines = [((-40, 0), (40, 0)), ((-20.16, 0), (-20.16, 16.5)), ((-20.16, 16.5), (20.16, 16.5)), ((20.16, 16.5), (20.16, 0)),
              ((-9.16, 0), (-9.16, 5.5)), ((-9.16, 5.5), (9.16, 5.5)), ((9.16, 5.5), (9.16, 0))]
-    if length:
-        L = length
-        lines += [((-40, L), (40, L)), ((-40, L / 2), (40, L / 2)), ((-20.16, L), (-20.16, L - 16.5)), ((-20.16, L - 16.5), (20.16, L - 16.5)),
-                  ((20.16, L - 16.5), (20.16, L)), ((-9.16, L), (-9.16, L - 5.5)), ((-9.16, L - 5.5), (9.16, L - 5.5)), ((9.16, L - 5.5), (9.16, L))]
     for p, q in lines:
         pts = project(W2I, [(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t) for t in np.linspace(0, 1, 50)])
         if np.isfinite(pts).all() and np.abs(pts).max() < 20000:
@@ -205,7 +256,6 @@ def main():
     ap.add_argument('--fps', type=float, default=10, help='frames per second to analyse')
     ap.add_argument('--start', type=float, default=0, help='start time (s)')
     ap.add_argument('--end', type=float, default=None, help='end time (s)')
-    ap.add_argument('--pitch-length', type=float, default=0, help='metres; enables zones at the far goal (B)')
     ap.add_argument('--model', default='yolo11m.pt')
     ap.add_argument('--imgsz', type=int, default=1600)
     ap.add_argument('--video-out', action='store_true', help='also write an annotated video')
@@ -214,9 +264,8 @@ def main():
 
     from ultralytics import YOLO
     here = os.path.dirname(os.path.abspath(__file__))
-    ref = cv2.imread(os.path.join(here, 'calib', 'ref_frame.png'))
-    H0 = np.load(os.path.join(here, 'calib', 'ref_H.npy'))           # world -> ref pixels
-    zones = make_zones(a.pitch_length)
+    mapper = PitchMapper(here); zones = mapper.zones
+    print('calibrated goals:', ', '.join(mapper.goals), flush=True)
     os.makedirs(os.path.join(a.out, 'events'), exist_ok=True); os.makedirs(os.path.join(a.out, 'calib_check'), exist_ok=True)
 
     cap = cv2.VideoCapture(a.video)
@@ -229,7 +278,7 @@ def main():
     import torch
     print('GPU:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else
           'NONE - running on CPU (very slow). In Kaggle: Settings -> Accelerator -> GPU T4', flush=True)
-    model = YOLO(a.model); cam = CameraTracker(ref)
+    model = YOLO(a.model)
     writer = None
     team_votes = collections.defaultdict(collections.Counter)
     state = {}                               # track -> dict(zone, cand, cnt, first, left)
@@ -251,13 +300,13 @@ def main():
         boxes = r.boxes.xyxy.cpu().numpy()
         ids = r.boxes.id.cpu().numpy().astype(int) if r.boxes.id is not None else np.full(len(boxes), -1)
 
-        M = cam.update(img, boxes)
+        views = mapper.update(img, boxes)
         occupied = collections.defaultdict(list); now = {}
-        if M is not None:
-            I2W = np.linalg.inv(H0) @ M; W2I = np.linalg.inv(I2W)
+        if views:
             cur_ids = set(ids.tolist())
-            feet = project(I2W, [((b[0] + b[2]) / 2, b[3]) for b in boxes]) if len(boxes) else np.zeros((0, 2))
-            for b, tid, (u, d) in zip(boxes, ids, feet):
+            fpts = [((b[0] + b[2]) / 2, b[3]) for b in boxes]
+            loc_in, loc_hold = locate(views, mapper, fpts, MARGIN), locate(views, mapper, fpts, -MARGIN)
+            for b, tid, (z_in, _, u, d), (z_hold, _, _, _) in zip(boxes, ids, loc_in, loc_hold):
                 if tid < 0:
                     continue
                 if len(team_votes[tid]) == 0 or sum(team_votes[tid].values()) < 15:
@@ -265,17 +314,17 @@ def main():
                 team = team_votes[tid].most_common(1)[0][0]
                 st = state.setdefault(tid, dict(zone=None, cand=None, cnt=0, first=None, left={}))
                 if st['zone']:                                     # confirmed inside: leave only when clearly out
-                    if zone_of(u, d, zones, -MARGIN) == st['zone'] and team != 'other':
+                    if z_hold == st['zone'] and team != 'other':
                         occupied[st['zone']].append(tid); now[tid] = st['zone']
                         memory[tid] = (st['zone'], team, u, d, t)
                     else:
                         st['left'][st['zone']] = t; st['zone'] = None; st['cand'] = None; st['cnt'] = 0
                     continue
-                z = zone_of(u, d, zones, MARGIN)                   # must be clearly inside to start an entry
+                z = z_in                                           # must be clearly inside to start an entry
                 if z is None or team == 'other':
                     st['cand'] = None; st['cnt'] = 0; continue
                 if st['cand'] != z:
-                    st['cand'] = z; st['cnt'] = 0; st['first'] = (t, u, d, img.copy(), b, W2I)
+                    st['cand'] = z; st['cnt'] = 0; st['first'] = (t, u, d, img.copy(), b, views)
                 st['cnt'] += 1
                 if st['cnt'] < MIN_FRAMES:
                     continue
@@ -293,7 +342,7 @@ def main():
                     for k in ghost: memory.pop(k, None)
                     continue
                 n = len(events) + 1
-                snap = draw_zones(snap, w2i, zones, {z: [tid]})
+                snap = draw_views(snap, w2i, mapper, {z: [tid]})
                 x1, y1, x2, y2 = bsnap.astype(int)
                 cv2.rectangle(snap, (x1 - 4, y1 - 4), (x2 + 4, y2 + 4), (0, 255, 255), 3)
                 lab = f"#{n} {team.upper()} -> {z}  {fmt_t(t_in)}"
@@ -307,14 +356,14 @@ def main():
                 print(f"ENTRY #{n}: {ev['time']}  {team:5s} -> {z}  (track {tid})", flush=True)
             memory ={k: v for k, v in memory.items() if t - v[4] < MEMORY_S}
             if t - last_check >= a.check_every:
-                chk = img.copy(); draw_pitch(chk, W2I, a.pitch_length); chk = draw_zones(chk, W2I, zones, {})
+                chk = draw_views(img.copy(), views, mapper, {}, pitch=True)
                 cv2.imwrite(os.path.join(a.out, 'calib_check', f"{fmt_t(t).replace(':', '-')}.jpg"), cv2.resize(chk, (960, 540)))
                 last_check = t
 
         if a.video_out:
             vis = img
-            if M is not None:
-                vis = draw_zones(img.copy(), W2I, zones, occupied)
+            if views:
+                vis = draw_views(img.copy(), views, mapper, occupied)
                 for b, tid in zip(boxes, ids):
                     if tid in now:
                         x1, y1, x2, y2 = b.astype(int)
@@ -340,7 +389,7 @@ def main():
         done = (fi - f0) / max(1, f1 - f0)
         if (fi - f0) // step % 300 == 0:
             el = time.time() - t_start
-            print(f"[{fmt_t(t)}] {done:5.1%}  events={len(events)}  keyframes={len(cam.bank)}  lost={cam.lost}  "
+            print(f"[{fmt_t(t)}] {done:5.1%}  events={len(events)}  {mapper.stats()}  "
                   f"ETA {el / max(done, 1e-6) * (1 - done) / 60:.0f} min", flush=True)
 
     csvf.close()

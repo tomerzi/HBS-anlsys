@@ -2,8 +2,8 @@
 """Find every stretch of a match where the (moving) Veo camera shows a goal area, and cut each one out.
 
 Follows the camera only (no player detection, no GPU) at a few frames per second:
-  goal A  = an assist zone of goal A (the goal of calib/ref_frame.png) is on screen
-  goal B  = the camera looks deep into the other half (centre of the picture beyond ~62 % of the length)
+  goal A / goal B = an assist zone of that goal is on screen.  Each goal has its own calibration
+  (calib/ref_frame.png = goal A, calib/refB_frame.png = goal B), so both are checked exactly.
 
 Outputs in --out:
   segments.csv          start / end / goal of every stretch
@@ -13,7 +13,7 @@ Outputs in --out:
 """
 import argparse, csv, os, subprocess, time
 import cv2, numpy as np
-from assist_zone_events import CameraTracker, make_zones, project, draw_zones, draw_pitch, fmt_t
+from assist_zone_events import PitchMapper, draw_views, fmt_t
 from assist_ball_events import zone_visible
 
 
@@ -23,17 +23,15 @@ def main():
     ap.add_argument('--out', default='goal_views')
     ap.add_argument('--start', type=float, default=0); ap.add_argument('--end', type=float, default=None)
     ap.add_argument('--fps', type=float, default=3, help='frames per second to look at')
-    ap.add_argument('--pitch-length', type=float, default=100, help='metres (approximate is fine)')
     ap.add_argument('--min-visible', type=float, default=0.35, help='part of a goal-A zone that must be on screen')
-    ap.add_argument('--b-depth', type=float, default=0.62, help='goal B view: picture centre beyond this part of the length')
     ap.add_argument('--pad', type=float, default=2.0, help='seconds added before/after each stretch')
     ap.add_argument('--min-len', type=float, default=3.0, help='drop stretches shorter than this (s)')
     ap.add_argument('--no-clips', action='store_true')
     a = ap.parse_args()
 
     here = os.path.dirname(os.path.abspath(__file__))
-    ref = cv2.imread(os.path.join(here, 'calib', 'ref_frame.png')); H0 = np.load(os.path.join(here, 'calib', 'ref_H.npy'))
-    L = a.pitch_length; zones = make_zones(L); zones_a = {k: v for k, v in zones.items() if k.startswith('A')}
+    mapper = PitchMapper(here, reanchor_every=4)
+    print('calibrated goals:', ', '.join(mapper.goals), flush=True)
     for d in ('clips', 'thumbs'):
         os.makedirs(os.path.join(a.out, d), exist_ok=True)
 
@@ -41,7 +39,6 @@ def main():
     n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)); dur = n / vfps
     f0 = int(a.start * vfps); f1 = int(min(a.end or dur, dur) * vfps)
     step = max(1, round(vfps / a.fps)); cap.set(cv2.CAP_PROP_POS_FRAMES, f0)
-    cam = CameraTracker(ref, reanchor_every=4)
     samples = []; fi = f0; t0 = time.time()
     while fi < f1:
         if not cap.grab():
@@ -49,21 +46,16 @@ def main():
         if (fi - f0) % step:
             fi += 1; continue
         _, img = cap.retrieve(); t = fi / vfps; fi += 1
-        M = cam.update(img, [])
-        goal = None
-        if M is not None:
-            I2W = np.linalg.inv(H0) @ M; W2I = np.linalg.inv(I2W)
-            h, w = img.shape[:2]
-            vis = zone_visible(W2I, zones_a, w, h)
-            u, d = project(I2W, [(w / 2, h * 0.6)])[0]
-            if max(vis.values()) >= a.min_visible:
-                goal = 'A'
-            elif np.isfinite(d) and d > a.b_depth * L and abs(u) < 45:
-                goal = 'B'
-        samples.append((t, goal if M is not None else '?'))
+        views = mapper.update(img, [])
+        goal = None; best_v = 0
+        for g, (_, W2I) in views.items():
+            vis = max(zone_visible(W2I, mapper.zones_of(g), img.shape[1], img.shape[0]).values())
+            if vis >= a.min_visible and vis > best_v:
+                goal, best_v = g, vis
+        samples.append((t, goal if views else '?'))
         if len(samples) % 900 == 0:
             done = (fi - f0) / max(1, f1 - f0); el = time.time() - t0
-            print(f"[{fmt_t(t)}] {done:5.1%}  keyframes={len(cam.bank)} lost={cam.lost}  ETA {el / done * (1 - done) / 60:.0f} min", flush=True)
+            print(f"[{fmt_t(t)}] {done:5.1%}  {mapper.stats()}  ETA {el / done * (1 - done) / 60:.0f} min", flush=True)
 
     # ---- samples -> stretches (bridge gaps shorter than 2*pad, drop very short ones)
     segs = []
@@ -91,9 +83,10 @@ def main():
         tm = (r[5] + r[6]) / 2; cap.set(cv2.CAP_PROP_POS_FRAMES, int(tm * vfps)); ok, img = cap.read()
         if not ok:
             continue
-        cam.M = None; cam.prev = None; M = cam.update(img, [])
-        if M is not None:
-            W2I = np.linalg.inv(np.linalg.inv(H0) @ M); draw_pitch(img, W2I, L); img = draw_zones(img, W2I, zones, {})
+        mapper.reset()
+        for v in mapper.goals.values():
+            v['cam'].lost_retry = 1
+        img = draw_views(img, mapper.update(img, []), mapper, {}, pitch=True)
         lab = f"#{r[0]}  goal {r[4]}  {r[1][:-3]} - {r[2][:-3]}"
         cv2.putText(img, lab, (30, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.4, (0, 0, 0), 7)
         cv2.putText(img, lab, (30, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.4, (0, 255, 255), 3)
@@ -113,7 +106,7 @@ def main():
         x = int((m * 60 - T0) / (T1 - T0) * (W - 1))
         if 0 <= x < W:
             cv2.line(tl, (x, 90), (x, 100), (0, 0, 0), 1); cv2.putText(tl, f"{m}'", (x + 2, 114), 0, .45, (0, 0, 0), 1)
-    cv2.putText(tl, 'goal A (orange)   goal B (green)   camera unknown (grey)', (10, 20), 0, .55, (0, 0, 0), 1)
+    cv2.putText(tl, 'goal A (orange)   goal B (green)   no goal calibration fits (grey)', (10, 20), 0, .55, (0, 0, 0), 1)
     cv2.imwrite(os.path.join(a.out, 'timeline.png'), tl)
 
     tot = {g: sum(r[3] for r in rows if r[4] == g) for g in 'AB'}
