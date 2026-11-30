@@ -15,7 +15,8 @@ Outputs in --out:
 import argparse, csv, os, subprocess, time
 import cv2, numpy as np
 from assist_zone_events import PitchMapper, draw_views, fmt_t
-from assist_ball_events import goal_in_view, FOCUS_MAX_D
+from assist_ball_events import goal_in_view, zone_visible, FOCUS_MAX_D
+from assist_zone_events import project
 
 
 def main():
@@ -30,33 +31,57 @@ def main():
     ap.add_argument('--pad', type=float, default=2.0, help='seconds added before/after each stretch')
     ap.add_argument('--min-len', type=float, default=3.0, help='drop stretches shorter than this (s)')
     ap.add_argument('--no-clips', action='store_true')
+    ap.add_argument('--missed-every', type=float, default=20, help='s between pictures on the "not selected" sheets')
     a = ap.parse_args()
 
     here = os.path.dirname(os.path.abspath(__file__))
     mapper = PitchMapper(here, reanchor_every=4)
     print('calibrated goals:', ', '.join(mapper.goals), flush=True)
-    for d in ('clips', 'thumbs'):
+    for d in ('clips', 'thumbs', 'sheets'):
         os.makedirs(os.path.join(a.out, d), exist_ok=True)
 
     cap = cv2.VideoCapture(a.video); vfps = cap.get(cv2.CAP_PROP_FPS) or 30
     n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)); dur = n / vfps
     f0 = int(a.start * vfps); f1 = int(min(a.end or dur, dur) * vfps)
     step = max(1, round(vfps / a.fps)); cap.set(cv2.CAP_PROP_POS_FRAMES, f0)
-    samples = []; seen = {}; fi = f0; t0 = time.time()
-    while fi < f1:
-        if not cap.grab():
-            break
-        if (fi - f0) % step:
-            fi += 1; continue
-        _, img = cap.retrieve(); t = fi / vfps; fi += 1
-        views = mapper.update(img, [])
-        goal = goal_in_view(views, mapper, img.shape[1], img.shape[0], a.min_visible, a.max_focus)
-        samples.append((t, goal if views else '?'))
-        if views:
-            seen[round(t, 1)] = {g: W2I for g, (_, W2I) in views.items()}   # for thumbnails
-        if len(samples) % 900 == 0:
-            done = (fi - f0) / max(1, f1 - f0); el = time.time() - t0
-            print(f"[{fmt_t(t)}] {done:5.1%}  {mapper.stats()}  ETA {el / done * (1 - done) / 60:.0f} min", flush=True)
+    def scan(fa, fb, report=True):
+        """Look at frames fa..fb; returns samples [(t, goal or None or '?')], seen {t: {goal: W2I}}, info {t: text}."""
+        cap.set(cv2.CAP_PROP_POS_FRAMES, fa); fi = fa; t0 = time.time()
+        smp, sn, inf = [], {}, {}
+        while fi < fb:
+            if not cap.grab():
+                break
+            if (fi - fa) % step:
+                fi += 1; continue
+            _, img = cap.retrieve(); t = fi / vfps; fi += 1
+            views = mapper.update(img, [])
+            h, w = img.shape[:2]
+            goal = goal_in_view(views, mapper, w, h, a.min_visible, a.max_focus)
+            smp.append((t, goal if views else '?'))
+            if views:
+                k = round(t, 1); sn[k] = {g: W2I for g, (_, W2I) in views.items()}
+                parts = []
+                for g, (I2W, W2I) in views.items():
+                    vis = max(zone_visible(W2I, mapper.zones_of(g), w, h).values())
+                    u, d = project(I2W, [(w / 2, h * 0.55)])[0]
+                    parts.append(f"{g}: zone {vis:.0%}, aim {d:.0f}m" if np.isfinite(d) and abs(d) < 500 else f"{g}: zone {vis:.0%}")
+                inf[k] = ' | '.join(parts)
+            if report and len(smp) % 900 == 0:
+                done = (fi - fa) / max(1, fb - fa); el = time.time() - t0
+                print(f"[{fmt_t(t)}] {done:5.1%}  {mapper.stats()}  ETA {el / done * (1 - done) / 60:.0f} min", flush=True)
+        return smp, sn, inf
+
+    samples, seen, info = scan(f0, f1)
+    # the trackers only lock once the camera passes a calibrated view; now that the keyframe bank covers the
+    # pitch, look again at the start that was missed
+    first_ok = next((t for t, g in samples if g != '?'), None)
+    if first_ok is not None and first_ok - a.start > 1:
+        print(f"re-checking the first {fmt_t(first_ok - a.start)} with the learned camera views ...", flush=True)
+        mapper.reset()
+        for v in mapper.goals.values():
+            v['cam'].lost_retry = 1
+        s2, sn2, in2 = scan(f0, int(first_ok * vfps), report=False)
+        samples = s2 + [x for x in samples if x[0] >= first_ok]; seen.update(sn2); info.update(in2)
 
     # ---- samples -> stretches (bridge gaps shorter than 2*pad, drop very short ones)
     segs = []
@@ -94,6 +119,38 @@ def main():
         cv2.putText(img, lab, (30, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.4, (0, 0, 0), 7)
         cv2.putText(img, lab, (30, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.4, (0, 255, 255), 3)
         cv2.imwrite(os.path.join(a.out, r[8]), cv2.resize(img, (960, 540)), [cv2.IMWRITE_JPEG_QUALITY, 80])
+
+    # ---- contact sheets: everything selected, and a picture every N s of what was NOT selected
+    def sheets(items, prefix):
+        for k in range(0, len(items), 30):
+            tiles = []
+            for lab, im in items[k:k + 30]:
+                tl_ = cv2.resize(im, (320, 180))
+                for i, line in enumerate(lab.split('\n')):
+                    cv2.putText(tl_, line, (4, 14 + 14 * i), 0, .38, (0, 0, 0), 3); cv2.putText(tl_, line, (4, 14 + 14 * i), 0, .38, (0, 255, 255), 1)
+                tiles.append(tl_)
+            tiles += [np.zeros((180, 320, 3), np.uint8)] * (30 - len(tiles))
+            sheet = np.vstack([np.hstack(tiles[r * 6:(r + 1) * 6]) for r in range(5)])
+            cv2.imwrite(os.path.join(a.out, 'sheets', f'{prefix}_{k // 30 + 1}.jpg'), sheet, [cv2.IMWRITE_JPEG_QUALITY, 85])
+
+    sheets([(f"#{r[0]} goal {r[4]} {r[1][:-3]}", cv2.imread(os.path.join(a.out, r[8]))) for r in rows
+            if os.path.exists(os.path.join(a.out, r[8]))], 'selected')
+    missed = []
+    tt = a.start
+    while tt < t_last:
+        if not any(s0 <= tt <= s1 for s0, s1, _ in segs):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(tt * vfps)); ok, img = cap.read()
+            if ok:
+                near = [k for k in seen if abs(k - tt) <= 0.4]
+                why = 'camera position unknown'
+                if near:
+                    k = min(near, key=lambda k: abs(k - tt))
+                    img = draw_views(img, {g: (None, W) for g, W in seen[k].items()}, mapper, {}, pitch=True)
+                    why = info.get(k, '')
+                missed.append((f"{fmt_t(tt)[:-3]}\n{why}", img))
+        tt += a.missed_every
+    print(f"making sheets: {len(rows)} selected, {len(missed)} not-selected pictures ...", flush=True)
+    sheets(missed, 'not_selected')
 
     # ---- timeline image
     T0, T1 = a.start, max(t_last, a.start + 1); W, Hh = 1600, 120
