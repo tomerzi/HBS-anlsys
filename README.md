@@ -57,3 +57,7 @@ python download_video.py "https://youtu.be/11EuFBSSIfk" --cookies-from-browser c
 ```python
 !python HBS-anlsys/assist_ball_events.py /kaggle/working/clip_10_12.mp4 --out /kaggle/working/ball_10_12
 ```
+
+## תוצאות: קטעי השערים במשחק (`results/goal_views_full_match.csv`)
+סריקה מלאה עם `find_goal_views.py` (כיול ישיר של שני השערים): 134 קטעים — שער A 41.4 דק', שער B 23.7 דק'.
+קטעים שסומנו `halftime (warm-up)` הם חימום במחצית (בערך 0:48:30–1:01:30) ולא משחק.
