@@ -42,6 +42,20 @@ def zone_visible(W2I, zones, w, h):
     return out
 
 
+FOCUS_MAX_D = 32.0       # m: the centre of the picture (Veo follows the ball) must be this close to the goal line
+
+
+def goal_in_view(views, mapper, w, h, min_visible, max_focus=FOCUS_MAX_D):
+    """Goal whose assist zone is on screen AND where the camera is aimed (picture centre near that goal)."""
+    best, bv = None, 0
+    for g, (I2W, W2I) in views.items():
+        vis = max(zone_visible(W2I, mapper.zones_of(g), w, h).values())
+        u, d = project(I2W, [(w / 2, h * 0.55)])[0]
+        if vis >= min_visible and np.isfinite(d) and -3 <= d <= max_focus and abs(u) <= 42 and vis > bv:
+            best, bv = g, vis
+    return best
+
+
 # ------------------------------------------------------------------ stage 1
 def find_segments(video, mapper, start, end, fps, min_visible, pad):
     cap = cv2.VideoCapture(video); vfps = cap.get(cv2.CAP_PROP_FPS) or 30
@@ -57,11 +71,7 @@ def find_segments(video, mapper, start, end, fps, min_visible, pad):
         if (fi - f0) % step:
             fi += 1; continue
         _, img = cap.retrieve(); t = fi / vfps; fi += 1
-        goal = None; best_v = 0
-        for g, (_, W2I) in mapper.update(img, []).items():
-            vis = zone_visible(W2I, mapper.zones_of(g), img.shape[1], img.shape[0])
-            if max(vis.values()) >= min_visible and max(vis.values()) > best_v:
-                goal, best_v = g, max(vis.values())
+        goal = goal_in_view(mapper.update(img, []), mapper, img.shape[1], img.shape[0], min_visible)
         hits.append((t, goal))
         if len(hits) % 600 == 0:
             done = (fi - f0) / max(1, f1 - f0); el = time.time() - t0

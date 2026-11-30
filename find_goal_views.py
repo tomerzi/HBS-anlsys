@@ -2,7 +2,8 @@
 """Find every stretch of a match where the (moving) Veo camera shows a goal area, and cut each one out.
 
 Follows the camera only (no player detection, no GPU) at a few frames per second:
-  goal A / goal B = an assist zone of that goal is on screen.  Each goal has its own calibration
+  goal A / goal B = an assist zone of that goal is on screen AND the camera is aimed near that goal
+                    (Veo follows the ball, so midfield play with a zone at the edge of the picture is skipped).  Each goal has its own calibration
   (calib/ref_frame.png = goal A, calib/refB_frame.png = goal B), so both are checked exactly.
 
 Outputs in --out:
@@ -14,7 +15,7 @@ Outputs in --out:
 import argparse, csv, os, subprocess, time
 import cv2, numpy as np
 from assist_zone_events import PitchMapper, draw_views, fmt_t
-from assist_ball_events import zone_visible
+from assist_ball_events import goal_in_view, FOCUS_MAX_D
 
 
 def main():
@@ -24,6 +25,8 @@ def main():
     ap.add_argument('--start', type=float, default=0); ap.add_argument('--end', type=float, default=None)
     ap.add_argument('--fps', type=float, default=3, help='frames per second to look at')
     ap.add_argument('--min-visible', type=float, default=0.35, help='part of a goal-A zone that must be on screen')
+    ap.add_argument('--max-focus', type=float, default=FOCUS_MAX_D,
+                    help='m: picture centre (where Veo aims = the ball) at most this far from the goal line')
     ap.add_argument('--pad', type=float, default=2.0, help='seconds added before/after each stretch')
     ap.add_argument('--min-len', type=float, default=3.0, help='drop stretches shorter than this (s)')
     ap.add_argument('--no-clips', action='store_true')
@@ -47,11 +50,7 @@ def main():
             fi += 1; continue
         _, img = cap.retrieve(); t = fi / vfps; fi += 1
         views = mapper.update(img, [])
-        goal = None; best_v = 0
-        for g, (_, W2I) in views.items():
-            vis = max(zone_visible(W2I, mapper.zones_of(g), img.shape[1], img.shape[0]).values())
-            if vis >= a.min_visible and vis > best_v:
-                goal, best_v = g, vis
+        goal = goal_in_view(views, mapper, img.shape[1], img.shape[0], a.min_visible, a.max_focus)
         samples.append((t, goal if views else '?'))
         if views:
             seen[round(t, 1)] = {g: W2I for g, (_, W2I) in views.items()}   # for thumbnails
