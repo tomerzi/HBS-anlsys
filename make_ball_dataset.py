@@ -11,7 +11,7 @@ to be corrected by hand: delete wrong boxes, fix / add the real ball, leave the 
 
 Output: <out>/images/*.jpg, <out>/labels/*.txt, <out>/data.yaml, <out>/split.csv
 """
-import argparse, csv, os, random
+import argparse, csv, os, random, subprocess
 import cv2, numpy as np
 
 SPLITS = (('test', 0.15), ('valid', 0.15), ('train', 0.70))
@@ -32,6 +32,19 @@ def split_segments(rows, half_split, seed):
             # cumulative share decides the split: the first 15% of (shuffled) duration -> test, next 15% -> valid
             out[r['n']] = 'test' if acc - float(r['seconds']) < 0.15 * total else ('valid' if acc - float(r['seconds']) < 0.30 * total else 'train')
     return out
+
+
+def grab(cap, video, t, fps):
+    """Frame at t seconds. OpenCV cannot decode AV1 (YouTube often serves it), so fall back to ffmpeg."""
+    if cap is not None and cap.isOpened():
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(t * fps)); ok, img = cap.read()
+        if ok and img is not None:
+            return img
+    r = subprocess.run(['ffmpeg', '-loglevel', 'error', '-ss', f'{t:.2f}', '-i', video, '-frames:v', '1',
+                        '-f', 'image2pipe', '-vcodec', 'png', '-'], capture_output=True)
+    if r.returncode or not r.stdout:
+        return None
+    return cv2.imdecode(np.frombuffer(r.stdout, np.uint8), cv2.IMREAD_COLOR)
 
 
 def main():
@@ -61,11 +74,15 @@ def main():
     model = YOLO(a.model)
     for d in ('images', 'labels'):
         os.makedirs(os.path.join(a.out, d), exist_ok=True)
+    os.environ['OPENCV_LOG_LEVEL'] = 'ERROR'
     cap = cv2.VideoCapture(a.video); fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    if not cap.isOpened() or cap.read()[0] is False:
+        print('OpenCV cannot decode this video (AV1?) - using ffmpeg for frames', flush=True); cap = None
     man = []
     for i, (t, sp, seg, goal) in enumerate(sorted(picks)):
-        cap.set(cv2.CAP_PROP_POS_FRAMES, int(t * fps)); ok, img = cap.read()
-        if not ok:
+        img = grab(cap, a.video, t, fps)
+        if img is None:
+            print(f"could not read frame at {t:.1f}s", flush=True)
             continue
         h, w = img.shape[:2]
         name = f"{sp}_{int(t * 10):06d}"            # e.g. train_012345 = match time 1234.5 s
