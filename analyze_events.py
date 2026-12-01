@@ -170,6 +170,7 @@ def analyze(data, half_split=None):
             continue
         zones = make_zones(g)
         fr = build(st, g)
+        track = [(f['t'], f['ball'][2], f['ball'][3]) for f in fr if f and f['ball'] and f['ball'][4]]
         # ---- stage 2: players in a zone
         run = None
         for f in fr:
@@ -219,6 +220,9 @@ def analyze(data, half_split=None):
                            zone=z, n_zone=1 if z else 0, last_ball=f['ball'][:2], entered_box=False, start_pos=holder[2:4])
         if cur:
             finish(cur, fr, s3, s4)
+        for e in s4:
+            if 'ball_track' not in e and st[0]['t'] <= e['start'] <= st[-1]['t']:
+                e['ball_track'] = [x for x in track if e['start'] - 3 <= x[0] <= e['end'] + 4]
     # ---- attacking team per goal (and half): the DEFENDING team stands deeper - its 4 players nearest
     # the goal line are closer to it than the attackers' 4 nearest (goalkeepers are 'other' and ignored)
     votes = collections.defaultdict(collections.Counter)
@@ -268,7 +272,7 @@ def render(events, data, video, out, offset=0.0, scale=1.0, pre=2.0, post=2.5):
             continue
         h, w = img.shape[:2]
         vw = cv2.VideoWriter(os.path.join(out, 'clips', name), cv2.VideoWriter_fourcc(*'mp4v'), vfps, (w, h))
-        zones = make_zones(e['goal']); trail = []
+        zones = make_zones(e['goal'])
         while ok and cap.get(cv2.CAP_PROP_POS_MSEC) / 1000 + offset <= t1:
             t = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000 + offset
             j = int(np.argmin(np.abs(times - t)))
@@ -280,12 +284,11 @@ def render(events, data, video, out, offset=0.0, scale=1.0, pre=2.0, post=2.5):
                     if p[4] == e['tid']:
                         x1, y1, x2, y2 = [int(v * scale) for v in p[:4]]
                         cv2.rectangle(img, (x1 - 3, y1 - 3), (x2 + 3, y2 + 3), (0, 255, 255), 2)
-                if f['balls']:
-                    b = max(f['balls'], key=lambda b: b[4])
-                    c = (int((b[0] + b[2]) / 2 * scale), int((b[1] + b[3]) / 2 * scale))
-                    trail.append(c); trail = trail[-15:]
+            trail = [(int(x * scale), int(y * scale)) for tt, x, y in e.get('ball_track', []) if t - 1.5 <= tt <= t]
             for a_, b_ in zip(trail, trail[1:]):
                 cv2.line(img, a_, b_, (255, 255, 255), 2)
+            if trail:
+                cv2.circle(img, trail[-1], max(6, int(14 * scale)), (255, 255, 255), 2)
             lab = f"{e['action'].upper()}  {e['team']}  {e['zone']}  {fmt_t(t)[:-3]}"
             cv2.putText(img, lab, (12, 30), cv2.FONT_HERSHEY_SIMPLEX, .8 * max(scale, .6), (0, 0, 0), 5)
             cv2.putText(img, lab, (12, 30), cv2.FONT_HERSHEY_SIMPLEX, .8 * max(scale, .6), (0, 255, 255), 2)
