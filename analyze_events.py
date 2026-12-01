@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+"""Light pass (no GPU): turn detect_match.py detections into the three filters.
+
+  stage2_players_in_zone.csv   stretches with at least one player inside an assist zone
+  stage3_ball_in_zone.csv      a player has the ball inside an assist zone (possession)
+  stage4_actions.csv           what the player did with it: shot / cross / pass / pass into box / dribble into box,
+                               or 'lost' (taken by an opponent) / 'kept' (nothing decisive) - those are not significant
+
+Optional: --video (+ --video-offset/--video-scale for a cut/rescaled copy) renders one annotated clip per
+stage-4 action into <out>/clips/.
+
+Coordinates are metres in the goal's own system: u along the goal line (0 = goal centre, + = camera side),
+d = distance from the goal line into the field.
+"""
+import argparse, collections, csv, gzip, math, os, pickle
+import cv2, numpy as np
+from assist_zone_events import make_zones, zone_of, project, draw_zones, fmt_t, TEAM_BGR
+
+POSSESS_M = 1.8          # ball within this many metres of a player's feet = his ball
+BALL_MAX_SPEED = 40      # m/s: faster jumps between detections are not the same ball
+BALL_HOLD_S = 0.5
+BALL_HOLD_NEAR_S = 1.0  # hidden at a player's feet: keep the ball this long
+ACQ_CONF, ACQ_NEAR_CONF = 0.25, 0.10   # to start tracking: confident, or less confident but at a player's feet
+MIN_PLAYER_FRAMES = 3    # stage 2: frames inside to count
+MIN_POSS_FRAMES = 2      # stage 3: frames with the ball to count as possession
+KICK_SPEED = 8.0         # m/s: ball leaving faster than this = a kick (pass / cross / shot)
+AFTER_S = 2.0            # s after the release that are looked at
+BOX = (20.16, 16.5)      # penalty box half-width, depth
+GOAL_HALF = 3.66
+
+
+def team_of(fr):
+    r, g = fr
+    if max(r, g) < 0.12:
+        return 'other'
+    return 'red' if r > g else 'green'
+
+
+def load(path):
+    with gzip.open(path, 'rb') as f:
+        return pickle.load(f)
+
+
+def stretches(frames, gap=1.0):
+    """Split analysed frames into continuous stretches (gaps > 1 s = new stretch, new track ids)."""
+    cur = []
+    for f in frames:
+        if cur and f['t'] - cur[-1]['t'] > gap:
+            yield cur; cur = []
+        cur.append(f)
+    if cur:
+        yield cur
+
+
+def stretch_goal(st):
+    c = collections.Counter(f['goal'] for f in st if f['goal'])
+    return c.most_common(1)[0][0] if c else None
+
+
+def build(st, goal, pitch=(-36.0, 34.8, -0.8, 60.0)):
+    """Per frame: players [(tid, team, u, d, box)], ball (u, d, px, py, detected) or None."""
+    votes = collections.defaultdict(lambda: np.zeros(2))
+    for f in st:
+        for p in f['persons']:
+            votes[p[4]] += (p[6], p[7])
+    teams = {}
+    for tid, v in votes.items():
+        n = sum(1 for f in st for p in f['persons'] if p[4] == tid)
+        teams[tid] = team_of(v / max(n, 1))
+    out = []; last = None
+    for f in st:
+        I2W = f['views'].get(goal)
+        if I2W is None:
+            out.append(None); continue
+        pl = []
+        if f['persons']:
+            w = project(I2W, [((p[0] + p[2]) / 2, p[3]) for p in f['persons']])
+            for p, (u, d) in zip(f['persons'], w):
+                if p[4] >= 0 and pitch[0] <= u <= pitch[1] and pitch[2] <= d <= pitch[3]:
+                    pl.append((p[4], teams.get(p[4], 'other'), float(u), float(d), p[:4]))
+        cands = []
+        if f['balls']:
+            w = project(I2W, [((b[0] + b[2]) / 2, b[3]) for b in f['balls']])
+            for b, (u, d) in zip(f['balls'], w):
+                if pitch[0] <= u <= pitch[1] and pitch[2] <= d <= pitch[3]:
+                    cands.append((float(u), float(d), b[4], (b[0] + b[2]) / 2, (b[1] + b[3]) / 2))
+        ball = None
+        near_pl = lambda c: min([math.hypot(c[0] - p[2], c[1] - p[3]) for p in pl] or [99])
+        if cands:
+            if last and f['t'] - last[5] <= BALL_HOLD_NEAR_S + 0.3:
+                dt = max(f['t'] - last[5], 1e-3)
+                ok = [c for c in cands if math.hypot(c[0] - last[0], c[1] - last[1]) <= BALL_MAX_SPEED * dt + 1.5]
+                if ok:
+                    c = min(ok, key=lambda c: math.hypot(c[0] - last[0], c[1] - last[1]) - 2 * c[2])
+                    ball = (c[0], c[1], c[3], c[4], True)
+            if ball is None:
+                ok = [c for c in cands if c[2] >= ACQ_CONF or (c[2] >= ACQ_NEAR_CONF and near_pl(c) <= 2.0)]
+                if ok:
+                    c = min(ok, key=lambda c: min(near_pl(c), 30) - 5 * c[2])
+                    ball = (c[0], c[1], c[3], c[4], True)
+        if ball:
+            last = (*ball[:4], True, f['t'])
+        elif last and (f['t'] - last[5] <= BALL_HOLD_S or
+                       (f['t'] - last[5] <= BALL_HOLD_NEAR_S and near_pl(last) <= POSSESS_M)):
+            ball = (*last[:4], False)
+        out.append(dict(t=f['t'], players=pl, ball=ball))
+    return out
+
+
+def heading_into(p0, p1, target):
+    """Does the line p0->p1, extended, pass the goal line (d=0) inside |u|<target?"""
+    (u0, d0), (u1, d1) = p0, p1
+    if d1 >= d0 - 0.5:
+        return False
+    k = d0 / max(d0 - d1, 1e-6)
+    return abs(u0 + (u1 - u0) * k) <= target
+
+
+def classify(poss, frames, i_end, team):
+    """Look at the ball after the possession ends (frame index i_end) and name the action."""
+    t_rel = frames[i_end]['t']; p0 = poss['last_ball']
+    traj = []; nxt = None
+    for f in frames[i_end + 1:]:
+        if f is None or f['t'] - t_rel > AFTER_S:
+            break
+        if f['ball'] and f['ball'][4]:
+            traj.append((f['t'], f['ball'][0], f['ball'][1]))
+            near = [(math.hypot(p[2] - f['ball'][0], p[3] - f['ball'][1]), p) for p in f['players'] if p[1] != 'other']
+            if near:
+                dm, p = min(near, key=lambda x: x[0])
+                if dm <= POSSESS_M and p[0] != poss['tid'] and f['t'] - t_rel > 0.2 and nxt is None:
+                    nxt = (f['t'], p[1], p[2], p[3])
+    speeds = []
+    prev = (t_rel, *p0)
+    for t, u, d in traj:
+        dt = t - prev[0]
+        if dt > 0:
+            speeds.append(math.hypot(u - prev[1], d - prev[2]) / dt)
+        prev = (t, u, d)
+    vmax = max(speeds[:6]) if speeds else 0.0
+    end = (traj[min(len(traj) - 1, 8)][1:] if traj else p0)
+    airborne = any(s > 30 for s in speeds[:6])            # ground projection of a ball in the air jumps unnaturally
+    in_box = lambda u, d: abs(u) <= BOX[0] and 0 <= d <= BOX[1]
+    info = dict(ball_speed=round(vmax, 1), airborne=airborne, next_team=nxt[1] if nxt else '', end_u=round(end[0], 1),
+                end_d=round(end[1], 1))
+    if vmax >= KICK_SPEED or airborne:
+        if heading_into(p0, end, GOAL_HALF + 2) and math.hypot(end[0] - p0[0], end[1] - p0[1]) > 3:
+            return 'shot', info
+        if in_box(*end) or (traj and any(in_box(u, d) for _, u, d in traj[:8])):
+            return ('cross' if airborne else 'pass into box'), info
+        if nxt and nxt[1] == team:
+            return 'pass', info
+        return 'kick', info
+    if nxt and nxt[1] != team and nxt[0] - t_rel < 1.0:
+        return 'lost', info
+    if poss['entered_box']:
+        return 'dribble into box', info
+    if nxt and nxt[1] == team:
+        return 'pass', info
+    return 'kept', info
+
+
+def analyze(data, half_split=None):
+    meta, frames = data['meta'], data['frames']
+    fps = meta['analysis_fps']
+    s2, s3, s4 = [], [], []
+    for st in stretches(frames):
+        g = stretch_goal(st)
+        if g is None:
+            continue
+        zones = make_zones(g)
+        fr = build(st, g)
+        # ---- stage 2: players in a zone
+        run = None
+        for f in fr:
+            if f is None:
+                continue
+            inside = [(zone_of(p[2], p[3], zones), p) for p in f['players'] if p[1] != 'other']
+            inside = [(z, p) for z, p in inside if z]
+            if inside:
+                if run and f['t'] - run['end'] <= 1.0:
+                    run['end'] = f['t']; run['n'] += 1; run['zones'].update(z for z, _ in inside)
+                    run['teams'].update(p[1] for _, p in inside); run['maxp'] = max(run['maxp'], len(inside))
+                else:
+                    if run and run['n'] >= MIN_PLAYER_FRAMES:
+                        s2.append(run)
+                    run = dict(goal=g, start=f['t'], end=f['t'], n=1, zones=collections.Counter(z for z, _ in inside),
+                               teams=collections.Counter(p[1] for _, p in inside), maxp=len(inside))
+        if run and run['n'] >= MIN_PLAYER_FRAMES:
+            s2.append(run)
+        # ---- stage 3: possession in a zone (+ stage 4 on release)
+        cur = None
+        for i, f in enumerate(fr):
+            holder = None
+            if f and f['ball']:
+                bu, bd = f['ball'][:2]
+                near = [(math.hypot(p[2] - bu, p[3] - bd), p) for p in f['players'] if p[1] != 'other']
+                if near:
+                    dm, p = min(near, key=lambda x: x[0])
+                    if dm <= POSSESS_M:
+                        holder = p
+            same = holder and cur and holder[0] == cur['tid'] and f['t'] - cur['end'] <= 0.6
+            if same:
+                cur['end'] = f['t']; cur['n'] += 1; cur['i_end'] = i; cur['last_ball'] = f['ball'][:2]
+                z = zone_of(holder[2], holder[3], zones, -0.5) or zone_of(f['ball'][0], f['ball'][1], zones, -0.5)
+                if z:
+                    cur['zone'] = cur['zone'] or z; cur['n_zone'] += 1
+                if abs(holder[2]) < 9.16 and holder[3] <= BOX[1] and cur['n_zone'] > 0:
+                    cur['entered_box'] = True                      # carried from the zone into the middle of the box
+                continue
+            if cur and (holder is None and f and f['t'] - cur['end'] <= 0.6):
+                continue                                           # short loss of the ball detection
+            if cur:
+                finish(cur, fr, s3, s4)
+                cur = None
+            if holder:
+                z = zone_of(holder[2], holder[3], zones, -0.5) or zone_of(f['ball'][0], f['ball'][1], zones, -0.5)
+                cur = dict(goal=g, tid=holder[0], team=holder[1], start=f['t'], end=f['t'], n=1, i_end=i,
+                           zone=z, n_zone=1 if z else 0, last_ball=f['ball'][:2], entered_box=False, start_pos=holder[2:4])
+        if cur:
+            finish(cur, fr, s3, s4)
+    # ---- attacking team per goal (and half): the DEFENDING team stands deeper - its 4 players nearest
+    # the goal line are closer to it than the attackers' 4 nearest (goalkeepers are 'other' and ignored)
+    votes = collections.defaultdict(collections.Counter)
+    for st in stretches(frames):
+        g = stretch_goal(st)
+        if g is None:
+            continue
+        for f in build(st, g)[::5]:
+            if f is None:
+                continue
+            ds = {tm: sorted(p[3] for p in f['players'] if p[1] == tm)[:4] for tm in ('red', 'green')}
+            if all(len(v) >= 3 for v in ds.values()):
+                deeper = min(ds, key=lambda tm: np.mean(ds[tm]))
+                half = 0 if half_split is None or f['t'] < half_split else 1
+                votes[(g, half)]['green' if deeper == 'red' else 'red'] += 1
+    att = {k: c.most_common(1)[0][0] for k, c in votes.items()}
+    for p in s3 + s4:
+        half = 0 if half_split is None or p['start'] < half_split else 1
+        p['attacking'] = att.get((p['goal'], half)) == p['team']
+    print('attacking-team votes:', {f'{g} half {h + 1}': dict(c) for (g, h), c in votes.items()})
+    return s2, s3, s4, att
+
+
+def finish(cur, fr, s3, s4):
+    if cur['n'] < MIN_POSS_FRAMES or not cur['n_zone']:
+        return
+    s3.append(cur)
+    action, info = classify(cur, fr, cur['i_end'], cur['team'])
+    s4.append(dict(cur, action=action, **info))
+
+
+SIGNIFICANT = {'shot', 'cross', 'pass into box', 'pass', 'dribble into box', 'kick'}
+
+
+def render(events, data, video, out, offset=0.0, scale=1.0, pre=2.0, post=2.5):
+    """One clip per event, drawn on the (possibly cut / rescaled) video."""
+    os.makedirs(os.path.join(out, 'clips'), exist_ok=True)
+    cap = cv2.VideoCapture(video); vfps = cap.get(cv2.CAP_PROP_FPS) or 30
+    frames = data['frames']; times = np.array([f['t'] for f in frames])
+    S = np.diag([scale, scale, 1.0])
+    for k, e in enumerate(events, 1):
+        t0, t1 = e['start'] - pre, e['end'] + post
+        name = f"{k:03d}_{fmt_t(e['start']).replace(':', '-')[:-3]}_{e['zone']}_{e['team']}_{e['action'].replace(' ', '-')}.mp4"
+        cap.set(cv2.CAP_PROP_POS_MSEC, max(0, t0 - offset) * 1000)
+        ok, img = cap.read()
+        if not ok:
+            continue
+        h, w = img.shape[:2]
+        vw = cv2.VideoWriter(os.path.join(out, 'clips', name), cv2.VideoWriter_fourcc(*'mp4v'), vfps, (w, h))
+        zones = make_zones(e['goal']); trail = []
+        while ok and cap.get(cv2.CAP_PROP_POS_MSEC) / 1000 + offset <= t1:
+            t = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000 + offset
+            j = int(np.argmin(np.abs(times - t)))
+            f = frames[j]
+            if abs(times[j] - t) < 0.2 and e['goal'] in f['views']:
+                W2I = S @ np.linalg.inv(f['views'][e['goal']])
+                img = draw_zones(img, W2I, zones, {e['zone']: [1]} if e['start'] <= t <= e['end'] else {})
+                for p in f['persons']:
+                    if p[4] == e['tid']:
+                        x1, y1, x2, y2 = [int(v * scale) for v in p[:4]]
+                        cv2.rectangle(img, (x1 - 3, y1 - 3), (x2 + 3, y2 + 3), (0, 255, 255), 2)
+                if f['balls']:
+                    b = max(f['balls'], key=lambda b: b[4])
+                    c = (int((b[0] + b[2]) / 2 * scale), int((b[1] + b[3]) / 2 * scale))
+                    trail.append(c); trail = trail[-15:]
+            for a_, b_ in zip(trail, trail[1:]):
+                cv2.line(img, a_, b_, (255, 255, 255), 2)
+            lab = f"{e['action'].upper()}  {e['team']}  {e['zone']}  {fmt_t(t)[:-3]}"
+            cv2.putText(img, lab, (12, 30), cv2.FONT_HERSHEY_SIMPLEX, .8 * max(scale, .6), (0, 0, 0), 5)
+            cv2.putText(img, lab, (12, 30), cv2.FONT_HERSHEY_SIMPLEX, .8 * max(scale, .6), (0, 255, 255), 2)
+            vw.write(img)
+            ok, img = cap.read()
+        vw.release()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('detections'); ap.add_argument('--out', default='events_out')
+    ap.add_argument('--half-split', type=float, default=3300, help='s: teams change ends here (0 = ignore)')
+    ap.add_argument('--video', help='draw clips for the significant actions on this video')
+    ap.add_argument('--video-offset', type=float, default=0, help='s: the video starts at this match time')
+    ap.add_argument('--video-scale', type=float, default=1.0, help='video size / 1920')
+    ap.add_argument('--all-teams', action='store_true', help='also clips for defenders')
+    a = ap.parse_args()
+    data = load(a.detections); os.makedirs(a.out, exist_ok=True)
+    s2, s3, s4, att = analyze(data, a.half_split or None)
+    print('attacking team:', {f'{g} half {h + 1}': t for (g, h), t in att.items()})
+
+    def write(name, rows, cols):
+        with open(os.path.join(a.out, name), 'w', newline='', encoding='utf-8') as f:
+            w = csv.writer(f); w.writerow(cols)
+            for r in rows:
+                w.writerow([fmt_t(r[c]) if c in ('start', 'end') else r.get(c, '') for c in cols])
+    for r in s2:
+        r['zones_'] = ' '.join(r['zones']); r['teams_'] = ' '.join(f'{t}:{n}' for t, n in r['teams'].items())
+    write('stage2_players_in_zone.csv', s2, ['start', 'end', 'goal', 'zones_', 'teams_', 'maxp'])
+    write('stage3_ball_in_zone.csv', s3, ['start', 'end', 'goal', 'zone', 'team', 'attacking', 'tid'])
+    write('stage4_actions.csv', s4, ['start', 'end', 'goal', 'zone', 'team', 'attacking', 'action', 'ball_speed',
+                                     'airborne', 'next_team', 'end_u', 'end_d', 'tid'])
+    sig = [e for e in s4 if e['action'] in SIGNIFICANT and (e['attacking'] or a.all_teams)]
+    print(f"stage 2: {len(s2)} stretches with players in a zone | stage 3: {len(s3)} possessions in a zone | "
+          f"stage 4: {len(s4)} -> {len(sig)} significant actions {dict(collections.Counter(e['action'] for e in sig))}")
+    if a.video:
+        render(sig, data, a.video, a.out, a.video_offset, a.video_scale)
+        print('clips ->', os.path.join(a.out, 'clips'))
+
+
+if __name__ == '__main__':
+    main()

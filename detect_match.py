@@ -46,6 +46,7 @@ def main():
     ap.add_argument('--min-visible', type=float, default=0.35)
     ap.add_argument('--keep', type=float, default=3.0, help='s: keep analysing this long after the goal area left the view')
     ap.add_argument('--skip', default='2910-3690', help='time ranges (s) not to analyse, e.g. half time: "2910-3690"')
+    ap.add_argument('--no-ball-crop', dest='ball_crop', action='store_false', help='skip the zoomed centre pass for the ball')
     ap.add_argument('--model', default='yolo11m.pt'); ap.add_argument('--imgsz', type=int, default=1920)
     a = ap.parse_args()
 
@@ -82,6 +83,16 @@ def main():
             goal = goal_in_view(views, mapper, w, h, a.min_visible, a.max_focus)
             persons = [(*b, int(i), float(c), *shirt_fracs(img, b)) for b, i, c in zip(bx[pm], ids[pm], cf[pm])]
             balls = [(*b, float(c)) for b, c in zip(bx[cl == 32], cf[cl == 32])]
+            if a.ball_crop:   # Veo keeps the ball near the centre: look again there, zoomed in x2 (small balls)
+                cx, cy = w // 2, int(h * 0.55); x0, y0 = max(0, cx - w // 4), max(0, min(h - h // 2, cy - h // 4))
+                rc = model.predict(img[y0:y0 + h // 2, x0:x0 + w // 2], classes=[32], imgsz=a.imgsz, conf=0.05, verbose=False)[0]
+                for b, c in zip(rc.boxes.xyxy.cpu().numpy(), rc.boxes.conf.cpu().numpy()):
+                    b = b + np.array([x0, y0, x0, y0]); m = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+                    dup = [i for i, o in enumerate(balls) if abs((o[0] + o[2]) / 2 - m[0]) < 12 and abs((o[1] + o[3]) / 2 - m[1]) < 12]
+                    if dup:
+                        i = dup[0]; balls[i] = (*balls[i][:4], max(balls[i][4], float(c)))
+                    else:
+                        balls.append((*b, float(c)))
             frames.append(dict(t=t, goal=goal, views={g: I2W for g, (I2W, _) in views.items()}, persons=persons, balls=balls))
             n_det += 1; was_active = True
         else:
