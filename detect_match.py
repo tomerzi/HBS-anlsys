@@ -48,6 +48,8 @@ def main():
     ap.add_argument('--skip', default='2910-3690', help='time ranges (s) not to analyse, e.g. half time: "2910-3690"')
     ap.add_argument('--no-ball-crop', dest='ball_crop', action='store_false', help='skip the zoomed centre pass for the ball')
     ap.add_argument('--model', default='yolo11m.pt'); ap.add_argument('--imgsz', type=int, default=1920)
+    ap.add_argument('--ball-model', help='trained one-class ball model (train_ball.py); default: COCO sports ball')
+    ap.add_argument('--ball-imgsz', type=int, default=1536); ap.add_argument('--ball-conf', type=float, default=0.1)
     a = ap.parse_args()
 
     import torch
@@ -56,6 +58,7 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     mapper = PitchMapper(here, reanchor_every=6)
     model = YOLO(a.model)
+    bmodel = YOLO(a.ball_model) if a.ball_model else None
     skip = parse_ranges(a.skip)
     os.makedirs(a.out, exist_ok=True)
 
@@ -74,7 +77,7 @@ def main():
         _, img = cap.retrieve(); h, w = img.shape[:2]
         in_skip = any(s0 <= t <= s1 for s0, s1 in skip)
         if active_now and not in_skip:
-            r = model.track(img, classes=[0, 32], imgsz=a.imgsz, conf=0.05, iou=0.5, tracker='bytetrack.yaml',
+            r = model.track(img, classes=[0] if bmodel else [0, 32], imgsz=a.imgsz, conf=0.05, iou=0.5, tracker='bytetrack.yaml',
                             persist=True, verbose=False)[0]
             bx = r.boxes.xyxy.cpu().numpy(); cl = r.boxes.cls.cpu().numpy().astype(int); cf = r.boxes.conf.cpu().numpy()
             ids = r.boxes.id.cpu().numpy().astype(int) if r.boxes.id is not None else np.full(len(bx), -1)
@@ -83,7 +86,10 @@ def main():
             goal = goal_in_view(views, mapper, w, h, a.min_visible, a.max_focus)
             persons = [(*b, int(i), float(c), *shirt_fracs(img, b)) for b, i, c in zip(bx[pm], ids[pm], cf[pm])]
             balls = [(*b, float(c)) for b, c in zip(bx[cl == 32], cf[cl == 32])]
-            if a.ball_crop:   # Veo keeps the ball near the centre: look again there, zoomed in x2 (small balls)
+            if bmodel:        # camera-specific ball model: one full-frame pass replaces COCO ball + centre crop
+                rb = bmodel.predict(img, imgsz=a.ball_imgsz, conf=a.ball_conf, verbose=False)[0]
+                balls = [(*b, float(c)) for b, c in zip(rb.boxes.xyxy.cpu().numpy(), rb.boxes.conf.cpu().numpy())]
+            elif a.ball_crop:   # Veo keeps the ball near the centre: look again there, zoomed in x2 (small balls)
                 cx, cy = w // 2, int(h * 0.55); x0, y0 = max(0, cx - w // 4), max(0, min(h - h // 2, cy - h // 4))
                 rc = model.predict(img[y0:y0 + h // 2, x0:x0 + w // 2], classes=[32], imgsz=a.imgsz, conf=0.05, verbose=False)[0]
                 for b, c in zip(rc.boxes.xyxy.cpu().numpy(), rc.boxes.conf.cpu().numpy()):
