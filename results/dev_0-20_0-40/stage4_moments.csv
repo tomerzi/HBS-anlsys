@@ -1,0 +1,28 @@
+start,end,goal,zone,team,action,actions_
+0:21:01.06,0:21:01.26,B,B-near,red,cross,21:01 cross
+0:21:04.26,0:21:06.57,B,B-near,red,cross,"21:04 cross, 21:04 pass into box, 21:05 cross, 21:06 cross"
+0:21:21.78,0:21:24.08,B,B-near,red,pass into box,"21:21 pass into box, 21:23 pass into box"
+0:22:27.35,0:22:30.35,A,A-near,green,cross,"22:27 cross, 22:29 kick"
+0:23:33.11,0:23:40.52,B,B-near,red,pass,"23:33 pass, 23:33 kick, 23:36 pass, 23:39 kick"
+0:26:39.40,0:26:41.10,B,B-near,red,cross,"26:39 kick, 26:40 pass into box, 26:40 cross"
+0:27:17.04,0:27:17.14,B,B-near,red,pass,27:17 pass
+0:27:55.57,0:27:55.67,A,A-far,green,pass,27:55 pass
+0:27:59.78,0:28:07.39,A,A-far,green,shot,"27:59 pass into box, 28:00 pass into box, 28:01 pass into box, 28:01 pass into box, 28:03 pass into box, 28:04 pass into box, 28:05 pass into box, 28:05 shot, 28:06 pass into box"
+0:28:34.61,0:28:39.72,A,A-far,green,cross,"28:34 cross, 28:35 pass into box, 28:37 pass into box, 28:38 pass into box, 28:39 cross"
+0:28:44.12,0:28:44.22,A,A-far,green,cross,28:44 cross
+0:29:52.49,0:29:53.99,A,A-far,green,kick,29:52 kick
+0:31:23.38,0:31:23.78,B,B-far,red,shot,31:23 shot
+0:31:34.19,0:31:34.49,B,B-far,red,pass into box,31:34 pass into box
+0:32:18.64,0:32:19.84,A,A-far,green,pass into box,32:18 pass into box
+0:32:45.46,0:32:53.17,A,A-far,green,shot,"32:45 kick, 32:46 kick, 32:49 shot, 32:52 cross"
+0:33:22.00,0:33:23.50,A,A-far,green,pass,33:22 pass
+0:33:29.91,0:33:31.31,A,A-far,green,pass,33:29 pass
+0:33:37.02,0:33:44.62,A,A-far,green,cross,"33:37 pass, 33:39 kick, 33:40 cross, 33:43 cross, 33:44 cross"
+0:33:47.73,0:33:51.63,A,A-far,green,pass into box,"33:47 pass into box, 33:50 pass into box, 33:51 pass into box, 33:51 pass"
+0:33:56.03,0:33:56.23,A,A-far,green,kick,33:56 kick
+0:34:17.05,0:34:17.66,A,A-far,green,kick,34:17 kick
+0:35:09.41,0:35:21.42,B,B-near,red,pass into box,"35:09 pass into box, 35:13 pass, 35:14 pass, 35:14 kick, 35:15 pass, 35:15 pass, 35:17 pass, 35:19 pass into box"
+0:35:28.93,0:35:30.23,B,B-near,red,cross,35:28 cross
+0:37:53.57,0:37:53.77,B,B-near,red,shot,37:53 shot
+0:38:25.40,0:38:30.61,A,A-far,green,shot,"38:25 cross, 38:28 pass, 38:29 shot"
+0:38:36.51,0:38:36.91,A,A-near,green,cross,38:36 cross

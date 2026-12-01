@@ -12,7 +12,7 @@ stage-4 action into <out>/clips/.
 Coordinates are metres in the goal's own system: u along the goal line (0 = goal centre, + = camera side),
 d = distance from the goal line into the field.
 """
-import argparse, collections, csv, gzip, math, os, pickle
+import bisect, argparse, collections, csv, gzip, math, os, pickle
 import cv2, numpy as np
 from assist_zone_events import make_zones, zone_of, project, draw_zones, fmt_t, TEAM_BGR
 
@@ -23,6 +23,9 @@ BALL_HOLD_NEAR_S = 1.0  # hidden at a player's feet: keep the ball this long
 ACQ_CONF, ACQ_NEAR_CONF = 0.25, 0.10   # to start tracking: confident, or less confident but at a player's feet
 MIN_PLAYER_FRAMES = 3    # stage 2: frames inside to count
 MIN_POSS_FRAMES = 2      # stage 3: frames with the ball to count as possession
+BODY_CONF = 0.5         # a 'ball' on a player's body below this confidence is a shirt/knee/head
+STATIC_S, STATIC_FRAC = 2.0, 0.4   # 'ball' at the same spot (+-1 m) in 40% of frames over +-2 s = object, not the ball
+MAX_APPARENT = 45.0     # m/s: fastest apparent (ground-projected) ball movement
 KICK_SPEED = 8.0         # m/s: ball leaving faster than this = a kick (pass / cross / shot)
 AFTER_S = 2.0            # s after the release that are looked at
 BOX = (20.16, 16.5)      # penalty box half-width, depth
@@ -67,8 +70,32 @@ def build(st, goal, pitch=(-36.0, 34.8, -0.8, 60.0)):
     for tid, v in votes.items():
         n = sum(1 for f in st for p in f['persons'] if p[4] == tid)
         teams[tid] = team_of(v / max(n, 1))
-    out = []; last = None
+    # ball candidates on the pitch, minus low-confidence 'balls' on a player's body (shirt, knee, head)
+    all_cands = []
     for f in st:
+        cs = []
+        I2W = f['views'].get(goal)
+        if I2W is not None and f['balls']:
+            w = project(I2W, [((b[0] + b[2]) / 2, b[3]) for b in f['balls']])
+            for b, (u, d) in zip(f['balls'], w):
+                cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+                on_body = any(p[0] <= cx <= p[2] and p[1] <= cy <= p[1] + 0.75 * (p[3] - p[1]) for p in f['persons'])
+                spot = math.hypot(u, d - 11.0) <= 0.8 and b[4] < BODY_CONF           # the penalty spot
+                if pitch[0] <= u <= pitch[1] and pitch[2] <= d <= pitch[3] and not (on_body and b[4] < BODY_CONF) and not spot:
+                    cs.append((float(u), float(d), b[4], cx, cy))
+        all_cands.append(cs)
+    ts = [f['t'] for f in st]
+
+    def is_static(k, c):
+        """Spare balls, cones, penalty spot: a 'ball' found at the same spot through most of +-STATIC_S seconds."""
+        j0 = bisect.bisect_left(ts, ts[k] - STATIC_S); j1 = bisect.bisect_right(ts, ts[k] + STATIC_S)
+        if ts[j1 - 1] - ts[j0] < 1.5 * STATIC_S:
+            return False
+        hit = sum(1 for j in range(j0, j1) if any(abs(o[0] - c[0]) <= 1.0 and abs(o[1] - c[1]) <= 1.0 for o in all_cands[j]))
+        return hit >= STATIC_FRAC * (j1 - j0)
+
+    out = []; last = None
+    for k, f in enumerate(st):
         I2W = f['views'].get(goal)
         if I2W is None:
             out.append(None); continue
@@ -78,12 +105,7 @@ def build(st, goal, pitch=(-36.0, 34.8, -0.8, 60.0)):
             for p, (u, d) in zip(f['persons'], w):
                 if p[4] >= 0 and pitch[0] <= u <= pitch[1] and pitch[2] <= d <= pitch[3]:
                     pl.append((p[4], teams.get(p[4], 'other'), float(u), float(d), p[:4]))
-        cands = []
-        if f['balls']:
-            w = project(I2W, [((b[0] + b[2]) / 2, b[3]) for b in f['balls']])
-            for b, (u, d) in zip(f['balls'], w):
-                if pitch[0] <= u <= pitch[1] and pitch[2] <= d <= pitch[3]:
-                    cands.append((float(u), float(d), b[4], (b[0] + b[2]) / 2, (b[1] + b[3]) / 2))
+        cands = [c for c in all_cands[k] if not is_static(k, c)]
         ball = None
         near_pl = lambda c: min([math.hypot(c[0] - p[2], c[1] - p[3]) for p in pl] or [99])
         if cands:
@@ -130,16 +152,13 @@ def classify(poss, frames, i_end, team):
                 dm, p = min(near, key=lambda x: x[0])
                 if dm <= POSSESS_M and p[0] != poss['tid'] and f['t'] - t_rel > 0.2 and nxt is None:
                     nxt = (f['t'], p[1], p[2], p[3])
-    speeds = []
-    prev = (t_rel, *p0)
-    for t, u, d in traj:
-        dt = t - prev[0]
-        if dt > 0:
-            speeds.append(math.hypot(u - prev[1], d - prev[2]) / dt)
-        prev = (t, u, d)
-    vmax = max(speeds[:6]) if speeds else 0.0
+    # a ball cannot get further from where it was released than MAX_APPARENT m/s allows: such points are a
+    # different object.  Speed = distance from the release point over >= 0.3 s (single-frame jitter is not a kick)
+    traj = [(t, u, d) for t, u, d in traj if math.hypot(u - p0[0], d - p0[1]) <= MAX_APPARENT * (t - t_rel) + 1.0]
+    speeds = [math.hypot(u - p0[0], d - p0[1]) / (t - t_rel) for t, u, d in traj if 0.3 <= t - t_rel <= 1.2]
+    vmax = max(speeds) if speeds else 0.0
     end = (traj[min(len(traj) - 1, 8)][1:] if traj else p0)
-    airborne = any(s > 30 for s in speeds[:6])            # ground projection of a ball in the air jumps unnaturally
+    airborne = vmax > 30                                   # ground projection of a ball in the air moves unnaturally fast
     in_box = lambda u, d: abs(u) <= BOX[0] and 0 <= d <= BOX[1]
     info = dict(ball_speed=round(vmax, 1), airborne=airborne, next_team=nxt[1] if nxt else '', end_u=round(end[0], 1),
                 end_d=round(end[1], 1))
@@ -280,8 +299,9 @@ def render(events, data, video, out, offset=0.0, scale=1.0, pre=2.0, post=2.5):
             if abs(times[j] - t) < 0.2 and e['goal'] in f['views']:
                 W2I = S @ np.linalg.inv(f['views'][e['goal']])
                 img = draw_zones(img, W2I, zones, {e['zone']: [1]} if e['start'] <= t <= e['end'] else {})
+                tids = {tid for a_, b_, tid in e.get('touches', [(e['start'], e['end'], e['tid'])]) if a_ - 1 <= t <= b_ + 1}
                 for p in f['persons']:
-                    if p[4] == e['tid']:
+                    if p[4] in tids:
                         x1, y1, x2, y2 = [int(v * scale) for v in p[:4]]
                         cv2.rectangle(img, (x1 - 3, y1 - 3), (x2 + 3, y2 + 3), (0, 255, 255), 2)
             trail = [(int(x * scale), int(y * scale)) for tt, x, y in e.get('ball_track', []) if t - 1.5 <= tt <= t]
@@ -289,12 +309,35 @@ def render(events, data, video, out, offset=0.0, scale=1.0, pre=2.0, post=2.5):
                 cv2.line(img, a_, b_, (255, 255, 255), 2)
             if trail:
                 cv2.circle(img, trail[-1], max(6, int(14 * scale)), (255, 255, 255), 2)
-            lab = f"{e['action'].upper()}  {e['team']}  {e['zone']}  {fmt_t(t)[:-3]}"
+            lab = f"{e.get('label', e['action']).upper()}  {e['team']}  {e['zone']}  {fmt_t(t)[:-3]}"
             cv2.putText(img, lab, (12, 30), cv2.FONT_HERSHEY_SIMPLEX, .8 * max(scale, .6), (0, 0, 0), 5)
             cv2.putText(img, lab, (12, 30), cv2.FONT_HERSHEY_SIMPLEX, .8 * max(scale, .6), (0, 255, 255), 2)
             vw.write(img)
             ok, img = cap.read()
         vw.release()
+
+
+MOMENT_GAP = 3.0
+RANK = ['shot', 'cross', 'pass into box', 'dribble into box', 'pass', 'kick']
+
+
+def moments(sig):
+    """Touches of one play (same goal and team, < MOMENT_GAP s apart) -> one moment, named after its best action."""
+    out = []
+    for e in sorted(sig, key=lambda e: e['start']):
+        m = out[-1] if out else None
+        if m and m['goal'] == e['goal'] and m['team'] == e['team'] and e['start'] - m['end'] <= MOMENT_GAP:
+            m['end'] = max(m['end'], e['end']); m['parts'].append(e)
+            m['touches'].append((e['start'], e['end'], e['tid']))
+            m['ball_track'] = sorted(set(m['ball_track']) | set(e.get('ball_track', [])))
+        else:
+            out.append(dict(goal=e['goal'], team=e['team'], zone=e['zone'], start=e['start'], end=e['end'], tid=e['tid'],
+                            parts=[e], touches=[(e['start'], e['end'], e['tid'])], ball_track=list(e.get('ball_track', []))))
+    for m in out:
+        acts = [x['action'] for x in m['parts']]
+        m['action'] = min(acts, key=RANK.index)
+        m['label'] = m['action'] + (f" (+{len(acts) - 1})" if len(acts) > 1 else '')
+    return out
 
 
 def main():
@@ -324,8 +367,14 @@ def main():
     sig = [e for e in s4 if e['action'] in SIGNIFICANT and (e['attacking'] or a.all_teams)]
     print(f"stage 2: {len(s2)} stretches with players in a zone | stage 3: {len(s3)} possessions in a zone | "
           f"stage 4: {len(s4)} -> {len(sig)} significant actions {dict(collections.Counter(e['action'] for e in sig))}")
+    moms = moments(sig)
+    for m in moms:
+        m['actions_'] = ', '.join(f"{fmt_t(x['start'])[2:-3]} {x['action']}" for x in m['parts'])
+    write('stage4_moments.csv', moms, ['start', 'end', 'goal', 'zone', 'team', 'action', 'actions_'])
+    print(f"   = {len(moms)} moments (actions less than {MOMENT_GAP:.0f} s apart are one play): "
+          f"{dict(collections.Counter(m['action'] for m in moms))}")
     if a.video:
-        render(sig, data, a.video, a.out, a.video_offset, a.video_scale)
+        render(moms, data, a.video, a.out, a.video_offset, a.video_scale)
         print('clips ->', os.path.join(a.out, 'clips'))
 
 
