@@ -27,8 +27,10 @@ def get_dataset(a):
 BALL_NAMES = ('ball', 'football', 'soccer', 'soccerball', 'soccer ball', 'sports ball')
 
 
-def ball_only(src, dst):
+def ball_only(src, dst, by_name=False):
     """Copy of a Roboflow YOLO export with only the ball class (id 0); polygon labels become boxes.
+    by_name: put each image in the split its file name starts with (train_/valid_/test_ from make_ball_dataset.py),
+    whatever split Roboflow gave it, so whole stretches never cross splits.
     A dataset without a test split uses its valid split as test.  Returns the splits that exist."""
     import yaml
     names = {}
@@ -38,12 +40,14 @@ def ball_only(src, dst):
         names = dict(enumerate(n)) if isinstance(n, list) else {int(k): v for k, v in n.items()}
     ids = {k for k, v in names.items() if str(v).strip().lower() in BALL_NAMES} or {0}
     splits = [s for s in ('train', 'valid', 'test') if os.path.isdir(os.path.join(src, s, 'images'))]
-    for s in splits:
+    for s in ('train', 'valid', 'test'):
         for d in ('labels', 'images'):
             os.makedirs(os.path.join(dst, s, d), exist_ok=True)
+    for s in splits:
         for ip in glob.glob(os.path.join(src, s, 'images', '*')):
             base = os.path.splitext(os.path.basename(ip))[0]
-            op = os.path.join(dst, s, 'images', os.path.basename(ip))   # real files: ultralytics finds labels next to them
+            ds = next((k for k in ('train', 'valid', 'test') if by_name and base.startswith(k + '_')), s)
+            op = os.path.join(dst, ds, 'images', os.path.basename(ip))   # real files: ultralytics finds labels next to them
             if not os.path.exists(op):
                 try: os.link(ip, op)
                 except OSError: shutil.copy(ip, op)
@@ -57,9 +61,9 @@ def ball_only(src, dst):
                     xs, ys = v[0::2], v[1::2]
                     v = [(min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs), max(ys) - min(ys)]
                 out.append('0 ' + ' '.join(f'{x:.6f}' for x in v[:4]))
-            open(os.path.join(dst, s, 'labels', base + '.txt'), 'w').write('\n'.join(out) + ('\n' if out else ''))
+            open(os.path.join(dst, ds, 'labels', base + '.txt'), 'w').write('\n'.join(out) + ('\n' if out else ''))
     print('ball class ids', ids, 'of', names, flush=True)
-    return splits
+    return [s for s in ('train', 'valid', 'test') if glob.glob(os.path.join(dst, s, 'images', '*'))]
 
 
 def write_yaml(root, path, test='test'):
@@ -100,15 +104,18 @@ def main():
     ap.add_argument('--model', default='yolo11s.pt'); ap.add_argument('--imgsz', type=int, default=1536)
     ap.add_argument('--epochs', type=int, default=150); ap.add_argument('--batch', type=int, default=8)
     ap.add_argument('--conf', type=float, default=0.25, help='threshold for the test report')
+    ap.add_argument('--split-by-name', action='store_true', help='split by the train_/valid_/test_ file name prefix')
     ap.add_argument('--vis', help='folder of extra frames (e.g. from our match): new vs COCO model drawn side by side')
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True); os.makedirs(os.path.join(a.out, 'test_vis'), exist_ok=True)
-    root = os.path.join(a.work, 'ball_only'); splits = ball_only(get_dataset(a), root)
+    root = os.path.join(a.work, 'ball_only'); splits = ball_only(get_dataset(a), root, a.split_by_name)
     test = 'test' if 'test' in splits else 'valid'
     if test != 'test': print('no test split: reporting on valid', flush=True)
     yml = os.path.join(a.work, 'ball.yaml'); write_yaml(root, yml, test)
     for s in ('train', 'valid', 'test'):
-        print(s, len(glob.glob(os.path.join(root, s, 'images', '*'))), 'images', flush=True)
+        lb = glob.glob(os.path.join(root, s, 'labels', '*.txt')); nb = [len(open(f).read().split('\n')) - 1 for f in lb]
+        print(s, len(glob.glob(os.path.join(root, s, 'images', '*'))), 'images,', sum(nb), 'balls,',
+              sum(1 for n in nb if n == 0), 'without ball,', sum(1 for n in nb if n > 1), 'with 2+', flush=True)
 
     from ultralytics import YOLO
     m = YOLO(a.model)
