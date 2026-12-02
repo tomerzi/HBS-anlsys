@@ -24,9 +24,47 @@ def get_dataset(a):
     return d
 
 
-def write_yaml(root, path):
+BALL_NAMES = ('ball', 'football', 'soccer', 'soccerball', 'soccer ball', 'sports ball')
+
+
+def ball_only(src, dst):
+    """Copy of a Roboflow YOLO export with only the ball class (id 0); polygon labels become boxes.
+    A dataset without a test split uses its valid split as test.  Returns the splits that exist."""
+    import yaml
+    names = {}
+    yp = os.path.join(src, 'data.yaml')
+    if os.path.exists(yp):
+        n = yaml.safe_load(open(yp)).get('names', ['ball'])
+        names = dict(enumerate(n)) if isinstance(n, list) else {int(k): v for k, v in n.items()}
+    ids = {k for k, v in names.items() if str(v).strip().lower() in BALL_NAMES} or {0}
+    splits = [s for s in ('train', 'valid', 'test') if os.path.isdir(os.path.join(src, s, 'images'))]
+    for s in splits:
+        for d in ('labels', 'images'):
+            os.makedirs(os.path.join(dst, s, d), exist_ok=True)
+        for ip in glob.glob(os.path.join(src, s, 'images', '*')):
+            base = os.path.splitext(os.path.basename(ip))[0]
+            op = os.path.join(dst, s, 'images', os.path.basename(ip))   # real files: ultralytics finds labels next to them
+            if not os.path.exists(op):
+                try: os.link(ip, op)
+                except OSError: shutil.copy(ip, op)
+            lp = os.path.join(src, s, 'labels', base + '.txt'); out = []
+            for ln in (open(lp) if os.path.exists(lp) else []):
+                p = ln.split()
+                if len(p) < 5 or int(float(p[0])) not in ids:
+                    continue
+                v = [float(x) for x in p[1:]]
+                if len(v) > 4:
+                    xs, ys = v[0::2], v[1::2]
+                    v = [(min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs), max(ys) - min(ys)]
+                out.append('0 ' + ' '.join(f'{x:.6f}' for x in v[:4]))
+            open(os.path.join(dst, s, 'labels', base + '.txt'), 'w').write('\n'.join(out) + ('\n' if out else ''))
+    print('ball class ids', ids, 'of', names, flush=True)
+    return splits
+
+
+def write_yaml(root, path, test='test'):
     with open(path, 'w') as f:
-        f.write(f"path: {os.path.abspath(root)}\ntrain: train/images\nval: valid/images\ntest: test/images\nnames:\n  0: ball\n")
+        f.write(f"path: {os.path.abspath(root)}\ntrain: train/images\nval: valid/images\ntest: {test}/images\nnames:\n  0: ball\n")
 
 
 def load_gt(lbl, w, h):
@@ -62,10 +100,13 @@ def main():
     ap.add_argument('--model', default='yolo11s.pt'); ap.add_argument('--imgsz', type=int, default=1536)
     ap.add_argument('--epochs', type=int, default=150); ap.add_argument('--batch', type=int, default=8)
     ap.add_argument('--conf', type=float, default=0.25, help='threshold for the test report')
+    ap.add_argument('--vis', help='folder of extra frames (e.g. from our match): new vs COCO model drawn side by side')
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True); os.makedirs(os.path.join(a.out, 'test_vis'), exist_ok=True)
-    root = get_dataset(a)
-    yml = os.path.join(a.work, 'ball.yaml'); write_yaml(root, yml)
+    root = os.path.join(a.work, 'ball_only'); splits = ball_only(get_dataset(a), root)
+    test = 'test' if 'test' in splits else 'valid'
+    if test != 'test': print('no test split: reporting on valid', flush=True)
+    yml = os.path.join(a.work, 'ball.yaml'); write_yaml(root, yml, test)
     for s in ('train', 'valid', 'test'):
         print(s, len(glob.glob(os.path.join(root, s, 'images', '*'))), 'images', flush=True)
 
@@ -83,9 +124,9 @@ def main():
     new, coco = YOLO(best), YOLO('yolo11m.pt')
     rep = [str(new.val(data=yml, split='test', imgsz=a.imgsz, verbose=False).results_dict)]
     tot = {'new': [0, 0, 0], 'coco': [0, 0, 0]}
-    for ip in sorted(glob.glob(os.path.join(root, 'test', 'images', '*'))):
+    for ip in sorted(glob.glob(os.path.join(root, test, 'images', '*'))):
         img = cv2.imread(ip); h, w = img.shape[:2]
-        gts = load_gt(os.path.join(root, 'test', 'labels', os.path.splitext(os.path.basename(ip))[0] + '.txt'), w, h)
+        gts = load_gt(os.path.join(root, test, 'labels', os.path.splitext(os.path.basename(ip))[0] + '.txt'), w, h)
         rn = new.predict(img, imgsz=a.imgsz, conf=a.conf, verbose=False)[0]
         pn = [(*b, c) for b, c in zip(rn.boxes.xyxy.cpu().numpy(), rn.boxes.conf.cpu().numpy())]
         rc = coco.predict(img, classes=[32], imgsz=1920, conf=a.conf, verbose=False)[0]
@@ -99,6 +140,18 @@ def main():
         cv2.imwrite(os.path.join(a.out, 'test_vis', os.path.basename(ip)), img, [cv2.IMWRITE_JPEG_QUALITY, 85])
     for k, (tp, fp, fn) in tot.items():
         rep.append(f"{k}: tp={tp} fp={fp} fn={fn}  precision={tp / max(1, tp + fp):.2f} recall={tp / max(1, tp + fn):.2f}")
+    if a.vis:     # our own frames: no labels yet, so show both models side by side (left new, right COCO)
+        os.makedirs(os.path.join(a.out, 'vis'), exist_ok=True)
+        for ip in sorted(glob.glob(os.path.join(a.vis, '*.jpg'))):
+            img = cv2.imread(ip); pair = []
+            for mdl, kw, col in ((new, dict(imgsz=a.imgsz), (0, 0, 255)), (coco, dict(imgsz=1920, classes=[32]), (255, 0, 0))):
+                t = img.copy(); r = mdl.predict(img, conf=a.conf, verbose=False, **kw)[0]
+                for b, c in zip(r.boxes.xyxy.cpu().numpy(), r.boxes.conf.cpu().numpy()):
+                    x1, y1, x2, y2 = (int(v) for v in b)
+                    cv2.circle(t, ((x1 + x2) // 2, (y1 + y2) // 2), 22, col, 3)
+                    cv2.putText(t, f'{c:.2f}', (x2 + 8, y1), cv2.FONT_HERSHEY_SIMPLEX, 0.8, col, 2)
+                pair.append(cv2.resize(t, (960, 540)))
+            cv2.imwrite(os.path.join(a.out, 'vis', os.path.basename(ip)), np.hstack(pair), [cv2.IMWRITE_JPEG_QUALITY, 85])
     open(os.path.join(a.out, 'report.txt'), 'w').write('\n'.join(rep) + '\n')
     print('\n'.join(rep), flush=True)
 
