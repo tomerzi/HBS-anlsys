@@ -348,6 +348,7 @@ def main():
     ap.add_argument('--video-offset', type=float, default=0, help='s: the video starts at this match time')
     ap.add_argument('--video-scale', type=float, default=1.0, help='video size / 1920')
     ap.add_argument('--all-teams', action='store_true', help='also clips for defenders')
+    ap.add_argument('--only', help='clips only for moments of these actions, e.g. "shot" or "shot,cross"')
     a = ap.parse_args()
     data = load(a.detections); os.makedirs(a.out, exist_ok=True)
     s2, s3, s4, att = analyze(data, a.half_split or None)
@@ -374,7 +375,8 @@ def main():
     print(f"   = {len(moms)} moments (actions less than {MOMENT_GAP:.0f} s apart are one play): "
           f"{dict(collections.Counter(m['action'] for m in moms))}")
     if a.video:
-        render(moms, data, a.video, a.out, a.video_offset, a.video_scale)
+        keep = set(a.only.split(',')) if a.only else None
+        render([m for m in moms if keep is None or m['action'] in keep], data, a.video, a.out, a.video_offset, a.video_scale)
         print('clips ->', os.path.join(a.out, 'clips'))
 
 
