@@ -89,3 +89,11 @@ python assist_zone_clips.py results/full_match/detections_players.pkl.gz --out o
 python draw_assist_clips.py results/full_match/detections_players.pkl.gz results/full_match/assist_zone/red_interesting_actions.csv game.mp4 --out red_drawn --title RED
 ```
 `results/full_match/assist_zone/red_interesting_actions.csv`: 29 הפעולות המעניינות של האדומים (בעיטה לשער, הרמה, מסירה לרחבה), והסרטון המסומן `red_interesting_actions_drawn_720p.mp4` (4.6 דק').
+
+### האדומים, גרסה 2: כדור ממודל A, בלי מצבים נייחים
+- `results/full_match/detections_ballA_red_attacks.pkl.gz`: הזיהויים עם הכדור של מודל A (`models/ball_A_ours.pt`) בקטעים שבהם האדומים תוקפים (שער B במחצית 1, שער A במחצית 2). שאר הפריימים בלי שינוי. נוצר עם:
+  `python redo_balls.py game.mp4 results/full_match/detections_players.pkl.gz --model A=ball_A_ours_openvino_model --only B1,A2` (מודל שהומר ל-OpenVINO, פי 3 מהר יותר על מעבד, בלי GPU).
+- סינון של מצבים נייחים (`--min-motion 1.6`): כשמחכים לחוץ, קרן או בעיטה חופשית השחקנים כמעט עומדים (חציון מהירות בערך 1 מ'/ש', לעומת 2–5 במשחק חי). פעולה שלפניה 4 שניות של תנועה איטית נזרקת. כל קליפ מתחיל לכל היותר 1.5 שניות לפני הבעיטה.
+  `python assist_zone_clips.py results/full_match/detections_ballA_red_attacks.pkl.gz --team red --actions "shot,cross,pass into box" --min-motion 1.6 --name red`
+- אחרי מעבר ידני על כל הקליפים הוסרו עוד 2 (`red_review.csv`: מה נשאר ומה הוסר ולמה).
+- התוצאה: `red_interesting_actions.csv` עם 17 קטעים (2 דקות), והסרטון המסומן `red_interesting_actions_drawn_720p.mp4`.

@@ -22,7 +22,9 @@ Example:
   python assist_zone_clips.py results/full_match/detections_players.pkl.gz --out results/full_match/assist_zone
   python assist_zone_clips.py results/full_match/detections_players.pkl.gz --out out --video game.mp4
 """
-import argparse, collections, csv, os, shutil, subprocess
+import argparse, collections, csv, math, os, shutil, subprocess
+
+import numpy as np
 
 import analyze_events as ae
 from analyze_events import load, stretches, stretch_goal, team_of, MATCH_END, HALF_TIME, MIN_PLAYER_FRAMES
@@ -77,12 +79,54 @@ def zone_stretches(frames):
     return out
 
 
-def action_moments(data, actions, all_teams=False, half_split=3300):
+def player_motion(frames):
+    """Median speed (m/s) of the red/green players between consecutive analysed frames: (times, speeds).
+    Waiting for a throw-in / corner / free kick = everybody walks or stands (~1 m/s); live play is 2-5 m/s."""
+    ts, vs = [], []
+    for st in stretches([f for f in frames if f['t'] < MATCH_END]):
+        g = stretch_goal(st)
+        if g is None:
+            continue
+        fr = [x for x in ae.build(st, g) if x]
+        for a, b in zip(fr, fr[1:]):
+            dt = b['t'] - a['t']
+            if not 0 < dt <= 0.3:
+                continue
+            pa = {p[0]: p for p in a['players']}
+            v = [math.hypot(p[2] - pa[p[0]][2], p[3] - pa[p[0]][3]) / dt for p in b['players']
+                 if p[0] in pa and p[1] != 'other']
+            v = [x for x in v if x < 12]
+            if len(v) >= 4:
+                ts.append(b['t']); vs.append(float(np.median(v)))
+    return np.array(ts), np.array(vs)
+
+
+def motion_before(motion, t, s=4.0):
+    ts, vs = motion
+    m = vs[(ts >= t - s) & (ts <= t)]
+    return float(m.mean()) if len(m) else 0.0
+
+
+def action_moments(data, actions, all_teams=False, half_split=3300, team=None, min_motion=0.0, min_poss=0.0,
+                   lead=1.5):
     """Stage 3+4 of analyze_events.py: possession in a zone with the player AND the ball inside, then a
-    significant action.  Returns analyze_events.moments() of those actions."""
+    significant action.  team: only this team.  min_motion: drop set pieces / dead ball (the players' mean
+    speed in the 4 s before the release below this, m/s).  min_poss: the player had the ball at least this long.
+    A touch is shown from at most `lead` s before its release (not the whole time a player stands with the ball).
+    Returns analyze_events.moments() of those actions."""
     data = dict(data, frames=[f for f in data['frames'] if f['t'] < MATCH_END])
     _, _, s4, _ = ae.analyze(data, half_split)
-    sig = [e for e in s4 if e['action'] in actions and e['n_both'] > 0 and (e['attacking'] or all_teams)]
+    sig = [e for e in s4 if e['action'] in actions and e['n_both'] > 0 and (e['attacking'] or all_teams)
+           and (team is None or e['team'] == team) and e['end'] - e['start'] >= min_poss]
+    if min_motion > 0:
+        motion = player_motion(data['frames'])
+        for e in sig:
+            e['motion'] = round(motion_before(motion, e['end']), 2)
+        n0 = len(sig)
+        sig = [e for e in sig if e['motion'] >= min_motion]
+        print(f'{n0 - len(sig)} of {n0} actions dropped as dead ball / set piece (players slower than {min_motion} m/s)')
+    for e in sig:
+        e['start'] = max(e['start'], e['end'] - lead)
     ms = ae.moments(sig)
     for m in ms:
         m['zones'] = {x['zone'] for x in m['parts']}
@@ -126,14 +170,15 @@ def describe_actions(m):
     best = min((x['action'] for x in acts), key=ACTIONS.index)
     m.update(action=best, team='+'.join(sorted({r['team'] for r in m['items']})),
              actions=', '.join(f"{fmt_t(x['start'])[:-3]} {x['team']} {x['zone']} {x['action']}" for x in acts),
-             ball_speed=max(x['ball_speed'] for x in acts))
+             ball_speed=max(x['ball_speed'] for x in acts),
+             motion=min((x['motion'] for x in acts if 'motion' in x), default=''))
     m['clip'] = (f"{m['n']:03d}_{fmt_t(m['clip_start'])[:-3].replace(':', '-')}_{m['goal']}_{m['team']}_"
                  f"{best.replace(' ', '-')}.mp4")
 
 
 COLS = {
     'players': ['red_player_frames', 'green_player_frames', 'max_players_in_zone', 'stretches'],
-    'actions': ['team', 'action', 'actions', 'ball_speed'],
+    'actions': ['team', 'action', 'actions', 'ball_speed', 'motion'],
 }
 
 
@@ -162,6 +207,11 @@ def main():
     ap.add_argument('--mode', choices=['actions', 'players'], default='actions')
     ap.add_argument('--actions', default=','.join(ACTIONS), help=f'--mode actions: which actions (default: all of {ACTIONS})')
     ap.add_argument('--all-teams', action='store_true', help='--mode actions: also the defending team')
+    ap.add_argument('--team', choices=['red', 'green'], help='--mode actions: only this team')
+    ap.add_argument('--min-motion', type=float, default=0.0,
+                    help='--mode actions: drop dead ball / set pieces: players slower than this (m/s) before the action; try 1.6')
+    ap.add_argument('--min-poss', type=float, default=0.0, help='--mode actions: min seconds with the ball')
+    ap.add_argument('--name', help='output name (default: the mode)')
     ap.add_argument('--pre', type=float, default=3.0, help='seconds kept before the moment')
     ap.add_argument('--post', type=float, default=3.0, help='seconds kept after the moment')
     ap.add_argument('--video', help='the full match video (original times): cut the clips from it')
@@ -180,7 +230,7 @@ def main():
         bad = [x for x in acts if x not in ACTIONS]
         if bad:
             raise SystemExit(f'unknown action(s) {bad}; choose from {ACTIONS}')
-        items = action_moments(data, acts, a.all_teams)
+        items = action_moments(data, acts, a.all_teams, team=a.team, min_motion=a.min_motion, min_poss=a.min_poss)
         what = f'plays with a player + the ball in an assist zone and a {"/".join(acts)}'
     ms = windows(items, a.pre, a.post, video_len)
     for m in ms:
@@ -189,7 +239,8 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     cols = ['n', 'clip_start', 'clip_end', 'clip_start_s', 'clip_end_s', 'seconds', 'zone_start', 'zone_end',
             'reel_start', 'half', 'goal', 'zones'] + COLS[a.mode] + ['clip']
-    csv_path = os.path.join(a.out, f'assist_zone_{a.mode}.csv')
+    name = a.name or a.mode
+    csv_path = os.path.join(a.out, f'assist_zone_{name}.csv')
     with open(csv_path, 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f); w.writerow(cols)
         for m in ms:
@@ -210,7 +261,7 @@ def main():
     if not shutil.which('ffmpeg'):
         raise SystemExit('ffmpeg not found (needed to cut the clips)')
     vend = video_duration(a.video) + a.video_offset
-    cdir = os.path.join(a.out, f'clips_{a.mode}'); os.makedirs(cdir, exist_ok=True)
+    cdir = os.path.join(a.out, f'clips_{name}'); os.makedirs(cdir, exist_ok=True)
     done = []
     for m in ms:
         if m['clip_start'] >= vend:
@@ -224,7 +275,7 @@ def main():
         with open(lst, 'w') as f:
             for m in done:
                 f.write(f"file '{os.path.abspath(os.path.join(cdir, m['clip']))}'\n")
-        reel = os.path.join(a.out, f'assist_zone_{a.mode}_reel.mp4')
+        reel = os.path.join(a.out, f'assist_zone_{name}_reel.mp4')
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', lst, '-c', 'copy',
                         '-movflags', '+faststart', reel], check=True)
         os.remove(lst)
