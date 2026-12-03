@@ -1,0 +1,3 @@
+{'metrics/precision(B)': 0.8042988778808383, 'metrics/recall(B)': 0.7869918472921855, 'metrics/mAP50(B)': 0.7945898022609509, 'metrics/mAP50-95(B)': 0.4184274138781433, 'fitness': 0.4184274138781433}
+new: tp=75 fp=24 fn=19  precision=0.76 recall=0.80
+coco: tp=34 fp=20 fn=60  precision=0.63 recall=0.36
