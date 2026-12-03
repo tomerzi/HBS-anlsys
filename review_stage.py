@@ -70,7 +70,8 @@ def main():
     ap.add_argument('--t0', type=float, default=0); ap.add_argument('--t1', type=float, default=None, help='only this part (testing)')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    data = ae.load(a.detections); frames = data['frames']
+    data = ae.load(a.detections)
+    data['frames'] = [f for f in data['frames'] if f['t'] < ae.MATCH_END]; frames = data['frames']
     cap = cv2.VideoCapture(a.video); vfps = cap.get(5); n_fr = cap.get(7)
     t_end = min(a.t1 or n_fr / vfps, n_fr / vfps)
 
@@ -85,7 +86,7 @@ def main():
                 built[f['t']] = (f, b, g)
     keys = sorted(built)
 
-    gv = [[s, e, [g]] for s, e, g in goal_runs(frames)]
+    gv = [[r['start_s'], r['end_s'], [r['goal']]] for r in ae.goal_views(frames, t_end) if r['reel'] == 'YES']
     if a.stage == 1:
         yes = gv
         no = subtract([[a.t0, t_end, []]], [[s - 0.5, e + 0.5] for s, e, _ in gv] + [[*HALF_TIME], [MATCH_END, 1e9]])
