@@ -17,6 +17,8 @@ def main():
     ap.add_argument('--model', action='append', required=True, help='NAME=path/best.pt (repeat for several models)')
     ap.add_argument('--imgsz', type=int, default=1536); ap.add_argument('--conf', type=float, default=0.1)
     ap.add_argument('--out', default='balls')
+    ap.add_argument('--every', type=int, default=500, help='progress print / checkpoint interval (frames)')
+    ap.add_argument('--resume', action='store_true', help='checkpoint every 500 frames and continue from the last one')
     ap.add_argument('--within', help='CSV with start,end columns (seconds): detect only inside these intervals, other frames get no balls')
     a = ap.parse_args()
     from ultralytics import YOLO
@@ -35,7 +37,27 @@ def main():
         want.setdefault(int(round(f['t'] * vfps)), []).append(i)
     last = max(want); out = {k: [None] * len(frames) for k in models}
     fi, done, t0 = 0, 0, time.time()
-    while fi <= last:
+    os.makedirs(a.out, exist_ok=True)
+    ck = {k: os.path.join(a.out, f'partial_{k}.pkl.gz') for k in models}
+    if a.resume and all(os.path.exists(c) for c in ck.values()):
+        parts = {k: pickle.load(gzip.open(c)) for k, c in ck.items()}
+        for k in models:
+            for i, b in parts[k].items():
+                out[k][i] = b
+        for f_ in [f_ for f_ in want if all(out[k][i] is not None for k in models for i in want[f_])]:
+            del want[f_]; done += 1
+        if want:
+            fi = min(want); cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
+        print(f'resumed: {done} frames already done, from video {fi / vfps / 60:.1f} min', flush=True)
+        done_total = done + len(want)
+    else:
+        done_total = len(want)
+    def checkpoint():
+        if a.resume:
+            for k in models:
+                pickle.dump({i: b for i, b in enumerate(out[k]) if b is not None}, gzip.open(ck[k] + '.tmp', 'wb'))
+                os.replace(ck[k] + '.tmp', ck[k])
+    while want and fi <= last:
         if fi not in want:
             if not cap.grab(): break
             fi += 1; continue
@@ -46,8 +68,9 @@ def main():
             b = [(*x, float(c)) for x, c in zip(r.boxes.xyxy.cpu().numpy().tolist(), r.boxes.conf.cpu().numpy())]
             for i in want[fi]: out[k][i] = b
         done += 1; fi += 1
-        if done % (2000 if not a.within else 500) == 0:
-            print(f'{done}/{len(want)} frames, video {fi / vfps / 60:.1f} min, {time.time() - t0:.0f}s', flush=True)
+        if done % a.every == 0:
+            checkpoint()
+            print(f'{done}/{done_total} frames, video {fi / vfps / 60:.1f} min, {time.time() - t0:.0f}s', flush=True)
     os.makedirs(a.out, exist_ok=True)
     for k in models:
         miss = sum(b is None for b in out[k])
