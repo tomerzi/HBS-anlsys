@@ -42,6 +42,32 @@ start,end,goal,zone,team,attacking,action,ball_speed,airborne,next_team,end_u,en
 0:06:18.98,0:06:19.08,A,A-near,red,False,kick,15.2,False,green,20.7,14.4,5424
 0:06:19.68,0:06:19.98,A,A-near,red,False,kick,17.1,False,,20.7,14.4,5424
 0:06:31.39,0:06:31.49,A,A-near,red,False,pass,11.4,False,red,31.5,6.9,5486
+0:07:20.54,0:07:21.34,B,B-far,red,True,pass,5.3,False,red,-22.2,21.9,409
+0:07:21.44,0:07:22.74,B,B-far,red,True,pass into box,14.1,False,red,-10.8,19.1,313
+0:07:22.84,0:07:23.44,B,B-far,red,True,cross,45.9,True,green,-9.6,18.5,15
+0:07:23.94,0:07:25.04,B,B-far,green,False,pass into box,20.4,False,green,-12.9,19.4,565
+0:07:27.95,0:07:28.55,B,B-far,green,False,pass,27.2,False,green,3.7,34.9,738
+0:07:34.35,0:07:36.76,B,B-near,green,False,pass into box,12.3,False,green,16.0,12.4,1616
+0:07:38.16,0:07:38.26,B,B-near,green,False,pass into box,19.8,False,red,3.1,7.4,998
+0:07:38.36,0:07:38.46,B,B-near,red,True,shot,15.8,False,red,3.4,0.4,1872
+0:07:40.16,0:07:40.66,B,B-near,green,False,pass into box,17.5,False,green,5.8,14.5,1848
+0:07:43.56,0:07:43.66,B,B-near,green,False,kick,17.2,False,red,6.5,18.7,1848
+0:07:44.56,0:07:44.76,B,B-near,green,False,pass,26.3,False,green,-0.2,24.5,1848
+0:07:51.87,0:07:52.57,B,B-far,green,False,cross,40.7,True,green,9.0,2.9,1931
+0:08:00.28,0:08:01.88,B,B-near,green,False,pass into box,12.3,False,green,15.1,9.3,1168
+0:08:02.88,0:08:03.18,B,B-near,red,True,cross,32.4,True,green,31.2,28.4,2260
+0:08:03.68,0:08:04.08,B,B-near,green,False,pass,42.2,True,green,23.7,8.1,2335
+0:08:05.89,0:08:05.99,B,B-near,red,True,pass into box,23.8,False,green,21.1,9.0,2243
+0:08:06.39,0:08:06.69,B,B-near,green,False,pass,5.4,False,green,19.7,8.5,2335
+0:08:07.19,0:08:07.59,B,B-near,green,False,lost,1.4,False,red,4.5,9.0,2373
+0:08:07.69,0:08:08.59,B,B-near,red,True,pass into box,23.4,False,green,3.7,8.8,2243
+0:08:11.29,0:08:11.49,B,B-near,red,True,pass into box,19.8,False,green,5.4,-0.4,2260
+0:08:14.29,0:08:14.39,B,B-near,green,False,pass,21.0,False,green,23.5,7.7,2335
+0:08:14.99,0:08:15.50,B,B-near,green,False,lost,2.1,False,red,10.7,7.6,1848
+0:08:15.80,0:08:16.00,B,B-near,red,True,pass into box,12.7,False,red,5.4,-0.4,2260
+0:08:16.10,0:08:16.90,B,B-near,green,False,cross,42.7,True,red,6.9,7.3,1848
+0:08:17.00,0:08:17.20,B,B-near,red,True,pass into box,15.9,False,red,6.9,7.3,2243
+0:08:19.20,0:08:19.80,B,B-near,red,True,pass,30.0,True,red,28.5,24.4,2260
 0:08:43.92,0:08:44.02,A,A-near,red,False,kept,0.0,False,,6.8,13.9,5268
 0:09:08.15,0:09:09.25,A,A-far,red,False,kick,8.7,False,,-28.8,17.8,5970
 0:09:11.75,0:09:12.65,A,A-far,green,True,lost,5.4,False,red,-27.0,28.5,6995
@@ -55,6 +81,9 @@ start,end,goal,zone,team,attacking,action,ball_speed,airborne,next_team,end_u,en
 0:09:29.67,0:09:29.87,A,A-far,green,True,pass,4.5,False,green,-8.0,14.7,8084
 0:09:30.67,0:09:31.27,A,A-far,red,False,pass into box,11.6,False,green,-1.9,8.4,8052
 0:09:37.18,0:09:39.68,A,A-far,green,True,kept,0.0,False,,-1.0,20.4,7665
+0:10:41.74,0:10:42.74,B,B-far,green,False,cross,40.8,True,,-17.1,13.9,168
+0:10:43.74,0:10:45.75,B,B-far,green,False,pass into box,27.0,False,green,-16.7,11.9,168
+0:10:47.65,0:10:48.85,B,B-far,green,False,pass,43.8,True,green,4.9,28.5,168
 0:11:10.87,0:11:11.37,A,A-near,red,False,lost,5.5,False,green,23.8,32.0,442
 0:11:11.47,0:11:11.57,A,A-near,green,True,kick,10.4,False,red,23.8,32.0,323
 0:11:11.67,0:11:12.07,A,A-near,red,False,kick,17.8,False,green,22.3,18.2,442
@@ -271,7 +300,6 @@ start,end,goal,zone,team,attacking,action,ball_speed,airborne,next_team,end_u,en
 0:40:21.22,0:40:23.62,B,B-far,green,False,cross,39.3,True,green,0.7,11.6,1726
 0:40:27.32,0:40:28.13,B,B-near,green,False,pass into box,12.3,False,green,7.8,8.9,2176
 0:40:28.33,0:40:28.43,B,B-near,green,False,lost,0.0,False,red,-30.9,18.7,2242
-0:40:43.74,0:40:45.24,B,B-near,green,False,kick,37.3,True,red,25.4,24.0,7
 0:40:47.34,0:40:49.05,B,B-near,red,True,pass,7.9,False,red,17.5,15.3,157
 0:40:49.35,0:40:49.75,B,B-near,red,True,pass into box,22.4,False,green,4.4,20.8,176
 0:41:01.46,0:41:01.56,B,B-near,green,False,cross,31.2,True,green,3.0,14.3,182
@@ -298,6 +326,7 @@ start,end,goal,zone,team,attacking,action,ball_speed,airborne,next_team,end_u,en
 0:44:29.87,0:44:30.07,B,B-near,green,False,kick,17.3,False,,33.9,28.2,101
 0:44:32.77,0:44:32.87,B,B-near,green,False,pass into box,23.4,False,green,8.6,1.9,101
 0:44:38.58,0:44:38.88,B,B-far,red,True,cross,44.1,True,green,0.5,8.0,840
+0:46:11.07,0:46:11.87,B,B-near,green,False,kick,24.1,False,,27.7,38.9,659
 0:46:18.28,0:46:21.68,A,A-near,red,False,cross,33.4,True,,34.3,10.9,1629
 0:46:26.58,0:46:28.39,A,A-near,red,False,kick,21.1,False,,34.1,10.4,1629
 0:46:30.39,0:46:32.29,A,A-near,red,False,kept,0.0,False,,16.7,13.4,1629
@@ -521,8 +550,8 @@ start,end,goal,zone,team,attacking,action,ball_speed,airborne,next_team,end_u,en
 1:21:35.39,1:21:36.89,B,B-near,red,False,pass,0.0,False,red,23.0,19.0,1380
 1:21:38.59,1:21:39.19,B,B-near,red,False,kick,18.2,False,green,13.8,23.9,1332
 1:22:30.95,1:22:34.45,B,B-far,red,False,kick,34.5,True,green,-24.7,22.7,8
-1:22:34.55,1:22:35.05,B,B-far,green,True,pass,9.4,False,green,-25.8,23.2,3
-1:22:35.15,1:22:35.25,B,B-far,red,False,kept,7.8,False,green,-26.3,23.4,8
+1:22:34.55,1:22:35.05,B,B-far,green,True,kick,9.4,False,red,-25.8,23.2,3
+1:22:35.15,1:22:35.25,B,B-far,red,False,pass,7.8,False,red,-26.3,23.4,8
 1:23:36.71,1:23:36.91,A,A-near,green,False,kick,14.0,False,,22.6,10.7,495
 1:23:38.01,1:23:38.11,A,A-near,green,False,kept,4.6,False,,19.7,9.0,495
 1:23:38.71,1:23:39.41,A,A-near,green,False,kick,31.1,True,,13.3,26.2,495

@@ -47,12 +47,14 @@ def load(path):
 
 
 def stretches(frames, gap=1.0):
-    """Split analysed frames into continuous stretches (gaps > 1 s = new stretch, new track ids)."""
-    cur = []
+    """Split analysed frames into continuous stretches: a gap > 1 s, or the camera passing from one goal to the
+    other, starts a new stretch.  Frames with the goal flag off (the goal leaving the view) stay with the goal
+    before them."""
+    cur = []; g = None
     for f in frames:
-        if cur and f['t'] - cur[-1]['t'] > gap:
-            yield cur; cur = []
-        cur.append(f)
+        if cur and (f['t'] - cur[-1]['t'] > gap or (f['goal'] and g and f['goal'] != g)):
+            yield cur; cur = []; g = None
+        cur.append(f); g = f['goal'] or g
     if cur:
         yield cur
 

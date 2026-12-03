@@ -7,12 +7,16 @@ start,end,goal,zones_,teams_,maxp
 0:04:56.40,0:06:07.47,A,A-near A-far,red:1537 green:821,9
 0:06:08.67,0:06:46.91,A,A-near,red:771 green:412,7
 0:06:53.41,0:06:53.71,A,A-near,red:4,1
+0:07:17.84,0:07:28.35,B,B-near B-far,green:189 red:37,5
+0:07:30.05,0:07:30.45,B,B-near,red:5,1
+0:07:34.35,0:08:35.82,B,B-near B-far,green:1524 red:1108,9
 0:08:43.52,0:08:52.33,A,A-far A-near,red:149 green:49,3
 0:08:58.74,0:09:14.25,A,A-near A-far,red:273 green:164,6
 0:09:17.16,0:09:43.58,A,A-far A-near,red:594 green:361,9
 0:09:53.59,0:09:54.59,A,A-far,red:10,1
 0:09:55.80,0:10:08.61,A,A-near A-far,green:164,2
 0:10:19.52,0:10:30.53,A,A-far A-near,green:163 red:164,6
+0:10:38.74,0:10:50.35,B,B-near B-far,green:192 red:23,3
 0:11:08.97,0:11:45.30,A,A-near,red:982 green:458,10
 0:12:13.33,0:12:17.24,A,A-near,green:59,2
 0:12:49.37,0:12:55.47,A,A-near,green:73,2
@@ -50,6 +54,7 @@ start,end,goal,zones_,teams_,maxp
 0:33:09.99,0:33:10.99,A,A-far,red:11,1
 0:33:19.00,0:33:59.74,A,A-far,red:1101 green:691,10
 0:34:16.15,0:34:20.36,A,A-far,green:58 red:32,3
+0:34:56.19,0:34:59.10,A,A-far A-near,red:26 green:10,2
 0:35:06.80,0:35:58.66,B,B-near B-far,green:962 red:920,7
 0:36:01.36,0:36:02.16,B,B-far,green:4,1
 0:36:03.46,0:36:13.17,B,B-far,green:210 red:150,5
@@ -60,14 +65,15 @@ start,end,goal,zones_,teams_,maxp
 0:38:23.80,0:38:44.92,A,A-far A-near,red:345 green:133,4
 0:39:25.06,0:39:39.98,B,B-far,green:175 red:130,4
 0:39:45.58,0:39:52.59,B,B-far B-near,green:78 red:29,3
-0:39:58.00,0:40:30.73,B,B-near B-far,red:544 green:715,6
-0:40:45.04,0:41:47.00,B,B-near B-far,green:1365 red:702,7
+0:39:58.00,0:40:30.73,B,B-near B-far,red:556 green:703,6
+0:40:45.04,0:41:47.00,B,B-near B-far,green:1312 red:755,7
 0:42:32.55,0:42:38.76,A,A-far A-near,red:53 green:29,2
 0:42:52.57,0:42:59.78,A,A-far,red:81 green:29,3
 0:43:18.60,0:43:23.00,A,A-near,red:39 green:16,2
 0:43:39.22,0:43:46.52,B,B-far B-near,red:36 green:99,3
-0:43:58.94,0:44:49.09,B,B-far B-near,green:664 red:520,5
+0:43:58.94,0:44:49.09,B,B-far B-near,green:719 red:465,5
 0:44:50.69,0:44:58.90,B,B-near,green:81,1
+0:46:09.37,0:46:11.87,B,B-near,green:26,1
 0:46:20.48,0:46:47.00,A,A-near,red:458 green:114,4
 0:46:50.31,0:46:59.52,A,A-near A-far,red:97 green:64,3
 0:47:03.22,0:47:13.13,A,A-far A-near,red:89 green:61,4
@@ -77,7 +83,7 @@ start,end,goal,zones_,teams_,maxp
 0:48:13.79,0:48:19.30,B,B-near B-far,green:12 red:87,4
 0:48:21.00,0:48:29.11,B,B-near,red:140,3
 1:01:30.39,1:01:33.59,A,A-near,green:33,1
-1:03:04.38,1:03:05.68,B,B-near,green:2 red:12,1
+1:03:04.38,1:03:05.68,B,B-near,red:14,1
 1:03:10.89,1:03:20.70,B,B-near,red:154 green:27,3
 1:03:21.90,1:03:26.40,B,B-near,red:66,2
 1:03:39.32,1:03:39.92,B,B-far,red:5,1

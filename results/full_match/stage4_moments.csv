@@ -6,6 +6,10 @@ start,end,goal,zone,team,action,actions_
 0:05:30.13,0:05:39.74,A,A-near,green,pass into box,"05:30 pass, 05:30 pass, 05:30 kick, 05:31 pass, 05:32 pass, 05:33 kick, 05:33 pass, 05:35 pass, 05:37 pass into box"
 0:05:47.55,0:05:49.15,A,A-near,green,pass into box,05:47 pass into box
 0:06:10.47,0:06:11.07,A,A-near,green,kick,06:10 kick
+0:07:20.54,0:07:23.44,B,B-far,red,cross,"07:20 pass, 07:21 pass into box, 07:22 cross"
+0:07:38.36,0:07:38.46,B,B-near,red,shot,07:38 shot
+0:08:02.88,0:08:11.49,B,B-near,red,cross,"08:02 cross, 08:05 pass into box, 08:07 pass into box, 08:11 pass into box"
+0:08:15.80,0:08:19.80,B,B-near,red,pass into box,"08:15 pass into box, 08:17 pass into box, 08:19 pass"
 0:09:21.26,0:09:21.66,A,A-far,green,kick,09:21 kick
 0:09:26.07,0:09:29.87,A,A-far,green,shot,"09:26 shot, 09:26 cross, 09:28 cross, 09:28 cross, 09:29 pass"
 0:11:11.47,0:11:15.68,A,A-near,green,pass,"11:11 kick, 11:12 pass, 11:13 pass, 11:14 kick, 11:15 pass"
@@ -89,7 +93,7 @@ start,end,goal,zone,team,action,actions_
 1:17:41.96,1:17:42.06,A,A-far,red,kick,17:41 kick
 1:19:32.17,1:19:36.27,A,A-near,red,shot,"19:32 pass into box, 19:33 pass into box, 19:33 cross, 19:34 pass into box, 19:35 shot"
 1:20:43.74,1:20:44.44,A,A-near,red,pass into box,20:43 pass into box
-1:22:34.55,1:22:35.05,B,B-far,green,pass,22:34 pass
+1:22:34.55,1:22:35.05,B,B-far,green,kick,22:34 kick
 1:24:20.06,1:24:26.26,A,A-near,red,cross,"24:20 pass into box, 24:20 pass, 24:21 pass, 24:22 cross, 24:25 pass into box, 24:26 pass into box"
 1:25:31.53,1:25:32.43,B,B-near,green,pass,25:31 pass
 1:28:27.60,1:28:27.70,B,B-near,green,kick,28:27 kick
