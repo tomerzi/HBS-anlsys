@@ -282,6 +282,7 @@ def analyze(data, half_split=None):
                 z = zone_of(holder[2], holder[3], zones, -0.5) or zone_of(f['ball'][0], f['ball'][1], zones, -0.5)
                 if z:
                     cur['zone'] = cur['zone'] or z; cur['n_zone'] += 1
+                cur['n_both'] += both_in_zone(holder, f['ball'], zones)
                 if abs(holder[2]) < 9.16 and holder[3] <= BOX[1] and cur['n_zone'] > 0:
                     cur['entered_box'] = True                      # carried from the zone into the middle of the box
                 continue
@@ -293,7 +294,8 @@ def analyze(data, half_split=None):
             if holder:
                 z = zone_of(holder[2], holder[3], zones, -0.5) or zone_of(f['ball'][0], f['ball'][1], zones, -0.5)
                 cur = dict(goal=g, tid=holder[0], team=holder[1], start=f['t'], end=f['t'], n=1, i_end=i,
-                           zone=z, n_zone=1 if z else 0, last_ball=f['ball'][:2], entered_box=False, start_pos=holder[2:4])
+                           zone=z, n_zone=1 if z else 0, last_ball=f['ball'][:2], entered_box=False, start_pos=holder[2:4],
+                           n_both=both_in_zone(holder, f['ball'], zones))
         if cur:
             finish(cur, fr, s3, s4)
         for e in s4:
@@ -320,6 +322,12 @@ def analyze(data, half_split=None):
         p['attacking'] = att.get((p['goal'], half)) == p['team']
     print('attacking-team votes:', {f'{g} half {h + 1}': dict(c) for (g, h), c in votes.items()})
     return s2, s3, s4, att
+
+
+def both_in_zone(holder, ball, zones):
+    """1 if the player's feet AND the ball are inside the same assist zone in this frame (ball actually detected)."""
+    z = zone_of(holder[2], holder[3], zones)
+    return int(bool(z) and bool(ball[4]) and zone_of(ball[0], ball[1], zones, -0.5) == z)
 
 
 def finish(cur, fr, s3, s4):

@@ -67,3 +67,18 @@ YES: 115 קטעים, 73.5 דק' | NO: 117 קטעים, 28.1 דק' | excluded: 15.
 (הסריקה הראשונה, 3 פריימים לשנייה. שימשה לבניית דאטה-סט הכדור; הניתוח עצמו עובד לפי `goal_view_times.csv`.)
 סריקה מלאה עם `find_goal_views.py` (כיול ישיר של שני השערים): 134 קטעים — שער A 41.4 דק', שער B 23.7 דק'.
 קטעים שסומנו `halftime (warm-up)` הם חימום במחצית (בערך 0:48:30–1:01:30) ולא משחק.
+
+## רק רגעי ה-ASSIST ZONE: זמנים וסרטונים (`assist_zone_clips.py`)
+משאיר מהמשחק רק את הרגעים באזורי ה-Assist, עם 3 שניות לפני ו-3 אחרי (`--pre`/`--post`). חלונות שנוגעים זה בזה מאוחדים. כל הזמנים הם זמני הסרטון המקורי.
+- `--mode actions` (ברירת מחדל): **גם שחקן וגם הכדור בתוך אותו אזור** (הכדור זוהה ליד הרגליים שלו לפחות בפריים אחד), ואחרי זה **פעולה משמעותית**: בעיטה לשער (shot), הרמה (cross), מסירה לרחבה (pass into box), מסירה (pass), בעיטה חזקה (kick). רק הקבוצה התוקפת (`--all-teams` מוסיף את המגינה). בחירת פעולות: `--actions shot,cross`.
+  → `results/full_match/assist_zone/assist_zone_actions.csv`: 72 קטעים, 12.5 דק'.
+- `--mode players`: כל רגע שיש שחקן באזור (= שלב 2). → `assist_zone_players.csv`: 109 קטעים, 62.9 דק'.
+
+עמודות: `clip_start`/`clip_end` = החיתוך (כולל השניות לפני/אחרי), `zone_start`/`zone_end` = הרגע עצמו, `reel_start` = איפה הקטע מתחיל בסרטון המאוחד, `actions` = כל הנגיעות בקטע עם הזמן שלהן, `clip` = שם קובץ הקליפ.
+
+סרטונים: עם `--video` נחתך קליפ לכל קטע (`clips_actions/`) וגם סרטון אחד מאוחד (`assist_zone_actions_reel.mp4`). צריך ffmpeg.
+```bash
+python assist_zone_clips.py results/full_match/detections_players.pkl.gz --out out --video game.mp4
+python assist_zone_clips.py results/full_match/detections_players.pkl.gz --out out --video game.mp4 --mode players
+```
+אם קובץ הסרטון מתחיל באמצע המשחק: `--video-offset <שניות>`.
