@@ -1,0 +1,30 @@
+n,reel_start,clip_start,clip_end,seconds,half,goal,zones,action,actions,n_in_72
+1,0.0,0:07:17.54,0:07:25.74,8.2,1,B,B-far,pass into box,"0:07:20 red B-far pass, 0:07:21 red B-far pass into box",5
+2,8.2,0:08:02.89,0:08:22.80,19.9,1,B,B-near,pass into box,"0:08:05 red B-near pass into box, 0:08:07 red B-near pass into box, 0:08:11 red B-near pass into box, 0:08:15 red B-near pass into box, 0:08:17 red B-near pass into box, 0:08:19 red B-near pass",6
+3,28.1,0:14:25.57,0:14:34.67,9.1,1,B,B-near,pass into box,0:14:28 red B-near pass into box,11
+4,37.2,0:15:31.33,0:15:38.94,7.6,1,B,B-far,pass into box,0:15:34 red B-far pass into box,12
+5,44.8,0:15:50.65,0:15:57.65,7.0,1,B,B-near,pass into box,0:15:53 red B-near pass into box,13
+6,51.8,0:16:09.87,0:16:16.27,6.4,1,B,B-near,pass into box,0:16:12 red B-near pass into box,14
+7,58.2,0:19:45.69,0:19:54.69,9.0,1,B,B-near,pass into box,"0:19:48 red B-near pass into box, 0:19:51 red B-near pass into box",18
+8,67.2,0:21:03.37,0:21:10.27,6.9,1,B,B-near,pass into box,0:21:06 red B-near pass into box,19
+9,74.1,0:21:18.18,0:21:29.69,11.5,1,B,B-near,pass into box,"0:21:21 red B-near pass into box, 0:21:23 red B-near pass into box, 0:21:23 red B-near kick, 0:21:26 red B-near pass",20
+10,85.6,0:26:36.50,0:26:44.00,7.5,1,B,B-near,cross,0:26:39 red B-near cross,23
+11,93.1,0:31:27.99,0:31:36.89,8.9,1,B,B-far,pass into box,"0:31:30 red B-far pass, 0:31:32 red B-far pass into box",26
+12,102.0,0:35:06.51,0:35:33.23,26.7,1,B,B-far + B-near,pass into box,"0:35:09 red B-near pass into box, 0:35:13 red B-near pass, 0:35:14 red B-near pass, 0:35:14 red B-near pass, 0:35:15 red B-near pass, 0:35:19 red B-far pass, 0:35:28 red B-near pass into box",29
+13,128.7,0:40:44.34,0:40:52.75,8.4,1,B,B-near,pass into box,"0:40:47 red B-near pass, 0:40:49 red B-near pass into box",32
+14,137.1,0:41:06.87,0:41:13.07,6.2,1,B,B-far,pass into box,0:41:09 red B-far pass into box,33
+15,143.3,0:44:35.58,0:44:41.88,6.3,1,B,B-far,cross,0:44:38 red B-far cross,35
+16,149.6,0:47:53.17,0:47:59.27,6.1,1,B,B-near,shot,0:47:56 red B-near shot,38
+17,155.7,1:08:46.43,1:08:53.53,7.1,2,A,A-near,pass into box,"1:08:49 red A-near pass into box, 1:08:50 red A-near pass into box",46
+18,162.8,1:09:12.75,1:09:32.37,19.6,2,A,A-near,cross,"1:09:15 red A-near cross, 1:09:21 red A-near pass into box, 1:09:25 red A-near kick, 1:09:27 red A-near pass",48
+19,182.4,1:16:20.68,1:16:29.88,9.2,2,A,A-near,cross,"1:16:23 red A-near pass into box, 1:16:25 red A-near cross, 1:16:26 red A-near cross",54
+20,191.6,1:17:09.03,1:17:15.23,6.2,2,A,A-near,pass into box,1:17:12 red A-near pass into box,55
+21,197.8,1:19:29.17,1:19:39.27,10.1,2,A,A-near,shot,"1:19:32 red A-near pass into box, 1:19:33 red A-near pass into box, 1:19:34 red A-near pass into box, 1:19:35 red A-near shot",57
+22,207.9,1:20:40.74,1:20:47.44,6.7,2,A,A-near,pass into box,1:20:43 red A-near pass into box,58
+23,214.6,1:24:18.06,1:24:28.86,10.8,2,A,A-near,cross,"1:24:21 red A-near pass, 1:24:22 red A-near cross, 1:24:25 red A-near pass into box",59
+24,225.4,1:31:30.99,1:31:37.49,6.5,2,A,A-far,pass into box,1:31:33 red A-far pass into box,63
+25,231.9,1:33:03.18,1:33:15.49,12.3,2,A,A-near,cross,"1:33:06 red A-near cross, 1:33:08 red A-near pass into box, 1:33:11 red A-near pass, 1:33:12 red A-near pass",64
+26,244.2,1:35:36.73,1:35:43.03,6.3,2,A,A-near,pass into box,1:35:39 red A-near pass into box,65
+27,250.5,1:46:13.27,1:46:25.08,11.8,2,A,A-near,shot,"1:46:16 red A-near shot, 1:46:21 red A-near cross",67
+28,262.3,1:46:28.08,1:46:34.59,6.5,2,A,A-far,pass into box,1:46:31 red A-far pass into box,68
+29,268.8,1:49:33.87,1:49:42.47,8.6,2,A,A-near,shot,"1:49:36 red A-near shot, 1:49:39 red A-near pass",70

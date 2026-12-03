@@ -82,3 +82,10 @@ python assist_zone_clips.py results/full_match/detections_players.pkl.gz --out o
 python assist_zone_clips.py results/full_match/detections_players.pkl.gz --out out --video game.mp4 --mode players
 ```
 אם קובץ הסרטון מתחיל באמצע המשחק: `--video-offset <שניות>`.
+
+## סרטון עם סימונים (`draw_assist_clips.py`)
+מקבל קובץ קטעים (CSV עם `clip_start`/`clip_end` בזמני הסרטון המקורי) ומצייר על כל קליפ: אזורי ה-Assist (צהוב = יש שחקן בפנים), מלבן לכל שחקן בצבע הקבוצה (עבה = בתוך האזור), הכדור והמסלול שלו בשנייה האחרונה, ומלבן צהוב סביב השחקן שמחזיק בכדור. למעלה: מספר הקטע, הפעולה והזמן בסרטון המקורי.
+```bash
+python draw_assist_clips.py results/full_match/detections_players.pkl.gz results/full_match/assist_zone/red_interesting_actions.csv game.mp4 --out red_drawn --title RED
+```
+`results/full_match/assist_zone/red_interesting_actions.csv`: 29 הפעולות המעניינות של האדומים (בעיטה לשער, הרמה, מסירה לרחבה), והסרטון המסומן `red_interesting_actions_drawn_720p.mp4` (4.6 דק').
