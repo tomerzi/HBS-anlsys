@@ -116,8 +116,12 @@ def main():
     idx = {k: 0 for k in clips}; shown = {k: None for k in clips}
     first = min([c[1] for k in clips for c in clips[k]] or [t_end])
     fi = int(max(a.t0, first - 1) * vfps); cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
+    import time; t_start = time.time(); next_report = 0
     while fi < t_end * vfps:
         t = fi / vfps
+        if t >= next_report:
+            print(f'  video {fmt_t(t)} of {fmt_t(t_end)}  ({time.time() - t_start:.0f} s so far)', flush=True)
+            next_report = t + 300
         cur = {}
         for k in clips:
             while idx[k] < len(clips[k]) and clips[k][idx[k]][2] < t:
