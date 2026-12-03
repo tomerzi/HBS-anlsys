@@ -154,5 +154,3 @@ n,start,end,seconds,half,goal,zones,red_player_frames,green_player_frames,max_pl
 153,1:51:10,1:51:16,5.4,2,B,B-near,47,0,2
 154,1:51:42,1:51:53,11.1,2,B,B-near,71,52,2
 155,1:52:38,1:52:39,1.7,2,B,B-near,0,18,1
-156,1:54:50,1:55:30,40.3,2,A,A-far + A-near,0,854,4
-157,1:55:36,1:57:12,96.2,2,A,A-near + A-far,0,2973,8

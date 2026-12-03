@@ -1,129 +1,115 @@
 start,end,goal,zone,team,action,actions_
-0:02:22.64,0:02:23.44,A,A-far,green,pass into box,02:22 pass into box
-0:03:58.54,0:03:58.94,B,B-near,red,kick,03:58 kick
-0:04:04.74,0:04:06.65,B,B-near,red,shot,"04:04 shot, 04:06 kick"
-0:04:30.17,0:04:31.07,A,A-far,green,pass,04:30 pass
-0:04:39.68,0:04:39.78,A,A-far,green,cross,04:39 cross
+0:02:22.64,0:02:23.14,A,A-far,green,cross,02:22 cross
+0:03:59.54,0:03:59.64,B,B-near,red,kick,03:59 kick
+0:04:30.17,0:04:30.87,A,A-far,green,pass,04:30 pass
 0:05:24.72,0:05:25.53,A,A-near,green,pass,05:24 pass
-0:05:29.43,0:05:34.83,A,A-near,green,pass into box,"05:29 pass, 05:30 pass, 05:30 pass into box, 05:31 pass, 05:32 pass, 05:33 pass"
-0:05:47.65,0:05:50.15,A,A-near,green,pass,05:47 pass
-0:06:10.47,0:06:11.37,A,A-near,green,pass,06:10 pass
-0:06:29.29,0:06:29.69,A,A-near,green,kick,06:29 kick
-0:06:34.49,0:06:34.79,A,A-near,green,pass into box,06:34 pass into box
-0:09:26.47,0:09:29.27,A,A-far,green,pass into box,"09:26 pass into box, 09:28 pass into box, 09:28 pass into box"
-0:10:24.82,0:10:24.92,A,A-far,green,pass into box,10:24 pass into box
-0:11:11.57,0:11:14.77,A,A-near,green,pass,"11:11 kick, 11:12 pass, 11:12 pass, 11:13 pass, 11:14 pass"
-0:11:25.48,0:11:31.69,A,A-near,green,cross,"11:25 cross, 11:29 pass into box, 11:29 pass into box, 11:30 pass"
-0:12:52.67,0:12:54.17,A,A-near,green,cross,12:52 cross
-0:14:29.27,0:14:31.67,B,B-near,red,pass into box,14:29 pass into box
-0:15:54.25,0:15:54.65,B,B-near,red,pass into box,15:54 pass into box
-0:16:12.97,0:16:13.27,B,B-near,red,pass into box,16:12 pass into box
-0:16:22.88,0:16:23.18,B,B-far,red,kick,16:22 kick
-0:18:54.93,0:19:02.24,A,A-near,green,cross,"18:54 cross, 18:57 pass into box, 18:57 cross, 18:59 kick, 19:02 pass"
-0:19:13.45,0:19:14.25,A,A-near,green,cross,19:13 cross
-0:19:18.56,0:19:19.96,A,A-far,green,pass,"19:18 pass, 19:19 pass"
-0:19:23.06,0:19:34.17,A,A-far,green,pass into box,"19:23 pass into box, 19:23 pass into box, 19:23 kick, 19:25 pass, 19:27 kick, 19:28 pass, 19:28 pass, 19:31 kick"
-0:19:48.69,0:19:51.99,B,B-near,red,pass into box,"19:48 pass into box, 19:51 pass into box"
+0:05:30.13,0:05:39.74,A,A-near,green,pass into box,"05:30 pass, 05:30 pass, 05:30 kick, 05:31 pass, 05:32 pass, 05:33 kick, 05:33 pass, 05:35 pass, 05:37 pass into box"
+0:05:47.55,0:05:49.15,A,A-near,green,pass into box,05:47 pass into box
+0:06:10.47,0:06:11.07,A,A-near,green,kick,06:10 kick
+0:09:21.26,0:09:21.66,A,A-far,green,kick,09:21 kick
+0:09:26.07,0:09:29.87,A,A-far,green,shot,"09:26 shot, 09:26 cross, 09:28 cross, 09:28 cross, 09:29 pass"
+0:11:11.47,0:11:15.68,A,A-near,green,pass,"11:11 kick, 11:12 pass, 11:13 pass, 11:14 kick, 11:15 pass"
+0:11:25.38,0:11:31.59,A,A-near,green,cross,"11:25 cross, 11:29 pass into box, 11:29 pass into box, 11:30 pass, 11:31 pass"
+0:12:52.67,0:12:53.97,A,A-near,green,pass into box,12:52 pass into box
+0:14:28.57,0:14:31.67,B,B-near,red,pass into box,14:28 pass into box
+0:15:34.33,0:15:35.94,B,B-far,red,pass into box,15:34 pass into box
+0:15:53.65,0:15:54.65,B,B-near,red,pass into box,15:53 pass into box
+0:16:12.87,0:16:13.27,B,B-near,red,pass into box,16:12 pass into box
+0:18:04.38,0:18:04.48,A,A-near,green,pass into box,18:04 pass into box
+0:18:54.93,0:18:56.84,A,A-near,green,pass into box,18:54 pass into box
+0:18:59.94,0:19:02.24,A,A-near,green,pass,"18:59 kick, 19:02 pass"
+0:19:13.45,0:19:14.35,A,A-near,green,cross,19:13 cross
+0:19:18.36,0:19:19.56,A,A-far,green,cross,19:18 cross
+0:19:24.56,0:19:28.67,A,A-far,green,pass into box,"19:24 pass, 19:25 pass, 19:27 pass into box, 19:28 pass into box"
+0:19:31.67,0:19:34.57,A,A-far,green,kick,19:31 kick
+0:19:48.69,0:19:51.69,B,B-near,red,pass into box,"19:48 pass into box, 19:51 pass into box"
 0:21:06.37,0:21:07.27,B,B-near,red,pass into box,21:06 pass into box
-0:21:21.48,0:21:21.78,B,B-near,red,cross,21:21 cross
-0:21:26.08,0:21:26.49,B,B-near,red,pass,21:26 pass
-0:21:50.11,0:21:50.51,B,B-near,red,dribble into box,21:50 dribble into box
-0:22:24.94,0:22:28.85,A,A-far,green,shot,"22:24 cross, 22:26 pass, 22:26 cross, 22:27 shot"
-0:22:32.15,0:22:32.45,A,A-far,green,shot,22:32 shot
+0:21:21.18,0:21:26.69,B,B-near,red,pass into box,"21:21 pass into box, 21:23 pass into box, 21:23 kick, 21:26 pass"
+0:22:24.84,0:22:29.25,A,A-far,green,cross,"22:24 cross, 22:26 cross, 22:27 cross, 22:29 pass into box"
 0:23:39.22,0:23:40.52,B,B-near,red,kick,23:39 kick
-0:26:39.50,0:26:40.70,B,B-near,red,cross,26:39 cross
-0:26:45.20,0:26:48.51,B,B-far,red,shot,"26:45 shot, 26:48 pass into box"
-0:27:17.04,0:27:17.34,B,B-near,red,pass,27:17 pass
-0:28:01.28,0:28:06.28,A,A-far,green,cross,"28:01 cross, 28:02 pass into box, 28:03 pass into box, 28:04 pass, 28:06 pass into box"
-0:28:35.41,0:28:39.72,A,A-far,green,shot,"28:35 pass into box, 28:37 cross, 28:38 pass into box, 28:38 pass into box, 28:39 shot"
-0:31:22.88,0:31:22.98,B,B-near,red,shot,31:22 shot
-0:31:30.99,0:31:33.89,B,B-far,red,pass into box,"31:30 pass, 31:33 pass into box"
-0:32:45.66,0:32:54.37,A,A-far,green,cross,"32:45 kick, 32:46 kick, 32:46 pass into box, 32:50 pass, 32:52 pass into box, 32:54 cross"
-0:33:21.70,0:33:26.60,A,A-far,green,pass,"33:21 pass, 33:26 kick"
-0:33:36.11,0:33:40.02,A,A-far,green,cross,"33:36 pass, 33:37 pass into box, 33:38 cross, 33:39 pass, 33:39 kick"
-0:33:44.12,0:33:53.33,A,A-far,green,pass into box,"33:44 pass into box, 33:44 pass into box, 33:46 pass into box, 33:49 pass into box, 33:50 pass into box, 33:51 pass into box, 33:51 pass, 33:53 pass"
-0:33:56.53,0:33:56.63,A,A-far,green,pass,33:56 pass
-0:35:09.51,0:35:15.91,B,B-near,red,pass into box,"35:09 pass into box, 35:13 pass, 35:14 pass into box, 35:14 pass into box, 35:15 pass"
+0:26:39.50,0:26:41.00,B,B-near,red,cross,26:39 cross
+0:26:45.20,0:26:45.40,B,B-far,red,cross,26:45 cross
+0:28:02.18,0:28:02.28,A,A-far,green,pass into box,28:02 pass into box
+0:28:05.98,0:28:06.28,A,A-far,green,kick,28:05 kick
+0:28:35.11,0:28:39.42,A,A-far,green,shot,"28:35 pass into box, 28:38 pass, 28:38 pass into box, 28:39 shot"
+0:31:30.99,0:31:33.89,B,B-far,red,pass into box,"31:30 pass, 31:32 pass into box"
+0:32:45.66,0:32:54.07,A,A-far,green,cross,"32:45 kick, 32:46 kick, 32:46 kick, 32:49 pass, 32:49 pass, 32:50 kick, 32:52 pass into box, 32:53 pass into box, 32:53 cross"
+0:33:22.20,0:33:26.60,A,A-far,green,pass,"33:22 pass, 33:26 kick"
+0:33:29.61,0:33:30.71,A,A-far,green,kick,33:29 kick
+0:33:35.31,0:33:41.02,A,A-far,green,pass,"33:35 pass, 33:38 pass, 33:40 kick"
+0:33:44.32,0:33:46.52,A,A-far,green,pass into box,"33:44 pass into box, 33:45 pass into box, 33:46 pass into box"
+0:33:51.53,0:33:55.73,A,A-far,green,pass,"33:51 kick, 33:52 pass, 33:55 pass"
+0:35:09.51,0:35:15.91,B,B-near,red,pass into box,"35:09 pass into box, 35:13 pass, 35:14 pass, 35:14 pass, 35:15 pass"
 0:35:19.42,0:35:23.82,B,B-far,red,pass,35:19 pass
-0:35:28.43,0:35:30.23,B,B-near,red,pass into box,"35:28 pass into box, 35:29 pass into box"
-0:38:28.71,0:38:30.61,A,A-near,green,shot,"38:28 pass, 38:29 shot"
+0:35:28.43,0:35:30.23,B,B-near,red,pass into box,35:28 pass into box
+0:38:28.61,0:38:30.61,A,A-near,green,shot,"38:28 pass, 38:29 shot"
 0:38:39.12,0:38:39.72,A,A-far,green,cross,38:39 cross
+0:40:01.00,0:40:01.20,B,B-far,red,shot,40:01 shot
 0:40:07.91,0:40:08.71,B,B-near,red,shot,40:07 shot
 0:40:47.34,0:40:49.75,B,B-near,red,pass into box,"40:47 pass, 40:49 pass into box"
-0:41:00.36,0:41:00.56,B,B-near,red,cross,41:00 cross
+0:41:09.87,0:41:10.07,B,B-far,red,pass into box,41:09 pass into box
 0:41:38.90,0:41:41.80,B,B-far,red,pass,41:38 pass
-0:44:00.04,0:44:02.14,B,B-near,red,cross,44:00 cross
-0:44:38.68,0:44:39.28,B,B-far,red,cross,44:38 cross
-0:46:43.40,0:46:44.50,A,A-near,green,cross,"46:43 pass into box, 46:44 cross"
-0:46:50.71,0:46:51.51,A,A-near,green,kick,"46:50 kick, 46:51 kick"
-0:47:32.45,0:47:34.25,A,A-far,green,cross,47:32 cross
+0:44:00.04,0:44:02.04,B,B-near,red,cross,44:00 cross
+0:44:38.58,0:44:38.88,B,B-far,red,cross,44:38 cross
+0:46:50.71,0:46:51.61,A,A-near,green,pass,46:50 pass
+0:46:55.81,0:46:58.12,A,A-near,green,pass into box,46:55 pass into box
+0:47:34.05,0:47:36.05,A,A-far,green,pass into box,"47:34 pass into box, 47:35 pass"
 0:47:56.17,0:47:56.27,B,B-near,red,shot,47:56 shot
 0:48:25.80,0:48:27.40,B,B-near,red,pass,"48:25 pass, 48:26 pass, 48:26 kick"
-1:03:38.11,1:03:39.12,B,B-far,green,pass into box,"03:38 pass into box, 03:38 kick"
-1:04:15.95,1:04:16.05,B,B-near,green,pass into box,04:15 pass into box
-1:04:20.06,1:04:25.36,B,B-near,green,cross,"04:20 cross, 04:21 cross, 04:23 pass into box, 04:25 cross"
-1:04:35.17,1:04:35.87,B,B-near,green,cross,04:35 cross
-1:05:06.50,1:05:10.21,B,B-near,green,cross,"05:06 cross, 05:08 cross, 05:10 pass into box"
-1:05:17.31,1:05:17.51,B,B-far,green,kick,05:17 kick
-1:05:49.55,1:06:05.36,B,B-near,green,shot,"05:49 pass into box, 05:52 pass into box, 05:53 pass, 05:53 shot, 05:55 shot, 05:55 shot, 05:55 pass into box, 05:57 pass, 05:58 shot, 05:59 pass into box, 05:59 pass into box, 05:59 cross, 06:00 pass into box, 06:01 pass into box, 06:01 cross, 06:02 cross, 06:02 pass into box, 06:03 pass, 06:05 shot"
-1:06:12.67,1:06:12.87,B,B-near,green,cross,06:12 cross
-1:06:16.47,1:06:26.28,B,B-near,green,cross,"06:16 pass into box, 06:20 cross, 06:22 pass into box, 06:23 cross, 06:26 pass into box"
-1:06:40.90,1:06:41.40,B,B-far,green,cross,06:40 cross
-1:07:01.82,1:07:03.72,A,A-far,red,pass,"07:01 pass, 07:02 kick, 07:03 kick"
-1:07:07.92,1:07:08.72,A,A-far,red,pass,"07:07 kick, 07:08 pass"
+1:03:37.91,1:03:38.01,B,B-far,green,pass into box,03:37 pass into box
+1:04:15.85,1:04:16.05,B,B-near,green,kick,04:15 kick
+1:04:20.06,1:04:27.86,B,B-near,green,cross,"04:20 cross, 04:21 pass into box, 04:24 cross, 04:26 cross"
+1:04:32.87,1:04:37.77,B,B-near,green,cross,"04:32 cross, 04:37 pass"
+1:05:07.60,1:05:09.61,B,B-near,green,pass into box,05:07 pass into box
+1:05:53.15,1:06:02.56,B,B-near,green,pass into box,"05:53 pass into box, 05:53 pass, 05:55 pass, 05:55 pass, 05:55 pass, 05:57 pass, 05:57 pass, 05:58 pass into box, 05:59 pass into box, 05:59 pass, 06:00 pass into box, 06:00 pass, 06:00 pass into box, 06:01 pass into box, 06:02 kick"
+1:06:22.98,1:06:23.78,B,B-near,green,pass into box,"06:22 pass into box, 06:23 pass into box, 06:23 pass"
+1:06:26.78,1:06:28.68,B,B-near,green,pass into box,"06:26 pass into box, 06:27 pass into box"
+1:07:01.12,1:07:02.02,A,A-far,red,pass,07:01 pass
+1:07:07.92,1:07:08.42,A,A-far,red,kick,07:07 kick
 1:07:32.45,1:07:33.55,A,A-far,red,pass,07:32 pass
-1:07:43.76,1:07:47.36,A,A-far,red,cross,"07:43 cross, 07:45 kick"
-1:08:50.43,1:08:50.53,A,A-near,red,pass into box,08:50 pass into box
-1:09:03.04,1:09:08.14,A,A-near,red,cross,"09:03 cross, 09:06 pass into box"
-1:09:14.55,1:09:18.85,A,A-near,red,pass into box,"09:14 kick, 09:15 pass into box"
-1:09:21.86,1:09:22.16,A,A-near,red,cross,09:21 cross
-1:09:25.26,1:09:25.36,A,A-near,red,kick,09:25 kick
-1:09:29.06,1:09:29.47,A,A-near,red,kick,09:29 kick
-1:10:52.95,1:10:53.45,B,B-near,green,pass,10:52 pass
-1:10:57.95,1:10:59.36,B,B-near,green,pass into box,"10:57 pass into box, 10:58 pass"
-1:11:28.98,1:11:29.28,B,B-far,green,pass,11:28 pass
-1:11:53.71,1:11:54.31,B,B-far,green,pass,"11:53 pass, 11:54 pass"
-1:12:03.02,1:12:03.12,B,B-far,green,pass into box,12:03 pass into box
-1:12:10.43,1:12:10.63,B,B-far,green,kick,12:10 kick
-1:12:14.33,1:12:17.53,B,B-far,green,cross,"12:14 cross, 12:16 pass into box, 12:17 pass into box"
-1:12:31.95,1:12:33.25,B,B-far,green,pass,"12:31 kick, 12:32 pass"
-1:13:03.18,1:13:18.19,B,B-near,green,cross,"13:03 kick, 13:03 cross, 13:04 cross, 13:06 pass, 13:07 cross, 13:09 pass into box, 13:12 pass, 13:14 pass, 13:15 cross"
-1:14:34.67,1:14:35.47,A,A-far,red,cross,14:34 cross
-1:14:42.08,1:14:43.38,A,A-far,red,kick,"14:42 kick, 14:43 kick"
-1:15:20.12,1:15:20.32,A,A-far,red,pass into box,15:20 pass into box
-1:15:55.85,1:15:55.95,A,A-near,red,cross,15:55 cross
-1:16:25.58,1:16:27.18,A,A-near,red,pass into box,"16:25 pass into box, 16:26 pass into box, 16:26 pass"
-1:16:31.19,1:16:31.99,A,A-far,red,cross,"16:31 cross, 16:31 pass into box"
-1:17:12.03,1:17:12.23,A,A-near,red,cross,17:12 cross
-1:17:33.95,1:17:34.15,A,A-far,red,kick,17:33 kick
-1:19:32.27,1:19:36.47,A,A-near,red,cross,"19:32 pass into box, 19:34 pass into box, 19:35 cross"
-1:24:21.66,1:24:22.46,A,A-near,red,shot,"24:21 cross, 24:22 shot"
-1:24:25.46,1:24:27.66,A,A-near,red,pass into box,"24:25 pass into box, 24:26 pass into box"
+1:07:43.76,1:07:47.46,A,A-far,red,pass into box,"07:43 pass into box, 07:45 kick"
+1:07:50.47,1:07:50.57,A,A-near,red,pass into box,07:50 pass into box
+1:08:49.43,1:08:50.53,A,A-near,red,pass into box,"08:49 pass into box, 08:50 pass into box"
+1:09:06.04,1:09:08.14,A,A-near,red,kick,09:06 kick
+1:09:15.75,1:09:18.35,A,A-near,red,cross,09:15 cross
+1:09:21.86,1:09:21.96,A,A-near,red,pass into box,09:21 pass into box
+1:09:25.16,1:09:29.37,A,A-near,red,pass,"09:25 kick, 09:27 pass"
+1:11:53.51,1:11:54.11,B,B-far,green,pass,11:53 pass
+1:12:14.23,1:12:18.93,B,B-far,green,cross,"12:14 pass into box, 12:16 pass into box, 12:17 cross, 12:17 pass into box, 12:17 pass into box, 12:18 pass into box"
+1:12:31.95,1:12:32.95,B,B-far,green,pass,12:31 pass
+1:13:03.08,1:13:13.79,B,B-near,green,pass into box,"13:03 kick, 13:05 pass, 13:07 pass, 13:09 pass into box, 13:12 kick"
+1:13:17.89,1:13:17.99,B,B-near,green,shot,13:17 shot
+1:14:34.67,1:14:38.27,A,A-far,red,cross,"14:34 cross, 14:37 kick"
+1:14:42.08,1:14:43.18,A,A-far,red,kick,14:42 kick
+1:16:23.68,1:16:26.88,A,A-near,red,cross,"16:23 pass into box, 16:25 cross, 16:26 cross"
+1:16:31.39,1:16:31.89,A,A-far,red,pass into box,16:31 pass into box
+1:16:48.20,1:16:48.40,A,A-near,red,pass into box,16:48 pass into box
+1:17:12.03,1:17:12.23,A,A-near,red,pass into box,17:12 pass into box
+1:17:37.25,1:17:37.35,A,A-far,red,pass into box,17:37 pass into box
+1:17:41.96,1:17:42.06,A,A-far,red,kick,17:41 kick
+1:19:32.17,1:19:36.27,A,A-near,red,shot,"19:32 pass into box, 19:33 pass into box, 19:33 cross, 19:34 pass into box, 19:35 shot"
+1:20:43.74,1:20:44.44,A,A-near,red,pass into box,20:43 pass into box
+1:22:34.55,1:22:35.05,B,B-far,green,pass,22:34 pass
+1:24:20.06,1:24:26.26,A,A-near,red,cross,"24:20 pass into box, 24:20 pass, 24:21 pass, 24:22 cross, 24:25 pass into box, 24:26 pass into box"
 1:25:31.53,1:25:32.43,B,B-near,green,pass,25:31 pass
-1:28:27.60,1:28:30.81,B,B-near,green,kick,"28:27 kick, 28:30 kick"
-1:29:34.57,1:29:40.78,B,B-near,green,shot,"29:34 kick, 29:36 shot, 29:37 cross, 29:38 kick, 29:40 kick, 29:40 pass, 29:40 pass into box"
-1:29:45.98,1:29:50.99,B,B-near,green,pass,"29:45 pass, 29:47 kick, 29:47 kick, 29:50 kick"
-1:29:54.29,1:29:58.69,B,B-near,green,cross,"29:54 cross, 29:56 kick, 29:58 kick"
-1:30:16.61,1:30:16.91,B,B-far,green,kick,30:16 kick
-1:32:11.63,1:32:11.83,A,A-far,red,pass,32:11 pass
-1:33:06.18,1:33:08.88,A,A-near,red,pass into box,"33:06 pass into box, 33:08 pass into box"
-1:35:39.93,1:35:40.33,A,A-near,red,pass into box,35:39 pass into box
-1:37:00.31,1:37:00.51,A,A-near,red,kick,37:00 kick
-1:39:44.08,1:39:44.18,A,A-near,red,kick,39:44 kick
-1:41:01.06,1:41:01.16,B,B-far,green,kick,41:01 kick
-1:41:18.37,1:41:18.67,B,B-near,green,pass into box,41:18 pass into box
-1:46:16.27,1:46:16.57,A,A-near,red,shot,46:16 shot
-1:46:20.27,1:46:23.98,A,A-near,red,cross,"46:20 cross, 46:21 cross, 46:22 pass into box, 46:23 pass into box"
-1:46:31.08,1:46:31.59,A,A-far,red,cross,46:31 cross
-1:47:20.13,1:47:20.23,A,A-near,red,kick,47:20 kick
-1:48:21.49,1:48:22.90,B,B-near,green,cross,"48:21 pass into box, 48:22 cross"
-1:49:18.95,1:49:19.05,A,A-near,red,pass,49:18 pass
-1:49:31.77,1:49:33.77,A,A-near,red,pass into box,49:31 pass into box
-1:49:37.37,1:49:42.58,A,A-near,red,shot,"49:37 shot, 49:39 pass, 49:40 kick"
+1:28:27.60,1:28:27.70,B,B-near,green,kick,28:27 kick
+1:29:40.58,1:29:40.68,B,B-near,green,kick,29:40 kick
+1:29:45.78,1:29:48.18,B,B-near,green,pass,"29:45 pass, 29:47 pass, 29:47 kick"
+1:29:55.39,1:29:55.79,B,B-near,green,pass,29:55 pass
+1:31:33.99,1:31:34.49,A,A-far,red,pass into box,31:33 pass into box
+1:33:04.08,1:33:08.48,A,A-near,red,cross,"33:04 cross, 33:06 cross, 33:08 pass into box"
+1:33:11.99,1:33:12.89,A,A-near,red,cross,"33:11 pass, 33:12 pass, 33:12 cross"
+1:35:39.73,1:35:40.03,A,A-near,red,pass into box,35:39 pass into box
+1:41:12.67,1:41:12.97,B,B-near,green,cross,41:12 cross
+1:41:17.47,1:41:18.97,B,B-near,green,kick,41:17 kick
+1:41:23.98,1:41:24.38,B,B-near,green,pass,41:23 pass
+1:46:16.27,1:46:16.87,A,A-near,red,shot,"46:16 shot, 46:16 cross"
+1:46:21.58,1:46:22.28,A,A-near,red,cross,"46:21 cross, 46:22 pass into box"
+1:46:31.08,1:46:31.59,A,A-far,red,pass into box,46:31 pass into box
+1:48:21.49,1:48:24.10,B,B-near,green,shot,"48:21 shot, 48:22 pass into box, 48:24 shot"
+1:49:36.87,1:49:42.18,A,A-near,red,shot,"49:36 shot, 49:39 pass, 49:40 kick"
 1:50:03.50,1:50:05.00,A,A-near,red,dribble into box,50:03 dribble into box
-1:50:41.03,1:50:42.44,B,B-far,green,kick,50:41 kick
-1:50:50.84,1:50:52.45,B,B-far,green,kick,"50:50 kick, 50:52 kick"
-1:51:04.96,1:51:05.46,B,B-near,green,pass into box,51:04 pass into box
-1:51:08.86,1:51:09.56,B,B-near,green,pass into box,51:08 pass into box
-1:51:13.57,1:51:13.67,B,B-near,green,pass,51:13 pass
-1:51:48.90,1:51:53.71,B,B-near,green,cross,"51:48 cross, 51:51 pass into box, 51:53 kick"
+1:50:41.03,1:50:42.24,B,B-far,green,kick,50:41 kick
+1:50:48.34,1:50:51.95,B,B-far,green,kick,"50:48 kick, 50:50 kick"
+1:51:08.86,1:51:08.96,B,B-near,green,kick,51:08 kick
+1:51:13.57,1:51:13.77,B,B-near,green,pass,51:13 pass

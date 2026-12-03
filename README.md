@@ -58,6 +58,12 @@ python download_video.py "https://youtu.be/11EuFBSSIfk" --cookies-from-browser c
 !python HBS-anlsys/assist_ball_events.py /kaggle/working/clip_10_12.mp4 --out /kaggle/working/ball_10_12
 ```
 
+## רשימת הזמנים שהניתוח עובד עליהם (`results/full_match/goal_view_times.csv`)
+YES = כל קטע שהמצלמה על שער (כולל השניות שבהן השער יוצא מהתמונה, `keep_s`), NO = שאר הסרטון, excluded = הפסקה ואחרי שריקת הסיום (1:54:40).
+זמנים מקוריים של הסרטון. נכתב מחדש בכל הרצה של `analyze_events.py`, ושלבים 2–4 עובדים רק על YES.
+YES: 115 קטעים, 73.5 דק' | NO: 117 קטעים, 28.1 דק' | excluded: 15.6 דק'.
+
 ## תוצאות: קטעי השערים במשחק (`results/goal_views_full_match.csv`)
+(הסריקה הראשונה, 3 פריימים לשנייה. שימשה לבניית דאטה-סט הכדור; הניתוח עצמו עובד לפי `goal_view_times.csv`.)
 סריקה מלאה עם `find_goal_views.py` (כיול ישיר של שני השערים): 134 קטעים — שער A 41.4 דק', שער B 23.7 דק'.
 קטעים שסומנו `halftime (warm-up)` הם חימום במחצית (בערך 0:48:30–1:01:30) ולא משחק.

@@ -57,6 +57,41 @@ def stretches(frames, gap=1.0):
         yield cur
 
 
+HALF_TIME, MATCH_END = (2910.0, 3690.0), 6880.0   # s of video: not played (half time) / after the final whistle
+
+
+def goal_views(frames, video_len=None, half_split=3300):
+    """The video times the analysis works on: YES = every analysed stretch (camera on a goal, including the few
+    seconds while the goal leaves the view = keep_s), NO = the rest of the video.  Original video times."""
+    end = video_len or frames[-1]['t'] + 1
+    yes = []
+    for st in stretches([f for f in frames if f['t'] < MATCH_END]):
+        g = stretch_goal(st)
+        if g:
+            keep = sum(1 for f in st if not f['goal']) / max(1e-6, (len(st) - 1) / max(1e-6, st[-1]['t'] - st[0]['t']))
+            yes.append(dict(start_s=st[0]['t'], end_s=st[-1]['t'], goal=g, keep_s=round(keep, 1)))
+    cuts = [(r['start_s'], r['end_s'], 'YES') for r in yes] + [(*HALF_TIME, 'half time'), (MATCH_END, end, 'after the final whistle')]
+    rows, cur = [], 0.0
+    for s0, s1, kind in sorted(cuts):
+        if s0 > cur + 0.05:
+            rows.append(dict(reel='NO', start_s=cur, end_s=s0, goal='', keep_s='', note=''))
+        if kind != 'YES' and s1 > max(s0, cur):
+            rows.append(dict(reel='excluded', start_s=max(s0, cur), end_s=s1, goal='', keep_s='', note=kind))
+        cur = max(cur, s1)
+    if cur < end - 0.05:
+        rows.append(dict(reel='NO', start_s=cur, end_s=end, goal='', keep_s='', note=''))
+    rows += [dict(r, reel='YES', note='') for r in yes]
+    rows.sort(key=lambda r: r['start_s'])
+    n = collections.Counter()
+    for r in rows:
+        n[r['reel']] += 1; r['n'] = n[r['reel']]
+        r['start'], r['end'] = fmt_t(r['start_s']), fmt_t(r['end_s'])
+        r['seconds'] = round(r['end_s'] - r['start_s'], 1)
+        r['half'] = 1 if r['start_s'] < half_split else 2
+        r['start_s'], r['end_s'] = round(r['start_s'], 2), round(r['end_s'], 2)
+    return rows
+
+
 def stretch_goal(st):
     c = collections.Counter(f['goal'] for f in st if f['goal'])
     return c.most_common(1)[0][0] if c else None
@@ -373,6 +408,11 @@ def main():
     a = ap.parse_args()
     global TRACKER; TRACKER = a.tracker
     data = load(a.detections); os.makedirs(a.out, exist_ok=True)
+    vlen = data['frames'][-1]['t'] + 0.5
+    if a.video:
+        c = cv2.VideoCapture(a.video); vlen = c.get(7) / (c.get(5) or 30) + a.video_offset
+    n0 = len(data['frames']); data['frames'] = [f for f in data['frames'] if f['t'] < MATCH_END]
+    print(f'{n0 - len(data["frames"])} analysed frames after the final whistle ({fmt_t(MATCH_END)}) left out')
     s2, s3, s4, att = analyze(data, a.half_split or None)
     print('attacking team:', {f'{g} half {h + 1}': t for (g, h), t in att.items()})
 
@@ -383,6 +423,12 @@ def main():
                 w.writerow([fmt_t(r[c]) if c in ('start', 'end') else r.get(c, '') for c in cols])
     for r in s2:
         r['zones_'] = ' '.join(r['zones']); r['teams_'] = ' '.join(f'{t}:{n}' for t, n in r['teams'].items())
+    gv = goal_views(data['frames'], vlen)
+    with open(os.path.join(a.out, 'goal_view_times.csv'), 'w', newline='') as f:
+        cols = ['reel', 'n', 'start', 'end', 'start_s', 'end_s', 'seconds', 'goal', 'half', 'keep_s', 'note']
+        w = csv.DictWriter(f, fieldnames=cols, extrasaction='ignore'); w.writeheader(); w.writerows(gv)
+    print('goal view times:', {k: f"{sum(r['seconds'] for r in gv if r['reel'] == k) / 60:.1f} min in "
+                               f"{sum(1 for r in gv if r['reel'] == k)} stretches" for k in ('YES', 'NO', 'excluded')})
     write('stage2_players_in_zone.csv', s2, ['start', 'end', 'goal', 'zones_', 'teams_', 'maxp'])
     write('stage3_ball_in_zone.csv', s3, ['start', 'end', 'goal', 'zone', 'team', 'attacking', 'tid'])
     write('stage4_actions.csv', s4, ['start', 'end', 'goal', 'zone', 'team', 'attacking', 'action', 'ball_speed',
