@@ -97,3 +97,9 @@ python draw_assist_clips.py results/full_match/detections_players.pkl.gz results
   `python assist_zone_clips.py results/full_match/detections_ballA_red_attacks.pkl.gz --team red --actions "shot,cross,pass into box" --min-motion 1.6 --name red`
 - אחרי מעבר ידני על כל הקליפים הוסרו עוד 2 (`red_review.csv`: מה נשאר ומה הוסר ולמה).
 - התוצאה: `red_interesting_actions.csv` עם 17 קטעים (2 דקות), והסרטון המסומן `red_interesting_actions_drawn_720p.mp4`.
+
+### מבט טקטי (`tactics.py`, ב-`draw_assist_clips.py`)
+ליד כל קליפ יש פאנל של חצי המגרש במבט מלמעלה: כל שחקן שהמצלמה רואה (אדום/ירוק, אפור = שוער/שופט), הכדור והמסלול שלו, מי שמחזיק בכדור (טבעת צהובה) ואזורי ה-Assist. החלק של המגרש שמחוץ לתמונה מוצלל, כי שחקנים שם לא נראים. כיוון התצוגה כמו במצלמה: צד המצלמה למטה, שער B משמאל ושער A מימין. `--no-tactics` מבטל את הפאנל.
+- `red_interesting_actions_tactics_720p.mp4`: הסרטון עם הפאנל.
+- `red_tactics_stills/`: תמונה של כל פעולה ברגע הבעיטה. `red_tactics_sheet.jpg`: כל 17 המצבים בדף אחד.
+- `red_tactics_at_kick.csv`: ספירות ברגע הבעיטה: כמה אדומים/ירוקים נראים, ברחבה, באזורים, וקרובים לשער יותר מהכדור.

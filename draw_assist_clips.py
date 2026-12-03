@@ -14,6 +14,7 @@ import argparse, bisect, csv, math, os, subprocess
 
 import cv2, numpy as np
 import analyze_events as ae
+import tactics
 from assist_zone_events import make_zones, zone_of, draw_zones, TEAM_BGR
 
 W, H = 1920, 1080
@@ -56,29 +57,29 @@ class Track:
             return near, near, 0.0
         return None
 
-    def trail(self, t, goal, back=1.0):
+    def trail(self, t, goal, back=1.0, world=False):
         j0, j1 = bisect.bisect_left(self.ts, t - back), bisect.bisect_right(self.ts, t)
-        return [(f['ball'][2], f['ball'][3]) for f in self.fr[j0:j1] if f['goal'] == goal and f['ball'] and f['ball'][4]]
+        k = (0, 1) if world else (2, 3)
+        return [(f['ball'][k[0]], f['ball'][k[1]]) for f in self.fr[j0:j1] if f['goal'] == goal and f['ball'] and f['ball'][4]]
 
 
 def lerp(p, q, w):
     return [a + (b - a) * w for a, b in zip(p, q)]
 
 
-def draw(img, tr, t):
+def state_at(tr, t):
+    """Players (interpolated by track id), ball, ball holder, camera at video time t; None without calibration."""
     hit = tr.at(t)
     if not hit:
-        return img
+        return None
     a, b, w = hit
-    g = a['goal']; zones = tr.zones[g]
+    g = a['goal']
     W2I = a['W2I'] * (1 - w) + b['W2I'] * w
     pb = {p[0]: p for p in b['players']}
     players = []                                   # (tid, team, u, d, box) interpolated by track id
     for p in a['players']:
         q = pb.get(p[0], p)
         players.append((p[0], p[1], *lerp(p[2:4], q[2:4], w), lerp(p[4], q[4], w)))
-    inside = {z for z in (zone_of(u, d, zones) for _, tm, u, d, _ in players if tm != 'other') if z}
-    img = draw_zones(img, W2I / W2I[2, 2], zones, {z: [1] for z in inside})
     ball = a['ball']
     if ball and b['ball']:
         ball = (*lerp(ball[:4], b['ball'][:4], w), ball[4] or b['ball'][4])
@@ -87,13 +88,23 @@ def draw(img, tr, t):
         near = [(math.hypot(u - ball[0], d - ball[1]), tid) for tid, tm, u, d, _ in players if tm != 'other']
         if near and min(near)[0] <= ae.POSSESS_M:
             holder = min(near)[1]
+    return dict(goal=g, zones=tr.zones[g], W2I=W2I / W2I[2, 2], players=players, ball=ball, holder=holder,
+                trail=tr.trail(t, g), trail_w=tr.trail(t, g, world=True))
+
+
+def draw(img, st):
+    if st is None:
+        return img
+    zones = st['zones']; players = st['players']; ball = st['ball']
+    inside = {z for z in (zone_of(u, d, zones) for _, tm, u, d, _ in players if tm != 'other') if z}
+    img = draw_zones(img, st['W2I'], zones, {z: [1] for z in inside})
     for tid, tm, u, d, box in players:
         x1, y1, x2, y2 = map(int, box)
         z = tm != 'other' and zone_of(u, d, zones)
         cv2.rectangle(img, (x1, y1), (x2, y2), TEAM_BGR[tm], 4 if z else 1, cv2.LINE_AA)
-        if tid == holder:
+        if tid == st['holder']:
             cv2.rectangle(img, (x1 - 5, y1 - 5), (x2 + 5, y2 + 5), HOLDER_BGR, 3, cv2.LINE_AA)
-    tr_pts = [tuple(map(int, p)) for p in tr.trail(t, g)]
+    tr_pts = [tuple(map(int, p)) for p in st['trail']]
     for p, q in zip(tr_pts, tr_pts[1:]):
         cv2.line(img, p, q, BALL_BGR, 2, cv2.LINE_AA)
     if ball:
@@ -122,11 +133,22 @@ def caption(img, left, right, colour):
     return img
 
 
+def read_frame(video, t):
+    r = subprocess.run(['ffmpeg', '-loglevel', 'error', '-ss', f'{t:.3f}', '-i', video, '-frames:v', '1', '-f', 'rawvideo',
+                        '-pix_fmt', 'bgr24', '-'], capture_output=True)
+    return np.frombuffer(r.stdout, np.uint8).reshape(H, W, 3).copy() if len(r.stdout) == W * H * 3 else None
+
+
 def fmt(t):
     return f"{int(t // 3600)}:{int(t // 60 % 60):02d}:{t % 60:04.1f}"
 
 
-def render(video, tr, t0, t1, path, left, colour, size):
+def compose(img, st, panel, left, t, colour):
+    img = caption(draw(img, st), left, fmt(t), colour)
+    return np.hstack([img, panel.draw(st, left)]) if panel else img
+
+
+def render(video, tr, t0, t1, path, left, colour, size, panel=None):
     dur = t1 - t0
     rd = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-ss', f'{t0:.3f}', '-i', video, '-t', f'{dur:.3f}',
                            '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-'], stdout=subprocess.PIPE)
@@ -142,7 +164,7 @@ def render(video, tr, t0, t1, path, left, colour, size):
             break
         img = np.frombuffer(buf, np.uint8).reshape(H, W, 3).copy()
         t = t0 + k / FPS
-        img = caption(draw(img, tr, t), left, fmt(t), colour)
+        img = compose(img, state_at(tr, t), panel, left, t, colour)
         wr.stdin.write(cv2.resize(img, size, interpolation=cv2.INTER_AREA).tobytes())
         k += 1
     rd.wait(); wr.stdin.close(); wr.wait()
@@ -154,11 +176,16 @@ def main():
     ap.add_argument('--out', default='drawn')
     ap.add_argument('--title', default='', help='text before the clip number, e.g. RED')
     ap.add_argument('--height', type=int, default=720)
+    ap.add_argument('--no-tactics', action='store_true', help='no top-down tactical panel next to the video')
     a = ap.parse_args()
     rows = list(csv.DictReader(open(a.moments, encoding='utf-8')))
     tr = Track(ae.load(a.detections))
     cdir = os.path.join(a.out, 'clips'); os.makedirs(cdir, exist_ok=True)
-    size = (int(round(W * a.height / H / 2)) * 2, a.height)
+    panel = None if a.no_tactics else tactics.Panel(600, H)
+    full_w = W + (panel.W if panel else 0)
+    size = (int(round(full_w * a.height / H / 2)) * 2, a.height)
+    sdir = os.path.join(a.out, 'stills'); os.makedirs(sdir, exist_ok=True)
+    stats, sheet = [], []
     outs = []
     for k, r in enumerate(rows, 1):
         t0, t1 = to_s(r['clip_start']), to_s(r['clip_end'])
@@ -169,8 +196,30 @@ def main():
         left = f"{a.title} #{k}/{len(rows)}  {r.get('action', '')}  ({r.get('zones', '')})".strip()
         path = os.path.join(cdir, f"{k:02d}_{r['clip_start'][:-3].replace(':', '-')}_{r.get('action', '').replace(' ', '-')}.mp4")
         print(f'  {k}/{len(rows)}  {r["clip_start"]} - {r["clip_end"]}  {left}')
-        render(a.video, tr, t0, t1, path, left, colour, size)
+        render(a.video, tr, t0, t1, path, left, colour, size, panel)
         outs.append(path)
+        # still at the moment of the (last) kick: zone_end of the moment
+        tk = to_s(r['zone_end']) if r.get('zone_end') else (t0 + t1) / 2
+        img = read_frame(a.video, tk)
+        st = state_at(tr, tk)
+        if img is not None:
+            still = compose(img, st, panel, left, tk, colour)
+            cv2.imwrite(os.path.join(sdir, os.path.basename(path)[:-4] + '.jpg'),
+                        cv2.resize(still, (size[0] * 3 // 2 // 2 * 2, size[1] * 3 // 2 // 2 * 2)), [cv2.IMWRITE_JPEG_QUALITY, 90])
+            if panel:
+                sheet.append(panel.draw(st, f"#{k} {fmt(tk)} {r.get('action', '')}"))
+        if st:
+            stats.append(dict(n=k, kick_time=fmt(tk), action=r.get('action', ''), zones=r.get('zones', ''), **tactics.counts(st)))
+    if stats:
+        with open(os.path.join(a.out, 'tactics_at_kick.csv'), 'w', newline='') as f:
+            w = csv.DictWriter(f, fieldnames=list(stats[0])); w.writeheader(); w.writerows(stats)
+    if sheet:
+        cols = 6
+        sheet += [np.zeros_like(sheet[0])] * (-len(sheet) % cols)
+        rows_ = [np.hstack(sheet[i:i + cols]) for i in range(0, len(sheet), cols)]
+        big = np.vstack(rows_)
+        cv2.imwrite(os.path.join(a.out, 'tactics_sheet.jpg'), cv2.resize(big, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA),
+                    [cv2.IMWRITE_JPEG_QUALITY, 88])
     lst = os.path.join(a.out, 'list.txt')
     with open(lst, 'w') as f:
         f.writelines(f"file '{os.path.abspath(p)}'\n" for p in outs)
