@@ -14,6 +14,7 @@ d = distance from the goal line into the field.
 """
 import bisect, argparse, collections, csv, gzip, math, os, pickle
 import cv2, numpy as np
+import ball_track
 from assist_zone_events import make_zones, zone_of, project, draw_zones, fmt_t, TEAM_BGR
 
 POSSESS_M = 1.8          # ball within this many metres of a player's feet = his ball
@@ -30,6 +31,7 @@ KICK_SPEED = 8.0         # m/s: ball leaving faster than this = a kick (pass / c
 AFTER_S = 2.0            # s after the release that are looked at
 BOX = (20.16, 16.5)      # penalty box half-width, depth
 GOAL_HALF = 3.66
+TRACKER = 'viterbi'       # ball: 'viterbi' (ball_track.py) or 'greedy' (old)
 
 
 def team_of(fr):
@@ -94,39 +96,57 @@ def build(st, goal, pitch=(-36.0, 34.8, -0.8, 60.0)):
         hit = sum(1 for j in range(j0, j1) if any(abs(o[0] - c[0]) <= 1.0 and abs(o[1] - c[1]) <= 1.0 for o in all_cands[j]))
         return hit >= STATIC_FRAC * (j1 - j0)
 
-    out = []; last = None
-    for k, f in enumerate(st):
-        I2W = f['views'].get(goal)
-        if I2W is None:
-            out.append(None); continue
-        pl = []
-        if f['persons']:
+    pls = []
+    for f in st:
+        I2W = f['views'].get(goal); pl = []
+        if I2W is not None and f['persons']:
             w = project(I2W, [((p[0] + p[2]) / 2, p[3]) for p in f['persons']])
             for p, (u, d) in zip(f['persons'], w):
                 if p[4] >= 0 and pitch[0] <= u <= pitch[1] and pitch[2] <= d <= pitch[3]:
                     pl.append((p[4], teams.get(p[4], 'other'), float(u), float(d), p[:4]))
-        cands = [c for c in all_cands[k] if not is_static(k, c)]
-        ball = None
-        near_pl = lambda c: min([math.hypot(c[0] - p[2], c[1] - p[3]) for p in pl] or [99])
-        if cands:
+        pls.append(pl)
+    near = lambda c, pl: min([math.hypot(c[0] - p[2], c[1] - p[3]) for p in pl] or [99])
+    cands = [[c for c in all_cands[k] if not is_static(k, c)] if st[k]['views'].get(goal) is not None else []
+             for k in range(len(st))]
+    if TRACKER == 'viterbi':        # best path through the whole stretch + gap filling (ball_track.py)
+        balls = ball_track.track(ts, [[(*c[:5], near(c, pls[k])) for c in cs] for k, cs in enumerate(cands)])
+    else:
+        balls = greedy(st, cands, pls, near)
+    out = []; last = None
+    for k, f in enumerate(st):
+        if f['views'].get(goal) is None:
+            out.append(None); continue
+        ball = balls[k]
+        if ball:
+            last = (*ball[:4], True, f['t'])
+        elif last and (f['t'] - last[5] <= BALL_HOLD_S or
+                       (f['t'] - last[5] <= BALL_HOLD_NEAR_S and near(last, pls[k]) <= POSSESS_M)):
+            ball = (*last[:4], False)          # ball lost at a player's feet: keep it there a moment
+        out.append(dict(t=f['t'], players=pls[k], ball=ball))
+    return out
+
+
+def greedy(st, cands, pls, near):
+    """The old frame-by-frame choice (kept for comparison: --tracker greedy)."""
+    res = []; last = None
+    for k, f in enumerate(st):
+        cs, pl, ball = cands[k], pls[k], None
+        if cs:
             if last and f['t'] - last[5] <= BALL_HOLD_NEAR_S + 0.3:
                 dt = max(f['t'] - last[5], 1e-3)
-                ok = [c for c in cands if math.hypot(c[0] - last[0], c[1] - last[1]) <= BALL_MAX_SPEED * dt + 1.5]
+                ok = [c for c in cs if math.hypot(c[0] - last[0], c[1] - last[1]) <= BALL_MAX_SPEED * dt + 1.5]
                 if ok:
                     c = min(ok, key=lambda c: math.hypot(c[0] - last[0], c[1] - last[1]) - 2 * c[2])
                     ball = (c[0], c[1], c[3], c[4], True)
             if ball is None:
-                ok = [c for c in cands if c[2] >= ACQ_CONF or (c[2] >= ACQ_NEAR_CONF and near_pl(c) <= 2.0)]
+                ok = [c for c in cs if c[2] >= ACQ_CONF or (c[2] >= ACQ_NEAR_CONF and near(c, pl) <= 2.0)]
                 if ok:
-                    c = min(ok, key=lambda c: min(near_pl(c), 30) - 5 * c[2])
+                    c = min(ok, key=lambda c: min(near(c, pl), 30) - 5 * c[2])
                     ball = (c[0], c[1], c[3], c[4], True)
         if ball:
             last = (*ball[:4], True, f['t'])
-        elif last and (f['t'] - last[5] <= BALL_HOLD_S or
-                       (f['t'] - last[5] <= BALL_HOLD_NEAR_S and near_pl(last) <= POSSESS_M)):
-            ball = (*last[:4], False)
-        out.append(dict(t=f['t'], players=pl, ball=ball))
-    return out
+        res.append(ball)
+    return res
 
 
 def heading_into(p0, p1, target):
@@ -348,8 +368,10 @@ def main():
     ap.add_argument('--video-offset', type=float, default=0, help='s: the video starts at this match time')
     ap.add_argument('--video-scale', type=float, default=1.0, help='video size / 1920')
     ap.add_argument('--all-teams', action='store_true', help='also clips for defenders')
+    ap.add_argument('--tracker', choices=['viterbi', 'greedy'], default='viterbi', help='ball tracker')
     ap.add_argument('--only', help='clips only for moments of these actions, e.g. "shot" or "shot,cross"')
     a = ap.parse_args()
+    global TRACKER; TRACKER = a.tracker
     data = load(a.detections); os.makedirs(a.out, exist_ok=True)
     s2, s3, s4, att = analyze(data, a.half_split or None)
     print('attacking team:', {f'{g} half {h + 1}': t for (g, h), t in att.items()})
