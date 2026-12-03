@@ -70,6 +70,7 @@ def main():
     ap.add_argument('video'); ap.add_argument('detections')
     ap.add_argument('--stage', type=int, choices=[1, 2, 3], required=True)
     ap.add_argument('--out', default='review'); ap.add_argument('--speed', type=float, default=4.0)
+    ap.add_argument('--index-only', action='store_true', help='write the index CSV only, no video')
     ap.add_argument('--t0', type=float, default=0); ap.add_argument('--t1', type=float, default=None, help='only this part (testing)')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -112,6 +113,8 @@ def main():
     for k in ('yes', 'no'):
         print(f'{NAME[a.stage]} {k}: {len(clips[k])} clips, {sum(e - s for _, s, e, _ in clips[k]) / 60:.1f} min', flush=True)
 
+    if a.index_only:
+        return
     step = max(1, round(a.speed / 2))            # keep every 2nd frame at x4 and play at 30 fps*speed/step
     ofps = vfps * a.speed / step
     W, H = 1280, 720

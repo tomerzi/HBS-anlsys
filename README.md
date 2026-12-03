@@ -61,7 +61,16 @@ python download_video.py "https://youtu.be/11EuFBSSIfk" --cookies-from-browser c
 ## רשימת הזמנים שהניתוח עובד עליהם (`results/full_match/goal_view_times.csv`)
 YES = כל קטע שהמצלמה על שער (כולל השניות שבהן השער יוצא מהתמונה, `keep_s`), NO = שאר הסרטון, excluded = הפסקה ואחרי שריקת הסיום (1:54:40).
 זמנים מקוריים של הסרטון. נכתב מחדש בכל הרצה של `analyze_events.py`, ושלבים 2–4 עובדים רק על YES.
-YES: 115 קטעים, 73.5 דק' | NO: 117 קטעים, 28.1 דק' | excluded: 15.6 דק'.
+YES: 137 קטעים, 73.4 דק' | NO: 139 קטעים, 28.2 דק' | excluded: 15.6 דק'.
+
+## סטטוס בדיקה בעין (`review_stage.py`, סרטונים ×4, מספר קטע לכל קליפ)
+| שלב | רשימת הקטעים שנבדקו | סטטוס |
+|---|---|---|
+| שער בתמונה | `results/review/goal_in_view_index.csv` (YES 137 / NO 106) | אושר |
+| שחקנים באזור אסיסט | `results/review/players_in_assist_zone_index.csv` (YES 161 / NO 268) | אושר, אחרי פיצול קטעים שעוברים משער לשער |
+| כדור באזור אסיסט | `ball_in_assist_zone_index.csv` | ממתין לזיהוי כדור עם מודל A על כל המשחק |
+
+הרשימות נכתבות בלי וידאו עם `python review_stage.py game.mp4 results/full_match/detections_players.pkl.gz --stage 2 --out results/review --index-only`.
 
 ## תוצאות: קטעי השערים במשחק (`results/goal_views_full_match.csv`)
 (הסריקה הראשונה, 3 פריימים לשנייה. שימשה לבניית דאטה-סט הכדור; הניתוח עצמו עובד לפי `goal_view_times.csv`.)
