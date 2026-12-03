@@ -27,7 +27,7 @@ def get_dataset(a):
 BALL_NAMES = ('ball', 'football', 'soccer', 'soccerball', 'soccer ball', 'sports ball')
 
 
-def ball_only(src, dst, by_name=False):
+def ball_only(src, dst, by_name=False, drop_after=None):
     """Copy of a Roboflow YOLO export with only the ball class (id 0); polygon labels become boxes.
     by_name: put each image in the split its file name starts with (train_/valid_/test_ from make_ball_dataset.py),
     whatever split Roboflow gave it, so whole stretches never cross splits.
@@ -46,6 +46,9 @@ def ball_only(src, dst, by_name=False):
     for s in splits:
         for ip in glob.glob(os.path.join(src, s, 'images', '*')):
             base = os.path.splitext(os.path.basename(ip))[0]
+            tm = base.split('_')[1] if base.count('_') else ''
+            if drop_after and tm.isdigit() and int(tm) / 10 > drop_after:   # name = split_<match time x10>
+                continue
             ds = next((k for k in ('train', 'valid', 'test') if by_name and base.startswith(k + '_')), s)
             op = os.path.join(dst, ds, 'images', os.path.basename(ip))   # real files: ultralytics finds labels next to them
             if not os.path.exists(op):
@@ -105,10 +108,11 @@ def main():
     ap.add_argument('--epochs', type=int, default=150); ap.add_argument('--batch', type=int, default=8)
     ap.add_argument('--conf', type=float, default=0.25, help='threshold for the test report')
     ap.add_argument('--split-by-name', action='store_true', help='split by the train_/valid_/test_ file name prefix')
+    ap.add_argument('--drop-after', type=float, help='skip frames after this match time in s (e.g. after the final whistle)')
     ap.add_argument('--vis', help='folder of extra frames (e.g. from our match): new vs COCO model drawn side by side')
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True); os.makedirs(os.path.join(a.out, 'test_vis'), exist_ok=True)
-    root = os.path.join(a.work, 'ball_only'); splits = ball_only(get_dataset(a), root, a.split_by_name)
+    root = os.path.join(a.work, 'ball_only'); splits = ball_only(get_dataset(a), root, a.split_by_name, a.drop_after)
     test = 'test' if 'test' in splits else 'valid'
     if test != 'test': print('no test split: reporting on valid', flush=True)
     yml = os.path.join(a.work, 'ball.yaml'); write_yaml(root, yml, test)
