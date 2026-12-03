@@ -3,7 +3,8 @@
 
   python review_stage.py game.mp4 detections.pkl.gz --stage 1 --out review/
 
-writes review/stageN_yes.mp4, review/stageN_no.mp4 and review/stageN_index.csv.  Every clip has a number (#n) on
+writes e.g. review/players_in_assist_zone_yes.mp4, ..._no.mp4 and ..._index.csv (stage 1 goal_in_view,
+2 players_in_assist_zone, 3 ball_in_assist_zone).  Every clip has a number (#n) on
 screen and a line in the index; report wrong ones by number.  Reels are sped up (--speed, default x4).
 
   stage 1  YES: the camera shows a goal (frames the analysis runs on)   NO: the rest of the match
@@ -21,6 +22,8 @@ from assist_zone_events import make_zones, zone_of, draw_zones, fmt_t, TEAM_BGR
 HALF_TIME = (2910, 3690)
 MATCH_END = 6880
 PRE_S3 = 3.0
+NAME = {1: 'goal_in_view', 2: 'players_in_assist_zone', 3: 'ball_in_assist_zone'}       # file names
+TITLE = {1: 'goal in view', 2: 'players in assist zone', 3: 'ball in assist zone'}       # on screen
 
 
 def merge(iv, gap=0.0):
@@ -101,18 +104,18 @@ def main():
     yes = [x for x in yes if x[1] > a.t0 and x[0] < t_end]; no = [x for x in no if x[1] > a.t0 and x[0] < t_end]
     clips = {'yes': [(i + 1, s, e, sorted(set(g))) for i, (s, e, g) in enumerate(yes)],
              'no': [(i + 1, s, e, sorted(set(g))) for i, (s, e, g) in enumerate(no)]}
-    with open(os.path.join(a.out, f'stage{a.stage}_index.csv'), 'w', newline='') as f:
+    with open(os.path.join(a.out, f'{NAME[a.stage]}_index.csv'), 'w', newline='') as f:
         w = csv.writer(f); w.writerow(['reel', 'n', 'start', 'end', 'seconds', 'goal', 'correct'])
         for k in ('yes', 'no'):
             for n, s, e, g in clips[k]:
                 w.writerow([k, n, fmt_t(s), fmt_t(e), round(e - s, 1), '+'.join(g), ''])
     for k in ('yes', 'no'):
-        print(f'stage {a.stage} {k}: {len(clips[k])} clips, {sum(e - s for _, s, e, _ in clips[k]) / 60:.1f} min', flush=True)
+        print(f'{NAME[a.stage]} {k}: {len(clips[k])} clips, {sum(e - s for _, s, e, _ in clips[k]) / 60:.1f} min', flush=True)
 
     step = max(1, round(a.speed / 2))            # keep every 2nd frame at x4 and play at 30 fps*speed/step
     ofps = vfps * a.speed / step
     W, H = 1280, 720
-    tmp = {k: os.path.join(a.out, f'stage{a.stage}_{k}.raw.mp4') for k in clips}
+    tmp = {k: os.path.join(a.out, f'{NAME[a.stage]}_{k}.raw.mp4') for k in clips}
     wr = {k: cv2.VideoWriter(tmp[k], cv2.VideoWriter_fourcc(*'mp4v'), ofps, (W, H)) for k in clips}
     idx = {k: 0 for k in clips}; shown = {k: None for k in clips}
     first = min([c[1] for k in clips for c in clips[k]] or [t_end])
@@ -147,7 +150,7 @@ def main():
         for k, (n, s, e, g) in cur.items():
             if shown[k] != n:          # title card between clips
                 card = np.zeros((H, W, 3), np.uint8)
-                put(card, f'stage {a.stage}  {k.upper()}  #{n}', (60, 300), 2.2, (0, 200, 0) if k == 'yes' else (0, 0, 230))
+                put(card, f'{TITLE[a.stage]}  {k.upper()}  #{n}', (60, 300), 2.2, (0, 200, 0) if k == 'yes' else (0, 0, 230))
                 put(card, f'{fmt_t(s)} - {fmt_t(e)}   ({e - s:.0f} s)   goal {"+".join(g) or "-"}', (60, 400), 1.3, (255, 255, 255))
                 for _ in range(int(ofps * 0.5)):
                     wr[k].write(card)
@@ -160,7 +163,7 @@ def main():
             wr[k].write(im)
     for k in clips:
         wr[k].release()
-        out = os.path.join(a.out, f'stage{a.stage}_{k}.mp4')
+        out = os.path.join(a.out, f'{NAME[a.stage]}_{k}.mp4')
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', tmp[k], '-c:v', 'libx264', '-crf', '28', '-preset', 'veryfast',
                         '-pix_fmt', 'yuv420p', out])
         os.remove(tmp[k]); print('->', out, flush=True)
