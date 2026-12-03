@@ -103,3 +103,18 @@ python draw_assist_clips.py results/full_match/detections_players.pkl.gz results
 - `red_interesting_actions_tactics_720p.mp4`: הסרטון עם הפאנל.
 - `red_tactics_stills/`: תמונה של כל פעולה ברגע הבעיטה. `red_tactics_sheet.jpg`: כל 17 המצבים בדף אחד.
 - `red_tactics_at_kick.csv`: ספירות ברגע הבעיטה: כמה אדומים/ירוקים נראים, ברחבה, באזורים, וקרובים לשער יותר מהכדור.
+
+## Frames where the ball model was wrong (`ball_hard_frames.py`)
+
+Compares model A's raw detections with the offline-tracked ball (which sees the whole stretch) and exports the
+frames worth correcting and adding to the ball training set:
+`missed` (tracked ball, no detection near it), `low_conf` (found, conf < 0.25), `false_pos` (conf >= 0.3 'ball'
+> 80 px from the tracked ball, e.g. shoes / heads / grass; real spare balls off the pitch or standing still are
+not counted), `no_ball` (nothing during live play).  Frames of one kind are >= 0.5 s apart.
+
+    python ball_hard_frames.py detections_A.pkl.gz game.mp4 --moments red_interesting_actions.csv --out ball_hard_red
+
+Output: `images/` (full frames), `labels/` (YOLO, pre-filled with the tracked ball - check / fix by hand),
+`review/` crops, `hard_frames.csv`, `sheet_<kind>.jpg`.  For the 17 red clips: 286 frames
+(114 missed, 103 false_pos, 58 low_conf, 11 no_ball) - CSV + sheets in
+`results/full_match/assist_zone/ball_hard_frames_red/` (the images themselves are not in git).
