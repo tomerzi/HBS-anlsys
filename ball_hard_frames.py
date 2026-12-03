@@ -16,7 +16,8 @@ near-copies).
 Input: a detections file + the video + time windows (a moments CSV with clip_start/clip_end, or --all for every
 analysed stretch).  Output (--out):
   images/<kind>_<time>.jpg   the full frame, for labelling
-  labels/<kind>_<time>.txt   YOLO label pre-filled with the best guess (the tracked ball, else nothing) - fix by hand
+  labels/<kind>_<time>.txt   YOLO label pre-filled with the tracked ball where the model detected it (low_conf,
+                             false_pos), else empty (missed, no_ball): mark the ball by hand
   review/<kind>_<time>.jpg   crop around the problem: yellow = raw detections (conf), white circle = tracked ball
   hard_frames.csv            time, kind, details
   sheet_<kind>.jpg           all review crops of one kind on one page
@@ -82,7 +83,10 @@ def find(data, windows, near=30, far=80, low=0.25, fp_conf=0.3):
             raw = [(((x[0] + x[2]) / 2, (x[1] + x[3]) / 2), x[4], x) for x, o in zip(f['balls'], other) if not o]
             spare = [x for x, o in zip(f['balls'], other) if o and x[4] >= 0.5]
             ball = b['ball']
-            info = dict(t=t, goal=g, raw=raw, ball=ball, bsize=bsize, spare=spare)
+            # pre-label only a ball the model actually detected here: where the tracker filled a gap ('missed') it
+            # is often a few metres off, and a wrong pre-label is easily accepted by the labeller
+            sure = bool(ball) and bool(ball[4])
+            info = dict(t=t, goal=g, raw=raw, ball=ball, bsize=bsize, spare=spare, sure=sure)
             if ball:
                 px, py = ball[2], ball[3]
                 dist = [(math.hypot(c[0] - px, c[1] - py), conf) for c, conf, _ in raw]
@@ -108,6 +112,36 @@ def thin(items, gap):
         if t - last.get(kind, -1e9) >= gap:
             keep.append((t, kind, info)); last[kind] = t
     return keep
+
+
+def live_only(items, data, min_motion):
+    """Drop frames during stoppages (players walking / standing, mean speed over +-2 s below min_motion m/s)."""
+    import assist_zone_clips as azc
+    ts, vs = azc.player_motion(data['frames'])
+    keep = []
+    for it in items:
+        m = vs[(ts >= it[0] - 2) & (ts <= it[0] + 2)]
+        if len(m) and m.mean() >= min_motion:
+            keep.append(it)
+    return keep
+
+
+def pick(items, quota):
+    """At most quota[kind] frames per kind, spread evenly over the match."""
+    out = []
+    for kind in sorted({k for _, k, _ in items}):
+        ks = [it for it in items if it[1] == kind]
+        n = quota.get(kind, len(ks))
+        if len(ks) > n:
+            ks = [ks[int(i * len(ks) / n)] for i in range(n)]
+        out += ks
+    return sorted(out, key=lambda x: x[0])
+
+
+def split_of(t, block=120):
+    """train / valid / test by 2-minute blocks (~70/15/15): frames close in time never cross splits."""
+    b = int(t // block) % 7
+    return 'valid' if b == 3 else 'test' if b == 6 else 'train'
 
 
 def review_crop(img, info, kind, size=420):
@@ -142,6 +176,9 @@ def main():
     ap.add_argument('--out', default='ball_hard_frames')
     ap.add_argument('--gap', type=float, default=0.5, help='s between two frames of the same kind')
     ap.add_argument('--near', type=float, default=30); ap.add_argument('--far', type=float, default=80)
+    ap.add_argument('--min-motion', type=float, default=0, help='live play only: players mean speed >= this (m/s), e.g. 1.6')
+    ap.add_argument('--quota', default='', help='max frames per kind, e.g. missed=250,false_pos=150')
+    ap.add_argument('--splits', action='store_true', help='Roboflow layout: train|valid|test/images+labels')
     ap.add_argument('--low', type=float, default=0.25); ap.add_argument('--fp-conf', type=float, default=0.3)
     a = ap.parse_args()
     data = ae.load(a.detections)
@@ -152,18 +189,26 @@ def main():
     else:
         raise SystemExit('give --moments or --all')
     items = thin(find(data, windows, a.near, a.far, a.low, a.fp_conf), a.gap)
+    print('candidates:', dict(collections.Counter(k for _, k, _ in items)))
+    if a.min_motion:
+        items = live_only(items, data, a.min_motion)
+        print('live play:', dict(collections.Counter(k for _, k, _ in items)))
+    if a.quota:
+        items = pick(items, {k: int(v) for k, v in (x.split('=') for x in a.quota.split(','))})
     print('frames:', dict(collections.Counter(k for _, k, _ in items)))
-    for d in ('images', 'labels', 'review'):
-        os.makedirs(os.path.join(a.out, d), exist_ok=True)
+    os.makedirs(os.path.join(a.out, 'review'), exist_ok=True)
     rows, crops = [], collections.defaultdict(list)
     for t, kind, info in items:
         img = read_frame(a.video, t)
         if img is None:
             continue
-        name = f'{kind}_{fmt(t)}'
-        cv2.imwrite(os.path.join(a.out, 'images', name + '.jpg'), img, [cv2.IMWRITE_JPEG_QUALITY, 95])
-        with open(os.path.join(a.out, 'labels', name + '.txt'), 'w') as f:
-            if info['ball']:          # pre-label = the tracked ball (to be checked / fixed by hand)
+        split = split_of(t) if a.splits else ''
+        name = f'{split + "_" if split else ""}{kind}_{fmt(t)}'
+        idir, ldir = (os.path.join(a.out, split, d) for d in ('images', 'labels'))
+        os.makedirs(idir, exist_ok=True); os.makedirs(ldir, exist_ok=True)
+        cv2.imwrite(os.path.join(idir, name + '.jpg'), img, [cv2.IMWRITE_JPEG_QUALITY, 95])
+        with open(os.path.join(ldir, name + '.txt'), 'w') as f:
+            if info['ball'] and info['sure']:   # pre-label = the tracked ball, only when it is trustworthy
                 s = info['bsize']
                 f.write(f"0 {info['ball'][2] / W:.6f} {info['ball'][3] / H:.6f} {s / W:.6f} {s / H:.6f}\n")
             for x in info['spare']:   # real (spare) balls the model found off the pitch / standing still: keep as ball
@@ -174,7 +219,8 @@ def main():
         rows.append(dict(time=fmt(t).replace('-', ':'), t=round(t, 2), kind=kind, goal=info['goal'],
                          conf=round(info.get('conf', 0), 3) if 'conf' in info else '',
                          tracked_ball_px='' if not info['ball'] else f"{info['ball'][2]:.0f},{info['ball'][3]:.0f}",
-                         raw_detections=len(info['raw']), image=f'images/{name}.jpg'))
+                         raw_detections=len(info['raw']), prelabel='yes' if info['ball'] and info['sure'] else 'no', split=split,
+                         image=os.path.join(split, 'images', name + '.jpg')))
     with open(os.path.join(a.out, 'hard_frames.csv'), 'w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
     for kind, cs in crops.items():
@@ -183,7 +229,8 @@ def main():
         sheet = np.vstack([np.hstack(cs[i:i + cols]) for i in range(0, len(cs), cols)])
         cv2.imwrite(os.path.join(a.out, f'sheet_{kind}.jpg'), cv2.resize(sheet, None, fx=0.5, fy=0.5), [cv2.IMWRITE_JPEG_QUALITY, 85])
     with open(os.path.join(a.out, 'data.yaml'), 'w') as f:
-        f.write('path: .\ntrain: images\nval: images\nnames:\n  0: ball\n')
+        f.write('path: .\ntrain: train/images\nval: valid/images\ntest: test/images\nnames:\n  0: ball\n' if a.splits else
+                'path: .\ntrain: images\nval: images\nnames:\n  0: ball\n')
     print(len(rows), 'frames ->', a.out)
 
 

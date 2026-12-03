@@ -118,3 +118,13 @@ Output: `images/` (full frames), `labels/` (YOLO, pre-filled with the tracked ba
 `review/` crops, `hard_frames.csv`, `sheet_<kind>.jpg`.  For the 17 red clips: 286 frames
 (114 missed, 103 false_pos, 58 low_conf, 11 no_ball) - CSV + sheets in
 `results/full_match/assist_zone/ball_hard_frames_red/` (the images themselves are not in git).
+
+For retraining, a Roboflow-ready set from every stretch model A ran on (red attacks, B1 + A2), live play only:
+
+    python ball_hard_frames.py detections_A.pkl.gz game.mp4 --all --gap 1.0 --min-motion 1.6 \
+        --quota missed=250,false_pos=150,low_conf=150,no_ball=50 --splits --out ball_hard_all
+
+600 frames (of 7,056 candidates, 3,834 in live play), picked evenly over the match; `train/ valid/ test/`
+(419 / 105 / 76) by 2-minute blocks so near-identical frames never cross splits.  Labels are pre-filled only where
+the model really detected the ball (low_conf, false_pos); `missed` / `no_ball` labels are empty - the tracker's
+guess there is often metres off.  CSV + sheets: `results/full_match/assist_zone/ball_hard_frames_all/`.
