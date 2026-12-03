@@ -17,14 +17,21 @@ def main():
     ap.add_argument('--model', action='append', required=True, help='NAME=path/best.pt (repeat for several models)')
     ap.add_argument('--imgsz', type=int, default=1536); ap.add_argument('--conf', type=float, default=0.1)
     ap.add_argument('--out', default='balls')
+    ap.add_argument('--within', help='CSV with start,end columns (seconds): detect only inside these intervals, other frames get no balls')
     a = ap.parse_args()
     from ultralytics import YOLO
     models = {k: YOLO(v) for k, v in (m.split('=', 1) for m in a.model)}
     data = pickle.load(gzip.open(a.detections))
     frames = data['frames']
     cap = cv2.VideoCapture(a.video); vfps = cap.get(cv2.CAP_PROP_FPS) or data['meta'].get('fps', 30)
+    iv = None
+    if a.within:
+        import csv
+        iv = [(float(r['start']), float(r['end'])) for r in csv.DictReader(open(a.within))]
     want = {}
     for i, f in enumerate(frames):
+        if iv is not None and not any(s <= f['t'] <= e for s, e in iv):
+            continue
         want.setdefault(int(round(f['t'] * vfps)), []).append(i)
     last = max(want); out = {k: [None] * len(frames) for k in models}
     fi, done, t0 = 0, 0, time.time()
@@ -39,7 +46,7 @@ def main():
             b = [(*x, float(c)) for x, c in zip(r.boxes.xyxy.cpu().numpy().tolist(), r.boxes.conf.cpu().numpy())]
             for i in want[fi]: out[k][i] = b
         done += 1; fi += 1
-        if done % 2000 == 0:
+        if done % (2000 if not a.within else 500) == 0:
             print(f'{done}/{len(want)} frames, video {fi / vfps / 60:.1f} min, {time.time() - t0:.0f}s', flush=True)
     os.makedirs(a.out, exist_ok=True)
     for k in models:
