@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Review clips of the interesting actions in the assist zone only: pass, pass into box, cross, shot.
+
+  python review_actions.py game.mp4 results/full_match/detections_ballA.pkl.gz --out review/assist_zone_actions
+
+Every clip is its own file, named by number, original video time and what happens, e.g.
+  023_0h41m12s_shot_goalA_red.mp4
+so a review can stop and continue from any clip.  Also writes assist_zone_actions_all.mp4 (all clips in order,
+same numbers) and assist_zone_actions_index.csv (one row per clip; fill in `correct` / `note`).
+Clip = PRE_S before the play starts to POST_S after it ends, sped up (--speed, default x4).
+Drawing as the ball stage: green ring = tracked ball, yellow = filled in, grey = every detection, white = holder.
+"""
+import argparse, bisect, csv, os, subprocess
+import cv2, numpy as np
+import analyze_events as ae
+from assist_zone_events import fmt_t
+from review_stage import draw_frame, put
+
+KEEP = ('shot', 'cross', 'pass into box', 'pass')      # 'kick' (no clear result) and 'dribble' are left out
+PRE_S, POST_S = 3.0, 2.0
+W, H = 854, 480
+
+
+def hms(t):
+    t = int(t); return f'{t // 3600}h{t % 3600 // 60:02d}m{t % 60:02d}s'
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('video'); ap.add_argument('detections')
+    ap.add_argument('--out', default='review/assist_zone_actions'); ap.add_argument('--speed', type=float, default=4.0)
+    ap.add_argument('--index-only', action='store_true')
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    data = ae.load(a.detections)
+    data['frames'] = [f for f in data['frames'] if f['t'] < ae.MATCH_END]; frames = data['frames']
+    s2, s3, s4, att = ae.analyze(data, 3300)
+    sig = [e for e in s4 if e['action'] in ae.SIGNIFICANT and e['attacking']]
+    moms = [m for m in ae.moments(sig) if m['action'] in KEEP]
+
+    clips = []                                   # merge plays whose clips overlap
+    for m in moms:
+        s, e = m['start'] - PRE_S, m['end'] + POST_S
+        if clips and s <= clips[-1]['end']:
+            c = clips[-1]; c['end'] = max(c['end'], e); c['moms'].append(m)
+        else:
+            clips.append(dict(start=s, end=e, moms=[m]))
+    for n, c in enumerate(clips, 1):
+        best = min((m['action'] for m in c['moms']), key=ae.RANK.index)
+        m0 = c['moms'][0]
+        c['n'] = n; c['action'] = best
+        c['name'] = f"{n:03d}_{hms(m0['start'])}_{best.replace(' ', '-')}_goal{m0['goal']}_{m0['team']}"
+        c['plays'] = ' | '.join(', '.join(f"{fmt_t(x['start'])[:-3]} {x['action']}" for x in m['parts']) for m in c['moms'])
+
+    idx = os.path.join(a.out, 'assist_zone_actions_index.csv')
+    with open(idx, 'w', newline='', encoding='utf-8') as f:
+        w = csv.writer(f)
+        w.writerow(['n', 'clip_file', 'start', 'end', 'action', 'goal', 'team', 'actions_in_play', 'correct', 'note'])
+        for c in clips:
+            m0 = c['moms'][0]
+            w.writerow([c['n'], c['name'] + '.mp4', fmt_t(m0['start']), fmt_t(c['moms'][-1]['end']), c['action'],
+                        m0['goal'], m0['team'], c['plays'], '', ''])
+    from collections import Counter
+    print(f"{len(moms)} plays with {'/'.join(KEEP)} -> {len(clips)} clips {dict(Counter(c['action'] for c in clips))}")
+    print('->', idx, flush=True)
+    if a.index_only:
+        return
+
+    built = {}
+    for st in ae.stretches(frames):
+        g = ae.stretch_goal(st)
+        if g:
+            for f, b in zip(st, ae.build(st, g)):
+                if b:
+                    built[f['t']] = (f, b, g)
+    keys = sorted(built)
+    cap = cv2.VideoCapture(a.video); vfps = cap.get(5)
+    step = max(1, round(a.speed / 2)); ofps = vfps * a.speed / step
+    allp = os.path.join(a.out, 'assist_zone_actions_all')
+    wall = cv2.VideoWriter(allp + '.raw.mp4', cv2.VideoWriter_fourcc(*'mp4v'), ofps, (W, H))
+    for c in clips:
+        raw = os.path.join(a.out, c['name'] + '.raw.mp4')
+        wr = cv2.VideoWriter(raw, cv2.VideoWriter_fourcc(*'mp4v'), ofps, (W, H))
+        card = np.zeros((H, W, 3), np.uint8)
+        put(card, f"#{c['n']}  {c['action']}", (30, 200), 1.6, (0, 220, 255))
+        put(card, f"{fmt_t(c['moms'][0]['start'])}   goal {c['moms'][0]['goal']}   {c['moms'][0]['team']} attacking",
+            (30, 270), 0.8, (255, 255, 255))
+        put(card, c['name'], (30, 330), 0.6, (200, 200, 200))
+        for _ in range(int(ofps * 0.8)):
+            wr.write(card); wall.write(card)
+        fi = int(c['start'] * vfps); cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
+        while fi < c['end'] * vfps:
+            if fi % step:
+                cap.grab(); fi += 1; continue
+            ok, img = cap.read(); fi += 1
+            if not ok:
+                break
+            t = (fi - 1) / vfps
+            j = bisect.bisect_left(keys, t - 0.15)
+            info = built[keys[j]] if j < len(keys) and abs(keys[j] - t) <= 0.15 else None
+            im = cv2.resize(draw_frame(img, info, 3), (W, H))
+            act = [m for m in c['moms'] if m['start'] - 0.5 <= t <= m['end'] + 0.5]
+            col = (0, 140, 230) if act else (60, 60, 60)
+            cv2.rectangle(im, (0, 0), (W, 34), col, -1)
+            put(im, f"#{c['n']} {c['action']}   {fmt_t(t)}   goal {c['moms'][0]['goal']}  {c['moms'][0]['team']}",
+                (8, 24), 0.6, (255, 255, 255))
+            wr.write(im); wall.write(im)
+        wr.release()
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', raw, '-c:v', 'libx264', '-crf', '28', '-preset', 'veryfast',
+                        '-pix_fmt', 'yuv420p', os.path.join(a.out, c['name'] + '.mp4')])
+        os.remove(raw); print(' ', c['name'], flush=True)
+    wall.release()
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', allp + '.raw.mp4', '-c:v', 'libx264', '-crf', '28', '-preset',
+                    'veryfast', '-pix_fmt', 'yuv420p', allp + '.mp4'])
+    os.remove(allp + '.raw.mp4'); print('->', allp + '.mp4')
+
+
+if __name__ == '__main__':
+    main()

@@ -68,9 +68,16 @@ YES: 137 קטעים, 73.4 דק' | NO: 139 קטעים, 28.2 דק' | excluded: 15.
 |---|---|---|
 | שער בתמונה | `results/review/goal_in_view_index.csv` (YES 137 / NO 106) | אושר |
 | שחקנים באזור אסיסט | `results/review/players_in_assist_zone_index.csv` (YES 161 / NO 268) | אושר, אחרי פיצול קטעים שעוברים משער לשער |
-| כדור באזור אסיסט | `ball_in_assist_zone_index.csv` | ממתין לזיהוי כדור עם מודל A על כל המשחק |
+| כדור באזור אסיסט | `results/review/ball_in_assist_zone_index.csv` (YES 203 / NO 262) | נצפה; הוחלט להשאיר רק פעולות מעניינות (השורה הבאה) |
+| פעולות באזור אסיסט: מסירה, מסירה לרחבה, הרמה, בעיטה | `results/review/assist_zone_actions_index.csv` (74 קטעים) | בבדיקה — לסמן `correct`/`note` לכל קטע |
 
 הרשימות נכתבות בלי וידאו עם `python review_stage.py game.mp4 results/full_match/detections_players.pkl.gz --stage 2 --out results/review --index-only`.
+
+### מאיפה ממשיכים
+- זיהוי הכדור (מודל A, כל המשחק): `results/full_match/detections_ballA.pkl.gz` — כל השלבים מכאן והלאה עובדים עליו.
+- קטעי הפעולות: `python review_actions.py game.mp4 results/full_match/detections_ballA.pkl.gz --out review/assist_zone_actions`
+  כותב קובץ לכל קטע בשם `מספר_זמן-בסרטון_פעולה_שער_קבוצה.mp4` (למשל `023_0h41m12s_shot_goalA_red.mp4`), סרטון אחד של
+  הכול (`assist_zone_actions_all.mp4`) ואת רשימת הקטעים. אפשר לעצור ולהמשיך מכל מספר קטע.
 
 ## תוצאות: קטעי השערים במשחק (`results/goal_views_full_match.csv`)
 (הסריקה הראשונה, 3 פריימים לשנייה. שימשה לבניית דאטה-סט הכדור; הניתוח עצמו עובד לפי `goal_view_times.csv`.)
