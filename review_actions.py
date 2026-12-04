@@ -9,12 +9,17 @@ so a review can stop and continue from any clip.  Also writes assist_zone_action
 same numbers) and assist_zone_actions_index.csv (one row per clip; fill in `correct` / `note`).
 Clip = PRE_S before the play starts to POST_S after it ends, sped up (--speed, default x4).
 Drawing as the ball stage: green ring = tracked ball, yellow = filled in, grey = every detection, white = holder.
+Every frame also shows its video frame number (bottom left) and, on the frames a person labelled, a blue ring
+on the labelled game ball.  The ball is tracked with the human labels as anchors (ball_truth.py); --no-truth
+turns that off.  --team red keeps only plays where red attacks; file names then start from the --out folder name:
+  python review_actions.py game.mp4 results/full_match/detections_ballA.pkl.gz --team red --speed 2 --out review/red_assist_zone_actions
 """
 import argparse, bisect, csv, os, subprocess
 import cv2, numpy as np
 import analyze_events as ae
 from assist_zone_events import fmt_t
 from review_stage import draw_frame, put
+from ball_truth import load_truth
 
 KEEP = ('shot', 'cross', 'pass into box', 'pass')      # 'kick' (no clear result) and 'dribble' are left out
 PRE_S, POST_S = 3.0, 2.0
@@ -30,13 +35,19 @@ def main():
     ap.add_argument('video'); ap.add_argument('detections')
     ap.add_argument('--out', default='review/assist_zone_actions'); ap.add_argument('--speed', type=float, default=4.0)
     ap.add_argument('--index-only', action='store_true')
+    ap.add_argument('--team', choices=('red', 'green'), help='only plays where this team attacks')
+    ap.add_argument('--no-truth', action='store_true', help='do not anchor the ball on the human labels')
     a = ap.parse_args()
+    base = 'assist_zone_actions' if not a.team else os.path.basename(os.path.normpath(a.out))
+    truth = {} if a.no_truth else load_truth()
+    ae.ANCHORS = truth or None
+    tkeys = sorted(truth)
     os.makedirs(a.out, exist_ok=True)
     data = ae.load(a.detections)
     data['frames'] = [f for f in data['frames'] if f['t'] < ae.MATCH_END]; frames = data['frames']
     s2, s3, s4, att = ae.analyze(data, 3300)
     sig = [e for e in s4 if e['action'] in ae.SIGNIFICANT and e['attacking']]
-    moms = [m for m in ae.moments(sig) if m['action'] in KEEP]
+    moms = [m for m in ae.moments(sig) if m['action'] in KEEP and (not a.team or m['team'] == a.team)]
 
     clips = []                                   # merge plays whose clips overlap
     for m in moms:
@@ -52,14 +63,18 @@ def main():
         c['name'] = f"{n:03d}_{hms(m0['start'])}_{best.replace(' ', '-')}_goal{m0['goal']}_{m0['team']}"
         c['plays'] = ' | '.join(', '.join(f"{fmt_t(x['start'])[:-3]} {x['action']}" for x in m['parts']) for m in c['moms'])
 
-    idx = os.path.join(a.out, 'assist_zone_actions_index.csv')
-    with open(idx, 'w', newline='', encoding='utf-8') as f:
-        w = csv.writer(f)
-        w.writerow(['n', 'clip_file', 'start', 'end', 'action', 'goal', 'team', 'actions_in_play', 'correct', 'note'])
-        for c in clips:
-            m0 = c['moms'][0]
-            w.writerow([c['n'], c['name'] + '.mp4', fmt_t(m0['start']), fmt_t(c['moms'][-1]['end']), c['action'],
-                        m0['goal'], m0['team'], c['plays'], '', ''])
+    vfps = cv2.VideoCapture(a.video).get(5) or 30000 / 1001
+    for idx in (os.path.join(a.out, base + '_index.csv'), os.path.join('results/review', base + '_index.csv')):
+        os.makedirs(os.path.dirname(idx), exist_ok=True)
+        with open(idx, 'w', newline='', encoding='utf-8') as f:
+            w = csv.writer(f)
+            w.writerow(['n', 'clip_file', 'start', 'end', 'start_frame', 'end_frame', 'action', 'goal', 'team',
+                        'actions_in_play', 'correct', 'note'])
+            for c in clips:
+                m0 = c['moms'][0]
+                w.writerow([c['n'], c['name'] + '.mp4', fmt_t(m0['start']), fmt_t(c['moms'][-1]['end']),
+                            round(m0['start'] * vfps), round(c['moms'][-1]['end'] * vfps), c['action'],
+                            m0['goal'], m0['team'], c['plays'], '', ''])
     from collections import Counter
     print(f"{len(moms)} plays with {'/'.join(KEEP)} -> {len(clips)} clips {dict(Counter(c['action'] for c in clips))}")
     print('->', idx, flush=True)
@@ -76,7 +91,7 @@ def main():
     keys = sorted(built)
     cap = cv2.VideoCapture(a.video); vfps = cap.get(5)
     step = max(1, round(a.speed / 2)); ofps = vfps * a.speed / step
-    allp = os.path.join(a.out, 'assist_zone_actions_all')
+    allp = os.path.join(a.out, base + '_all')
     wall = cv2.VideoWriter(allp + '.raw.mp4', cv2.VideoWriter_fourcc(*'mp4v'), ofps, (W, H))
     for c in clips:
         raw = os.path.join(a.out, c['name'] + '.raw.mp4')
@@ -98,7 +113,13 @@ def main():
             t = (fi - 1) / vfps
             j = bisect.bisect_left(keys, t - 0.15)
             info = built[keys[j]] if j < len(keys) and abs(keys[j] - t) <= 0.15 else None
+            lab = bisect.bisect_left(tkeys, t - 0.02)
+            if lab < len(tkeys) and abs(tkeys[lab] - t) <= 0.02 and truth[tkeys[lab]]:
+                x, y = truth[tkeys[lab]]
+                cv2.circle(img, (int(x), int(y)), 34, (255, 140, 40), 5)
             im = cv2.resize(draw_frame(img, info, 3), (W, H))
+            cv2.rectangle(im, (0, H - 44), (250, H), (0, 0, 0), -1)
+            put(im, f"frame {fi - 1}", (8, H - 12), 1.0, (255, 255, 255))
             act = [m for m in c['moms'] if m['start'] - 0.5 <= t <= m['end'] + 0.5]
             col = (0, 140, 230) if act else (60, 60, 60)
             cv2.rectangle(im, (0, 0), (W, 34), col, -1)

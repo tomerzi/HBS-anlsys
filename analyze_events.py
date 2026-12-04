@@ -32,6 +32,8 @@ AFTER_S = 2.0            # s after the release that are looked at
 BOX = (20.16, 16.5)      # penalty box half-width, depth
 GOAL_HALF = 3.66
 TRACKER = 'viterbi'       # ball: 'viterbi' (ball_track.py) or 'greedy' (old)
+ANCHORS = None            # {video t: (px, py) | None}: human-labelled game ball (ball_truth.load_truth); the track
+ANCHOR_BONUS = 50.0       # is forced through these (None = no ball in that frame)
 
 
 def team_of(fr):
@@ -99,8 +101,10 @@ def stretch_goal(st):
     return c.most_common(1)[0][0] if c else None
 
 
-def build(st, goal, pitch=(-36.0, 34.8, -0.8, 60.0)):
-    """Per frame: players [(tid, team, u, d, box)], ball (u, d, px, py, detected) or None."""
+def build(st, goal, pitch=(-36.0, 34.8, -0.8, 60.0), anchors=None):
+    """Per frame: players [(tid, team, u, d, box)], ball (u, d, px, py, detected) or None.
+    anchors (default ANCHORS): human-labelled game ball per video time - that frame's only candidate."""
+    anchors = ANCHORS if anchors is None else anchors
     votes = collections.defaultdict(lambda: np.zeros(2))
     for f in st:
         for p in f['persons']:
@@ -145,16 +149,38 @@ def build(st, goal, pitch=(-36.0, 34.8, -0.8, 60.0)):
     near = lambda c, pl: min([math.hypot(c[0] - p[2], c[1] - p[3]) for p in pl] or [99])
     cands = [[c for c in all_cands[k] if not is_static(k, c)] if st[k]['views'].get(goal) is not None else []
              for k in range(len(st))]
+    cands = [[(*c[:5], near(c, pls[k])) for c in cs] for k, cs in enumerate(cands)]
+    no_ball = set()
+    if anchors:                     # labelled frames: the real ball (even one the filters above dropped) or nothing
+        akeys = sorted(anchors)
+        for k, f in enumerate(st):
+            j = bisect.bisect_left(akeys, f['t'] - 0.03)
+            I2W = f['views'].get(goal)
+            if j >= len(akeys) or abs(akeys[j] - f['t']) > 0.03 or I2W is None:
+                continue
+            a = anchors[akeys[j]]
+            if a is None:
+                cands[k] = []; no_ball.add(k); continue
+            box = min(f['balls'], key=lambda b: math.hypot((b[0] + b[2]) / 2 - a[0], (b[1] + b[3]) / 2 - a[1]), default=None)
+            if box is not None and math.hypot((box[0] + box[2]) / 2 - a[0], (box[1] + box[3]) / 2 - a[1]) < 18:
+                ground, conf = ((box[0] + box[2]) / 2, box[3]), box[4]
+            else:
+                ground, conf = (a[0], a[1] + 6), 0.5
+            (u, d), = project(I2W, [ground])
+            c = (float(u), float(d), conf, a[0], a[1])
+            cands[k] = [(*c, near(c, pls[k]), ANCHOR_BONUS)]
     if TRACKER == 'viterbi':        # best path through the whole stretch + gap filling (ball_track.py)
-        balls = ball_track.track(ts, [[(*c[:5], near(c, pls[k])) for c in cs] for k, cs in enumerate(cands)])
+        balls = ball_track.track(ts, cands)
     else:
         balls = greedy(st, cands, pls, near)
     out = []; last = None
     for k, f in enumerate(st):
         if f['views'].get(goal) is None:
             out.append(None); continue
-        ball = balls[k]
-        if ball:
+        ball = None if k in no_ball else balls[k]
+        if k in no_ball:
+            last = None
+        elif ball:
             last = (*ball[:4], True, f['t'])
         elif last and (f['t'] - last[5] <= BALL_HOLD_S or
                        (f['t'] - last[5] <= BALL_HOLD_NEAR_S and near(last, pls[k]) <= POSSESS_M)):

@@ -22,11 +22,13 @@ SPEED_COST = 0.015    # per m/s between two detections
 MAX_GAP_S = 1.0       # s without a detection inside one path
 JUMP = 2.5            # cost of starting a new path
 NEAR_M = 2.5          # 'at a player's feet'
+BASE, W_CONF, W_NEAR = 0.6, 2.0, 0.4   # reward of a detection: BASE + W_CONF * confidence (+ W_NEAR at a player's feet)
 
 
 def reward(c):
-    """c = (u, d, conf, px, py, near_player_m)."""
-    return 0.6 + 2.0 * c[2] + (0.4 if c[5] <= NEAR_M else 0.0)
+    """c = (u, d, conf, px, py, near_player_m[, bonus]).  bonus: a human-labelled ball (anchor) - large, so the
+    best path must pass through it."""
+    return BASE + W_CONF * c[2] + (W_NEAR if c[5] <= NEAR_M else 0.0) + (c[6] if len(c) > 6 else 0.0)
 
 
 def track(ts, cands):
