@@ -3,10 +3,10 @@ n,clip_file,start,end,start_frame,end_frame,action,goal,team,actions_in_play,cor
 2,002_0h07m37s_shot_goalB_red.mp4,0:07:37.66,0:07:38.46,13716,13740,shot,B,red,"0:07:37 pass into box, 0:07:38 shot",,
 3,003_0h14m29s_shot_goalB_red.mp4,0:14:29.07,0:14:31.67,26046,26124,shot,B,red,0:14:29 shot,,
 4,004_0h15m31s_shot_goalB_red.mp4,0:15:31.73,0:15:36.04,27924,28053,shot,B,red,"0:15:31 pass, 0:15:34 shot",,
-5,005_0h15m58s_cross_goalB_red.mp4,0:15:58.06,0:15:58.26,28713,28719,cross,B,red,0:15:58 cross,,
+5,005_0h15m58s_cross_goalB_red.mp4,0:15:58.06,0:15:58.26,28713,28719,cross,B,red,0:15:58 cross,0,not interesting (user)
 6,006_0h16m11s_pass-into-box_goalB_red.mp4,0:16:11.57,0:16:13.57,29118,29178,pass into box,B,red,0:16:11 pass into box,,
 7,007_0h19m48s_pass-into-box_goalB_red.mp4,0:19:48.69,0:19:50.89,35625,35691,pass into box,B,red,0:19:48 pass into box,,
-8,008_0h21m26s_pass_goalB_red.mp4,0:21:26.08,0:21:26.59,38544,38559,pass,B,red,0:21:26 pass,,
+8,008_0h21m26s_pass_goalB_red.mp4,0:21:26.08,0:21:26.59,38544,38559,pass,B,red,0:21:26 pass,0,not interesting (user)
 9,009_0h21m48s_pass-into-box_goalB_red.mp4,0:21:48.71,0:21:52.51,39222,39336,pass into box,B,red,"0:21:48 kick, 0:21:49 pass into box, 0:21:52 pass into box",,
 10,010_0h22m02s_shot_goalB_red.mp4,0:22:02.22,0:22:04.42,39627,39693,shot,B,red,"0:22:02 shot, 0:22:04 kick",,
 11,011_0h26m39s_pass-into-box_goalB_red.mp4,0:26:39.50,0:26:41.10,47937,47985,pass into box,B,red,0:26:39 pass into box,,

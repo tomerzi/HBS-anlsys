@@ -48,6 +48,11 @@ def main():
     s2, s3, s4, att = ae.analyze(data, 3300)
     sig = [e for e in s4 if e['action'] in ae.SIGNIFICANT and e['attacking']]
     moms = [m for m in ae.moments(sig) if m['action'] in KEEP and (not a.team or m['team'] == a.team)]
+    rej = os.path.join('results/review', 'rejected_plays.csv')     # plays a person marked as not interesting
+    if os.path.exists(rej):
+        tsec = lambda x: sum(float(v) * m for v, m in zip(x.split(':'), (3600, 60, 1)))
+        bad = [tsec(r['start']) for r in csv.DictReader(open(rej))]
+        moms = [m for m in moms if not any(abs(m['start'] - b) < 0.5 for b in bad)]
 
     clips = []                                   # merge plays whose clips overlap
     for m in moms:
