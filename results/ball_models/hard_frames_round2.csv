@@ -1,0 +1,130 @@
+image,video_time,reason,details,prelabel_boxes
+train_001477_jump.jpg,0:02:27.75,jump,action #1 pass into box; tracked ball jumps 194 m/s,4
+train_001513_jump.jpg,0:02:31.25,jump,action #1 pass into box; tracked ball jumps 59 m/s,4
+test_002380_jump.jpg,0:03:58.04,jump,action #2 pass; tracked ball jumps 83 m/s,2
+train_003398_jump.jpg,0:05:39.84,jump,action #3 pass into box; tracked ball jumps 67 m/s,6
+train_003466_jump.jpg,0:05:46.65,jump,action #4 cross; tracked ball jumps 55 m/s,5
+train_003761_jump.jpg,0:06:16.08,jump,action #5 pass into box; tracked ball jumps 54 m/s,6
+train_003798_missed.jpg,0:06:19.78,missed,action #5 pass into box; ball filled in by the tracker,3
+train_003837_jump.jpg,0:06:23.68,jump,action #6 shot; tracked ball jumps 366 m/s,4
+train_004384_extra.jpg,0:07:18.44,extra,action #7 pass into box; detection conf 0.42 19 m from the tracked ball,2
+train_004437_jump.jpg,0:07:23.74,jump,action #7 pass into box; tracked ball jumps 52 m/s,2
+train_004554_extra.jpg,0:07:35.35,extra,action #8 pass into box; detection conf 0.66 5 m from the tracked ball,3
+train_005262_jump.jpg,0:08:46.23,jump,action #10 cross; tracked ball jumps 60 m/s,3
+train_005985_jump.jpg,0:09:58.50,jump,action #11 cross; tracked ball jumps 53 m/s,2
+train_006016_missed.jpg,0:10:01.60,missed,action #11 cross; ball filled in by the tracker,3
+valid_007704_missed.jpg,0:12:50.37,missed,action #12 cross; ball filled in by the tracker,3
+valid_007745_jump.jpg,0:12:54.47,jump,action #12 cross; tracked ball jumps 51 m/s,3
+train_008665_extra.jpg,0:14:26.47,extra,action #13 cross; detection conf 0.66 22 m from the tracked ball,2
+train_008720_jump.jpg,0:14:31.97,jump,action #13 cross; tracked ball jumps 55 m/s,1
+train_009315_extra.jpg,0:15:31.53,extra,action #14 shot; detection conf 0.58 43 m from the tracked ball,1
+train_009345_extra.jpg,0:15:34.53,extra,action #14 shot; detection conf 0.55 17 m from the tracked ball,3
+train_009521_missed.jpg,0:15:52.05,missed,action #15 pass into box; ball filled in by the tracker,0
+train_009695_lost.jpg,0:16:09.47,lost,action #16 pass into box; no ball tracked or detected,0
+train_010654_jump.jpg,0:17:45.36,jump,action #17 pass into box; tracked ball jumps 46 m/s,2
+train_010707_missed.jpg,0:17:50.67,missed,action #18 pass into box; ball filled in by the tracker,3
+train_010737_jump.jpg,0:17:53.67,jump,action #18 pass into box; tracked ball jumps 46 m/s,3
+train_011368_extra.jpg,0:18:56.84,extra,action #19 cross; detection conf 0.81 35 m from the tracked ball,4
+train_011405_extra.jpg,0:19:00.54,extra,action #19 cross; detection conf 0.69 21 m from the tracked ball,4
+train_011437_extra.jpg,0:19:03.74,extra,action #19 cross; detection conf 0.75 18 m from the tracked ball,5
+train_011529_extra.jpg,0:19:12.85,extra,action #20 cross; detection conf 0.60 23 m from the tracked ball,5
+train_011565_missed.jpg,0:19:16.46,missed,action #20 cross; ball filled in by the tracker,2
+train_011638_missed.jpg,0:19:23.76,missed,action #21 pass; ball filled in by the tracker,3
+train_011675_jump.jpg,0:19:27.47,jump,action #21 pass; tracked ball jumps 45 m/s,6
+train_011897_extra.jpg,0:19:49.69,extra,action #22 pass into box; detection conf 0.51 2191 m from the tracked ball,2
+train_012618_missed.jpg,0:21:01.76,missed,action #23 pass into box; ball filled in by the tracker,2
+train_012837_extra.jpg,0:21:23.68,extra,action #24 pass; detection conf 0.41 28 m from the tracked ball,3
+train_012881_missed.jpg,0:21:28.09,missed,action #24 pass; ball filled in by the tracker,1
+train_013089_jump.jpg,0:21:48.91,jump,action #25 shot; tracked ball jumps 90 m/s,1
+train_013135_jump.jpg,0:21:53.51,jump,action #25 shot; tracked ball jumps 48 m/s,0
+train_013459_jump.jpg,0:22:25.94,jump,action #26 cross; tracked ball jumps 336 m/s,4
+train_013509_missed.jpg,0:22:30.95,missed,action #26 cross; ball filled in by the tracker,2
+train_016041_missed.jpg,0:26:44.10,missed,action #27 cross; ball filled in by the tracker,1
+valid_016765_jump.jpg,0:27:56.47,jump,action #28 pass into box; tracked ball jumps 54 m/s,1
+valid_016815_missed.jpg,0:28:01.48,missed,action #28 pass into box; ball filled in by the tracker,2
+valid_016854_jump.jpg,0:28:05.38,jump,action #28 pass into box; tracked ball jumps 322 m/s,2
+valid_017133_jump.jpg,0:28:33.31,jump,action #29 pass into box; tracked ball jumps 74 m/s,5
+valid_017164_missed.jpg,0:28:36.41,missed,action #29 pass into box; ball filled in by the tracker,2
+valid_017203_missed.jpg,0:28:40.32,missed,action #29 pass into box; ball filled in by the tracker,4
+test_018837_extra.jpg,0:31:23.68,extra,action #30 pass into box; detection conf 0.70 66 m from the tracked ball,2
+train_020006_missed.jpg,0:33:20.60,missed,action #31 pass; ball filled in by the tracker,1
+train_020078_extra.jpg,0:33:27.81,extra,action #31 pass; detection conf 0.46 7 m from the tracked ball,1
+train_020579_jump.jpg,0:34:17.86,jump,action #32 pass into box; tracked ball jumps 61 m/s,1
+valid_021077_extra.jpg,0:35:07.71,extra,action #33 pass into box; detection conf 0.41 6 m from the tracked ball,4
+valid_021116_extra.jpg,0:35:11.61,extra,action #33 pass into box; detection conf 0.58 22 m from the tracked ball,2
+valid_021153_missed.jpg,0:35:15.31,missed,action #33 pass into box; ball filled in by the tracker,1
+valid_021214_jump.jpg,0:35:21.42,jump,action #34 pass into box; tracked ball jumps 207 m/s,1
+valid_021261_jump.jpg,0:35:26.12,jump,action #34 pass into box; tracked ball jumps 372 m/s,1
+valid_021310_jump.jpg,0:35:31.03,jump,action #34 pass into box; tracked ball jumps 58 m/s,1
+train_022718_extra.jpg,0:37:51.77,extra,action #35 shot; detection conf 0.71 71 m from the tracked ball,3
+train_022752_missed.jpg,0:37:55.17,missed,action #35 shot; ball filled in by the tracker,1
+test_023068_extra.jpg,0:38:26.80,extra,action #36 shot; detection conf 0.81 22 m from the tracked ball,2
+train_023991_extra.jpg,0:39:59.10,extra,action #37 shot; detection conf 0.57 46 m from the tracked ball,3
+train_024025_extra.jpg,0:40:02.50,extra,action #37 shot; detection conf 0.66 10 m from the tracked ball,2
+valid_024456_jump.jpg,0:40:45.64,jump,action #38 pass into box; tracked ball jumps 47 m/s,2
+valid_024968_jump.jpg,0:41:36.79,jump,action #39 pass; tracked ball jumps 54 m/s,2
+train_028735_extra.jpg,0:47:53.47,extra,action #40 shot; detection conf 0.69 54 m from the tracked ball,2
+train_028780_extra.jpg,0:47:57.98,extra,action #40 shot; detection conf 0.64 12 m from the tracked ball,2
+train_028941_jump.jpg,0:48:14.09,jump,action #41 pass; tracked ball jumps 51 m/s,0
+train_028973_jump.jpg,0:48:17.29,jump,action #41 pass; tracked ball jumps 78 m/s,0
+test_038597_extra.jpg,1:04:19.66,extra,action #42 shot; detection conf 0.38 5 m from the tracked ball,4
+test_038647_extra.jpg,1:04:24.66,extra,action #42 shot; detection conf 0.83 29 m from the tracked ball,3
+test_038679_jump.jpg,1:04:27.86,jump,action #42 shot; tracked ball jumps 350 m/s,3
+test_038748_jump.jpg,1:04:34.77,jump,action #42 shot; tracked ball jumps 58 m/s,4
+test_038874_extra.jpg,1:04:47.38,extra,action #43 pass into box; detection conf 0.47 55 m from the tracked ball,4
+test_038924_extra.jpg,1:04:52.39,extra,action #43 pass into box; detection conf 0.59 15 m from the tracked ball,4
+train_039486_extra.jpg,1:05:48.64,extra,action #44 shot; detection conf 0.38 50 m from the tracked ball,3
+train_039524_missed.jpg,1:05:52.45,missed,action #44 shot; ball filled in by the tracker,2
+train_039562_extra.jpg,1:05:56.15,extra,action #44 shot; detection conf 0.39 36 m from the tracked ball,3
+train_039721_jump.jpg,1:06:12.07,jump,action #45 cross; tracked ball jumps 66 m/s,2
+train_039807_missed.jpg,1:06:20.68,missed,action #46 pass into box; ball filled in by the tracker,1
+train_039837_jump.jpg,1:06:23.68,jump,action #46 pass into box; tracked ball jumps 47 m/s,2
+train_039867_missed.jpg,1:06:26.68,missed,action #46 pass into box; ball filled in by the tracker,1
+train_040009_missed.jpg,1:06:40.90,missed,action #47 pass into box; ball filled in by the tracker,2
+train_040048_jump.jpg,1:06:44.80,jump,action #47 pass into box; tracked ball jumps 60 m/s,3
+valid_040251_extra.jpg,1:07:05.12,extra,action #49 pass; detection conf 0.42 20 m from the tracked ball,5
+valid_040291_extra.jpg,1:07:09.13,extra,action #49 pass; detection conf 0.44 9 m from the tracked ball,5
+valid_040545_extra.jpg,1:07:34.45,extra,action #50 pass into box; detection conf 0.46 28 m from the tracked ball,5
+train_041291_jump.jpg,1:08:49.12,jump,action #51 pass into box; tracked ball jumps 56 m/s,9
+train_041448_jump.jpg,1:09:04.84,jump,action #52 pass; tracked ball jumps 639 m/s,7
+train_041494_jump.jpg,1:09:09.45,jump,action #52 pass; tracked ball jumps 219 m/s,6
+train_041561_missed.jpg,1:09:16.05,missed,action #53 cross; ball filled in by the tracker,5
+train_042431_jump.jpg,1:10:43.14,jump,action #54 pass; tracked ball jumps 752 m/s,4
+train_042468_jump.jpg,1:10:46.84,jump,action #54 pass; tracked ball jumps 54 m/s,5
+test_042536_jump.jpg,1:10:53.65,jump,action #55 cross; tracked ball jumps 70 m/s,3
+test_042568_jump.jpg,1:10:56.75,jump,action #55 cross; tracked ball jumps 74 m/s,3
+train_042802_jump.jpg,1:11:20.18,jump,action #56 pass; tracked ball jumps 50 m/s,2
+train_042836_extra.jpg,1:11:23.58,extra,action #56 pass; detection conf 0.58 34 m from the tracked ball,3
+train_043328_jump.jpg,1:12:12.83,jump,action #57 pass into box; tracked ball jumps 77 m/s,3
+train_043395_missed.jpg,1:12:19.54,missed,action #57 pass into box; ball filled in by the tracker,4
+train_043474_missed.jpg,1:12:27.44,missed,action #58 cross; ball filled in by the tracker,4
+train_043521_missed.jpg,1:12:32.15,missed,action #58 cross; ball filled in by the tracker,3
+train_043584_jump.jpg,1:12:38.35,jump,action #58 cross; tracked ball jumps 72 m/s,3
+train_043698_missed.jpg,1:12:49.77,missed,action #59 shot; ball filled in by the tracker,3
+train_043841_missed.jpg,1:13:04.08,missed,action #60 shot; ball filled in by the tracker,3
+train_043895_missed.jpg,1:13:09.49,missed,action #60 shot; ball filled in by the tracker,2
+train_043958_missed.jpg,1:13:15.79,missed,action #60 shot; ball filled in by the tracker,3
+train_045540_extra.jpg,1:15:54.05,extra,action #61 cross; detection conf 0.57 28 m from the tracked ball,3
+train_045627_jump.jpg,1:16:02.66,jump,action #61 cross; tracked ball jumps 62 m/s,2
+train_047663_extra.jpg,1:19:26.26,extra,action #62 cross; detection conf 0.79 21 m from the tracked ball,3
+train_047693_jump.jpg,1:19:29.26,jump,action #62 cross; tracked ball jumps 62 m/s,3
+train_047727_missed.jpg,1:19:32.67,missed,action #62 cross; ball filled in by the tracker,2
+train_050555_missed.jpg,1:24:15.45,missed,action #63 shot; ball filled in by the tracker,0
+train_050604_extra.jpg,1:24:20.36,extra,action #63 shot; detection conf 0.79 8 m from the tracked ball,2
+train_053080_missed.jpg,1:28:28.00,missed,action #64 pass; ball filled in by the tracker,1
+valid_053770_extra.jpg,1:29:36.97,extra,action #65 pass; detection conf 0.48 25 m from the tracked ball,4
+valid_053815_jump.jpg,1:29:41.48,jump,action #65 pass; tracked ball jumps 55 m/s,1
+valid_053858_jump.jpg,1:29:45.78,jump,action #65 pass; tracked ball jumps 225 m/s,2
+valid_053889_missed.jpg,1:29:48.88,missed,action #65 pass; ball filled in by the tracker,1
+test_054944_extra.jpg,1:31:34.39,extra,action #66 pass into box; detection conf 0.37 36 m from the tracked ball,2
+train_060638_missed.jpg,1:41:03.76,missed,action #67 shot; ball filled in by the tracker,4
+train_063794_jump.jpg,1:46:19.37,jump,action #68 pass into box; tracked ball jumps 45 m/s,2
+train_063848_extra.jpg,1:46:24.78,extra,action #68 pass into box; detection conf 0.47 10 m from the tracked ball,2
+train_063915_extra.jpg,1:46:31.49,extra,action #69 pass into box; detection conf 0.77 21 m from the tracked ball,2
+train_065031_jump.jpg,1:48:23.10,jump,action #70 shot; tracked ball jumps 47 m/s,2
+train_065743_missed.jpg,1:49:34.27,missed,action #71 pass; ball filled in by the tracker,0
+train_066247_missed.jpg,1:50:24.72,missed,action #72 pass into box; ball filled in by the tracker,0
+train_066430_jump.jpg,1:50:43.04,jump,action #73 cross; tracked ball jumps 78 m/s,2
+valid_067063_missed.jpg,1:51:46.30,missed,action #74 pass into box; ball filled in by the tracker,1
+valid_067098_missed.jpg,1:51:49.80,missed,action #74 pass into box; ball filled in by the tracker,0
+valid_067132_jump.jpg,1:51:53.21,jump,action #74 pass into box; tracked ball jumps 49 m/s,0
