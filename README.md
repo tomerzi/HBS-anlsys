@@ -89,3 +89,13 @@ YES: 137 קטעים, 73.4 דק' | NO: 139 קטעים, 28.2 דק' | excluded: 15.
 (שחרור הכדור בכל פעולה + 0.5 שנ' אחרי, וקפיצות של ה‑tracker) בשם `NNN_זמן_פעולה_clipNNN`, ו‑`tools/ball_check/index.html`
 מציג כל פריים עם הכדור שה‑tracker בחר (ירוק) ומאפשר לסמן את הכדור האמיתי. התשובות נשמרות במסד הנתונים של הדף (אוסף `answers`,
 מסמך לכל פריים לפי מספרו), כך שאפשר לעצור ולהמשיך מכל פריים.
+
+### סבב תיוג 2 – הפעולות של האדומים (`tools/ball_check_red/`)
+- תיוגי סבב 1 (279 פריימים): `results/ball_models/ball_truth_labels.csv` (`python ball_truth.py <answers dir>`). הם האמת לכדור
+  המשחק – לא נשלחים ל‑Roboflow. ה‑tracker עובר בכוח דרך כל פריים מתויג (`analyze_events.ANCHORS`).
+- כיוונון ה‑tracker על התיוגים: `python tune_ball_track.py results/full_match/detections_ballA.pkl.gz`
+  (בלי עוגנים: 92 → 157 מתוך 214 – סינון "כדור עומד" כובה, כדורים באוויר עד 15 מ' מחוץ לקווים נשמרים).
+- קליפי האדומים עם מספר פריים: `python review_actions.py game.mp4 results/full_match/detections_ballA.pkl.gz --team red --speed 2 --out review/red_assist_zone_actions`
+  → `results/review/red_assist_zone_actions_index.csv` (32 קטעים, פריים התחלה/סוף).
+- סבב 2: `python make_ball_check.py game.mp4 results/full_match/detections_ballA.pkl.gz --out ball_check_red --clips results/review/red_assist_zone_actions_index.csv`
+  → 294 פריימים בתוך הקטעים של האדומים (כל 0.33 שנ', בלי פריימים שה‑tracker בטוח בהם).

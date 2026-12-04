@@ -8,6 +8,12 @@ the tracker decides pass / shot / cross), plus the 'jump' frames of pick_hard_fr
 named NNN_<video time>_<action>_clip<n>.  Writes <out>/f/<name>.jpg (1600 wide) and <out>/frames.json:
 per frame the tracked ball (x, y, detected or filled in) and every model detection (x, y, w, h, conf), in the
 image's own pixels.
+
+Round 2 (--clips): frames inside the given clips instead (e.g. the red team's assist-zone actions), every
+--every s from 1 s before each play to 1 s after it, leaving out frames already labelled and frames where the
+tracker is sure (one detection, and it is the tracked ball).  The ball is tracked with the round-1 labels as anchors.
+  python make_ball_check.py game.mp4 results/full_match/detections_ballA.pkl.gz --out ball_check_red \
+      --clips results/review/red_assist_zone_actions_index.csv
 """
 import argparse, bisect, csv, json, os
 import cv2
@@ -27,7 +33,11 @@ def main():
     ap.add_argument('video'); ap.add_argument('detections'); ap.add_argument('--out', default='ball_check')
     ap.add_argument('--actions', default='results/review/assist_zone_actions_index.csv')
     ap.add_argument('--hard', default='results/ball_models/hard_frames_round2.csv')
+    ap.add_argument('--clips', help='round 2: frames inside these clips (index csv with n, start, end, action)')
+    ap.add_argument('--every', type=float, default=0.33)
     a = ap.parse_args()
+    from ball_truth import load_truth
+    truth = load_truth(); ae.ANCHORS = truth or None; tk = sorted(truth)
     data = ae.load(a.detections)
     data['frames'] = [f for f in data['frames'] if f['t'] < ae.MATCH_END]
     tsec = lambda s: sum(float(x) * m for x, m in zip(s.split(':'), (3600, 60, 1)))
@@ -44,8 +54,20 @@ def main():
     keys = sorted(built)
     snap = lambda t: (lambda j: keys[j] if j < len(keys) and abs(keys[j] - t) <= 0.06 else None)(bisect.bisect_left(keys, t - 0.06))
 
-    s2, s3, s4, att = ae.analyze(data, 3300)
-    want = {}                                   # analysed frame time -> why
+    want = {}                                   # analysed frame time -> (clip, why)
+    if a.clips:
+        for r in csv.DictReader(open(a.clips)):
+            t = tsec(r['start']) - 1.0
+            while t <= tsec(r['end']) + 1.0:
+                k = snap(t); t += a.every
+                if k is None or any(abs(x - k) < 0.1 for x in tk[bisect.bisect_left(tk, k - 0.1):][:2]):
+                    continue
+                f, b = built[k]; ball = b['ball']
+                sure = ball and ball[4] and len(f['balls']) == 1
+                if not sure:
+                    want.setdefault(k, (int(r['n']), r['action']))
+        a.actions = a.hard = None
+    s2, s3, s4, att = ae.analyze(data, 3300) if not a.clips else ([], [], [], None)
     for e in s4:
         c = clip_of(e['end'])
         if e['attacking'] and e['action'] in KEEP and c:
@@ -53,7 +75,7 @@ def main():
                 k = snap(e['end'] + o)
                 if k is not None:
                     want.setdefault(k, (c[2], e['action'] if o else e['action'] + ' (release)'))
-    for r in csv.DictReader(open(a.hard)):
+    for r in (csv.DictReader(open(a.hard)) if a.hard else []):
         if r['reason'] == 'jump':
             k = snap(int(r['image'].split('_')[1]) / 10)
             if k is not None:
@@ -61,7 +83,7 @@ def main():
                 want.setdefault(k, (c[2] if c else 0, 'tracker jump'))
     ts = sorted(want); dedup = []
     for t in ts:                                   # at least 0.3 s apart
-        if not dedup or t - dedup[-1] >= 0.3:
+        if not dedup or t - dedup[-1] >= min(0.3, a.every - 0.05):
             dedup.append(t)
 
     os.makedirs(os.path.join(a.out, 'f'), exist_ok=True)
