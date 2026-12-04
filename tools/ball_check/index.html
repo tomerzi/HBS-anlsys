@@ -60,9 +60,19 @@ h1{font-size:22px;font-weight:700;margin:0;letter-spacing:-.01em}
 <script>
 {
 const $ = id => document.getElementById(id);
-let F = [], A = {}, i = 0, img = new Image(), zw = 320, cx = 0, cy = 0, db = null, flash = null;
+let F = [], A = {}, i = 0, img = new Image(), zw = 320, cx = 0, cy = 0, db = null, flash = null, me = null, moved = false;
 const cache = {};
-const load = k => { if (!F[k]) return null; const s = 'f/' + F[k].name + '.jpg'; if (!cache[s]) { const m = new Image(); m.src = s; cache[s] = m; } return cache[s]; };
+// images come through fetch(): a private artifact's files are reached with the page's own access, which a plain <img src> may lack
+const load = k => {
+  if (!F[k]) return null; const s = 'f/' + F[k].name + '.jpg';
+  if (!cache[s]) {
+    const m = new Image(); cache[s] = m;
+    fetch(s).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+      .then(b => { m.src = URL.createObjectURL(b); })
+      .catch(e => { m.failed = String(e.message || e); if (F[i] && 'f/' + F[i].name + '.jpg' === s) { $('status').className = 'status warn'; $('status').textContent = 'התמונה לא נטענה (' + m.failed + ')'; } });
+  }
+  return cache[s];
+};
 const lsGet = () => { try { return JSON.parse(localStorage.getItem('bc-answers') || '{}'); } catch (e) { return {}; } };
 const lsSet = () => { try { localStorage.setItem('bc-answers', JSON.stringify(A)); localStorage.setItem('bc-i', String(i)); } catch (e) {} };
 
@@ -106,14 +116,15 @@ function show(k) {
   $('b-ok').disabled = !tr;
   $('hint').textContent = tr ? (tr[2] ? 'לחץ על הכדור האמיתי, או ✓ אם הירוק נכון' : 'הצהוב = מיקום שה‑tracker השלים. לחץ על הכדור האמיתי, או ✓') : 'ה‑tracker לא בחר כדור. לחץ על הכדור, או "לא רואים כדור"';
   const a = A[f.id]; $('status').className = 'status' + (a ? ' saved' : '');
-  $('status').textContent = a ? 'כבר ענית: ' + ({ ok: 'הירוק נכון', cand: 'זיהוי מספר ' + ((a.cand ?? 0) + 1), point: 'סימנת מיקום', none: 'אין כדור', skip: 'דילגת' })[a.verdict] : '';
+  $('status').textContent = a ? 'כבר סומן: ' + ({ ok: 'הירוק נכון', cand: 'זיהוי מספר ' + ((a.cand ?? 0) + 1), point: 'סימנת מיקום', none: 'אין כדור', skip: 'דילגת' })[a.verdict] : '';
   img = load(i); img.onload = draw; draw(); load(i + 1); load(i + 2);
+  if (img.failed) { $('status').className = 'status warn'; $('status').textContent = 'התמונה לא נטענה (' + img.failed + ')'; }
   const done = Object.keys(A).length; $('bar').style.width = (100 * done / F.length) + '%';
   $('count').textContent = done + ' / ' + F.length;
 }
 
 async function answer(a) {
-  const f = F[i]; a = Object.assign({ id: f.id, name: f.name, t: f.t, at: Date.now() }, a);
+  const f = F[i]; a = Object.assign({ id: f.id, name: f.name, t: f.t, at: Date.now() }, me ? { by: me } : {}, a);
   A[f.id] = a; lsSet(); flash = a.verdict === 'ok' ? css('--ok') : css('--you'); draw();
   try { if (db) await db.collection('answers').doc(f.id).set(a); }
   catch (e) { $('status').className = 'status warn'; $('status').textContent = 'לא נשמר בשרת (' + (e.code || 'error') + ') – נשמר במכשיר'; }
@@ -139,24 +150,27 @@ $('zout').onclick = () => { zw = Math.min(F[i].w, zw * 1.5); draw(); };
 $('b-ok').onclick = () => { const t = F[i].tracked; if (t) answer({ verdict: 'ok', x: t[0], y: t[1], filled: !t[2] }); };
 $('b-none').onclick = () => answer({ verdict: 'none' });
 $('b-skip').onclick = () => answer({ verdict: 'skip' });
-$('prev').onclick = () => show(i - 1);
-$('next').onclick = () => show(i + 1);
-$('go').addEventListener('change', e => { const n = parseInt(e.target.value, 10); if (n) show(n - 1); e.target.value = ''; });
+$('prev').onclick = () => { moved = true; show(i - 1); };
+$('next').onclick = () => { moved = true; show(i + 1); };
+$('go').addEventListener('change', e => { const n = parseInt(e.target.value, 10); if (n) { moved = true; show(n - 1); } e.target.value = ''; });
 addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === 'ArrowLeft') show(i + 1); if (e.key === 'ArrowRight') show(i - 1); if (e.key === 'Enter') $('b-ok').click(); });
 new ResizeObserver(draw).observe($('zoom'));
 
 async function start() {
   A = lsGet();
   const r = await fetch('frames.json'); F = await r.json();
-  const firstOpen = () => F.findIndex(f => !A[f.id]);
-  let k = 0; try { k = parseInt(localStorage.getItem('bc-i') || '', 10); } catch (e) {}
-  show(Number.isFinite(k) ? k : Math.max(0, firstOpen()));
+  const firstOpen = () => Math.max(0, F.findIndex(f => !A[f.id]));
+  show(firstOpen());
   db = window.claude ? await window.claude.use('db') : null;
   if (!db) { $('status').className = 'status warn'; $('status').textContent = 'שמירה בשרת לא זמינה כאן – התשובות נשמרות רק במכשיר הזה'; return; }
+  window.claude.use('user').then(u => u && u.id()).then(id => { me = id || null; }).catch(() => {});
   const timer = setTimeout(() => { $('status').textContent = 'טעינת התשובות השמורות מתעכבת…'; }, 10000);
+  let firstSnap = true;
   db.collection('answers').onSnapshot(snap => {
     clearTimeout(timer);
     snap.docs.forEach(d => { const v = d.data(); if (v && v.id) A[v.id] = v; });
+    // everyone continues from the first frame nobody has answered yet (shared progress), unless they already moved
+    if (firstSnap) { firstSnap = false; if (!moved) show(firstOpen()); }
     const done = Object.keys(A).length; $('bar').style.width = (100 * done / F.length) + '%'; $('count').textContent = done + ' / ' + F.length;
   }, e => { clearTimeout(timer); $('status').className = 'status warn'; $('status').textContent = 'לא הצלחתי לקרוא תשובות שמורות (' + (e.code || 'error') + ')'; });
 }
