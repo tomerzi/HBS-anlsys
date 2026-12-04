@@ -37,6 +37,7 @@ GOAL_HALF = 3.66
 TRACKER = 'viterbi'       # ball: 'viterbi' (ball_track.py) or 'greedy' (old)
 ANCHORS = None            # {video t: (px, py) | None}: human-labelled game ball (ball_truth.load_truth); the track
 ANCHOR_BONUS = 50.0       # is forced through these (None = no ball in that frame)
+CORRIDOR_S, CORRIDOR_PX = 1.2, 60.0   # labels <= 0.8 s apart: only balls near the line between them (px, at least)
 
 
 def team_of(fr):
@@ -174,8 +175,27 @@ def build(st, goal, pitch=(-36.0, 34.8, -0.8, 60.0), anchors=None):
             (u, d), = project(I2W, [ground])
             c = (float(u), float(d), conf, a[0], a[1])
             cands[k] = [(*c, near(c, pls[k]), ANCHOR_BONUS)]
+    synth = set()
+    if anchors:                     # between two labels close in time the ball is near the line joining them
+        pos = sorted((k, cands[k][0][3], cands[k][0][4]) for k in range(len(st))
+                     if cands[k] and len(cands[k][0]) > 6 and cands[k][0][6] >= ANCHOR_BONUS)
+        for (ka, xa, ya), (kb, xb, yb) in zip(pos, pos[1:]):
+            if ts[kb] - ts[ka] > CORRIDOR_S or any(ka < k < kb for k in no_ball):
+                continue
+            r = max(CORRIDOR_PX, 0.5 * math.hypot(xb - xa, yb - ya))
+            for k in range(ka + 1, kb):
+                w = (ts[k] - ts[ka]) / (ts[kb] - ts[ka]); px, py = xa + w * (xb - xa), ya + w * (yb - ya)
+                cands[k] = [c for c in cands[k] if math.hypot(c[3] - px, c[4] - py) <= r]
+                I2W = st[k]['views'].get(goal)
+                if not cands[k] and I2W is not None:              # nothing seen: the ball is on the line
+                    (u, d), = project(I2W, [(px, py + 6)])
+                    c = (float(u), float(d), 0.3, px, py)
+                    cands[k] = [(*c, near(c, pls[k]), 0.0)]; synth.add((k, px, py))
     if TRACKER == 'viterbi':        # best path through the whole stretch + gap filling (ball_track.py)
         balls = ball_track.track(ts, cands)
+        for k, px, py in synth:     # a ball placed on the line is drawn as filled in, not detected
+            if balls[k] and abs(balls[k][2] - px) < 1e-3 and abs(balls[k][3] - py) < 1e-3:
+                balls[k] = (*balls[k][:4], False)
     else:
         balls = greedy(st, cands, pls, near)
     out = []; last = None
