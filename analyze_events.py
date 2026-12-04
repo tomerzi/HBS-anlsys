@@ -37,7 +37,7 @@ GOAL_HALF = 3.66
 TRACKER = 'viterbi'       # ball: 'viterbi' (ball_track.py) or 'greedy' (old)
 ANCHORS = None            # {video t: (px, py) | None}: human-labelled game ball (ball_truth.load_truth); the track
 ANCHOR_BONUS = 50.0       # is forced through these (None = no ball in that frame)
-CORRIDOR_S, CORRIDOR_PX = 1.2, 60.0   # labels <= 0.8 s apart: only balls near the line between them (px, at least)
+CORRIDOR_S, CORRIDOR_PX = 1.2, 60.0   # labels <= 1.2 s apart: only balls near the line between them (px, at least)
 
 
 def team_of(fr):
