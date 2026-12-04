@@ -23,7 +23,23 @@ from ball_truth import load_truth
 
 KEEP = ('shot', 'cross', 'pass into box', 'pass')      # 'kick' (no clear result) and 'dribble' are left out
 PRE_S, POST_S = 3.0, 2.0
-W, H = 854, 480
+W, H = 1920, 1080        # full video resolution (was 854x480)
+K = H / 480              # text and box sizes were laid out for 480 lines
+CRF = 20
+
+
+class Writer:
+    """Frames piped straight into ffmpeg/x264 (no low-quality intermediate file)."""
+    def __init__(self, path, fps):
+        self.p = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}',
+                                   '-r', f'{fps:.5f}', '-i', '-', '-c:v', 'libx264', '-crf', str(CRF), '-preset', 'faster',
+                                   '-pix_fmt', 'yuv420p', path], stdin=subprocess.PIPE)
+
+    def write(self, im):
+        self.p.stdin.write(im.tobytes())
+
+    def release(self):
+        self.p.stdin.close(); self.p.wait()
 
 
 def hms(t):
@@ -97,15 +113,14 @@ def main():
     cap = cv2.VideoCapture(a.video); vfps = cap.get(5)
     step = max(1, round(a.speed / 2)); ofps = vfps * a.speed / step
     allp = os.path.join(a.out, base + '_all')
-    wall = cv2.VideoWriter(allp + '.raw.mp4', cv2.VideoWriter_fourcc(*'mp4v'), ofps, (W, H))
+    wall = Writer(allp + '.mp4', ofps)
     for c in clips:
-        raw = os.path.join(a.out, c['name'] + '.raw.mp4')
-        wr = cv2.VideoWriter(raw, cv2.VideoWriter_fourcc(*'mp4v'), ofps, (W, H))
+        wr = Writer(os.path.join(a.out, c['name'] + '.mp4'), ofps)
         card = np.zeros((H, W, 3), np.uint8)
-        put(card, f"#{c['n']}  {c['action']}", (30, 200), 1.6, (0, 220, 255))
+        put(card, f"#{c['n']}  {c['action']}", (int(30 * K), int(200 * K)), 1.6 * K, (0, 220, 255))
         put(card, f"{fmt_t(c['moms'][0]['start'])}   goal {c['moms'][0]['goal']}   {c['moms'][0]['team']} attacking",
-            (30, 270), 0.8, (255, 255, 255))
-        put(card, c['name'], (30, 330), 0.6, (200, 200, 200))
+            (int(30 * K), int(270 * K)), 0.8 * K, (255, 255, 255))
+        put(card, c['name'], (int(30 * K), int(330 * K)), 0.6 * K, (200, 200, 200))
         for _ in range(int(ofps * 0.8)):
             wr.write(card); wall.write(card)
         fi = int(c['start'] * vfps); cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
@@ -123,22 +138,16 @@ def main():
                 x, y = truth[tkeys[lab]]
                 cv2.circle(img, (int(x), int(y)), 34, (255, 140, 40), 5)
             im = cv2.resize(draw_frame(img, info, 3), (W, H))
-            cv2.rectangle(im, (0, H - 44), (250, H), (0, 0, 0), -1)
-            put(im, f"frame {fi - 1}", (8, H - 12), 1.0, (255, 255, 255))
+            cv2.rectangle(im, (0, H - int(44 * K)), (int(250 * K), H), (0, 0, 0), -1)
+            put(im, f"frame {fi - 1}", (int(8 * K), H - int(12 * K)), K, (255, 255, 255))
             act = [m for m in c['moms'] if m['start'] - 0.5 <= t <= m['end'] + 0.5]
             col = (0, 140, 230) if act else (60, 60, 60)
-            cv2.rectangle(im, (0, 0), (W, 34), col, -1)
+            cv2.rectangle(im, (0, 0), (W, int(34 * K)), col, -1)
             put(im, f"#{c['n']} {c['action']}   {fmt_t(t)}   goal {c['moms'][0]['goal']}  {c['moms'][0]['team']}",
-                (8, 24), 0.6, (255, 255, 255))
+                (int(8 * K), int(24 * K)), 0.6 * K, (255, 255, 255))
             wr.write(im); wall.write(im)
-        wr.release()
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', raw, '-c:v', 'libx264', '-crf', '28', '-preset', 'veryfast',
-                        '-pix_fmt', 'yuv420p', os.path.join(a.out, c['name'] + '.mp4')])
-        os.remove(raw); print(' ', c['name'], flush=True)
-    wall.release()
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', allp + '.raw.mp4', '-c:v', 'libx264', '-crf', '28', '-preset',
-                    'veryfast', '-pix_fmt', 'yuv420p', allp + '.mp4'])
-    os.remove(allp + '.raw.mp4'); print('->', allp + '.mp4')
+        wr.release(); print(' ', c['name'], flush=True)
+    wall.release(); print('->', allp + '.mp4')
 
 
 if __name__ == '__main__':
