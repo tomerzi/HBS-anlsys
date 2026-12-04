@@ -1,0 +1,165 @@
+<title>בדיקת כדור</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool, used on a phone with one thumb
+   IDEA a referee's review monitor: the frame large, the decision buttons below
+   PICTURE the frame zoomed on the ball the tracker chose, rings on every detection
+   COLOUR night pitch #0d1a12 ground, chalk #eef5ef ink, green #2fd06b tracker, amber #ffc233 filled-in, blue #4aa8ff your answer
+   TYPE Rubik 700 + Rubik
+   LAYOUT one screen: top bar, zoom view, overview strip, buttons; same on laptop in a 560px column */
+:root{color-scheme:dark;--bg:#0d1a12;--panel:#14261b;--line:#26422f;--ink:#eef5ef;--mute:#9fb8a7;--ok:#2fd06b;--fill:#ffc233;--you:#4aa8ff;--bad:#ff5a4f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 Rubik,system-ui,sans-serif;margin:0;overflow-x:clip}
+.app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;gap:10px;padding-block:10px 16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:22px;font-weight:700;margin:0;letter-spacing:-.01em}
+.prog{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden;min-width:80px}
+.prog i{display:block;height:100%;background:var(--ok);width:0}
+.count{font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px;white-space:nowrap}
+.meta{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}
+.meta b{color:var(--ink);font-weight:500}
+.zoom{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:4/3;touch-action:manipulation}
+.zoom canvas,.over canvas{display:block;width:100%;height:100%}
+.zbtn{position:absolute;bottom:8px;display:flex;gap:6px;left:8px}
+.zbtn button{width:44px;height:44px;border-radius:22px;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:22px}
+.hint{position:absolute;top:8px;right:8px;left:8px;font-size:13px;background:rgba(0,0,0,.55);padding:4px 8px;border-radius:6px;text-align:center}
+.over{position:relative;border-radius:8px;overflow:hidden;aspect-ratio:16/9;background:#000;max-height:150px;align-self:center;width:100%}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid currentColor;margin-inline-end:5px;vertical-align:-1px}
+.lg-ok{color:var(--ok)}.lg-fill{color:var(--fill)}.lg-other{color:#c9d6cd}.lg-you{color:var(--you)}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btns button{min-height:52px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:500 16px Rubik,system-ui,sans-serif}
+.btns .yes{grid-column:1/-1;background:var(--ok);border-color:var(--ok);color:#06210f;font-weight:700;font-size:18px}
+.btns button:disabled{opacity:.35}
+.btns button:active{transform:translateY(1px)}
+.nav{display:flex;gap:8px;align-items:center}
+.nav button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:16px Rubik,system-ui,sans-serif}
+.nav input{width:76px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:16px Rubik;text-align:center}
+.status{font-size:13px;color:var(--mute);min-height:18px}
+.saved{color:var(--you)}
+.warn{color:var(--bad)}
+</style>
+<div class="app" dir="rtl">
+  <div class="top"><h1>בדיקת כדור</h1><div class="prog"><i id="bar"></i></div><span class="count" id="count">טוען…</span></div>
+  <div class="meta"><span id="m-name">—</span><b id="m-what"></b></div>
+  <div class="zoom" id="zoom"><canvas id="zc"></canvas><div class="hint" id="hint">לחץ על הכדור האמיתי, או ✓ אם הירוק נכון</div>
+    <div class="zbtn"><button id="zin" aria-label="הגדל">+</button><button id="zout" aria-label="הקטן">−</button></div></div>
+  <div class="legend"><span class="lg-ok">בחירת ה‑tracker</span><span class="lg-fill">הושלם (לא זוהה)</span><span class="lg-other">זיהויים אחרים</span><span class="lg-you">הסימון שלך</span></div>
+  <div class="over" id="over"><canvas id="oc"></canvas></div>
+  <div class="btns">
+    <button class="yes" id="b-ok">✓ הירוק הוא הכדור</button>
+    <button id="b-none">לא רואים כדור</button>
+    <button id="b-skip">לא בטוח · דלג</button>
+  </div>
+  <div class="nav"><button id="prev">→ הקודם</button><button id="next">הבא ←</button><span style="flex:1"></span><label for="go" class="count">לפריים</label><input id="go" inputmode="numeric" placeholder="#"></div>
+  <div class="status" id="status"></div>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id);
+let F = [], A = {}, i = 0, img = new Image(), zw = 320, cx = 0, cy = 0, db = null, flash = null;
+const cache = {};
+const load = k => { if (!F[k]) return null; const s = 'f/' + F[k].name + '.jpg'; if (!cache[s]) { const m = new Image(); m.src = s; cache[s] = m; } return cache[s]; };
+const lsGet = () => { try { return JSON.parse(localStorage.getItem('bc-answers') || '{}'); } catch (e) { return {}; } };
+const lsSet = () => { try { localStorage.setItem('bc-answers', JSON.stringify(A)); localStorage.setItem('bc-i', String(i)); } catch (e) {} };
+
+function fit(c) { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1; c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); return d; }
+function ring(ctx, x, y, r, col, w, dash) { ctx.beginPath(); ctx.setLineDash(dash || []); ctx.arc(x, y, r, 0, 7); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); ctx.setLineDash([]); }
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+function view() {
+  const f = F[i]; if (!f) return {};
+  const zc = $('zc'); const ar = zc.clientHeight / zc.clientWidth; const zh = zw * ar;
+  const sx = Math.max(0, Math.min(f.w - zw, cx - zw / 2)), sy = Math.max(0, Math.min(f.h - zh, cy - zh / 2));
+  return { sx, sy, zh, k: zc.clientWidth / zw };
+}
+
+function draw() {
+  const f = F[i]; if (!f || !img.complete || !img.naturalWidth) return;
+  const zc = $('zc'), d = fit(zc), ctx = zc.getContext('2d'); const v = view();
+  ctx.setTransform(d, 0, 0, d, 0, 0); ctx.imageSmoothingEnabled = v.k < 3;
+  ctx.drawImage(img, v.sx, v.sy, zw, v.zh, 0, 0, zc.clientWidth, zc.clientHeight);
+  const P = (x, y) => [(x - v.sx) * v.k, (y - v.sy) * v.k];
+  const tr = f.tracked, ans = A[f.id];
+  f.cands.forEach((c, n) => {
+    const [x, y] = P(c[0], c[1]); const isT = tr && Math.hypot(c[0] - tr[0], c[1] - tr[1]) < 2;
+    if (!isT) { ring(ctx, x, y, Math.max(12, c[2] * v.k), '#c9d6cd', 2, [4, 3]); ctx.fillStyle = '#fff'; ctx.font = '500 12px Rubik'; ctx.fillText(String(n + 1), x + 14, y - 10); }
+  });
+  if (tr) { const [x, y] = P(tr[0], tr[1]); ring(ctx, x, y, 18, tr[2] ? css('--ok') : css('--fill'), 3); }
+  if (ans && ans.x != null) { const [x, y] = P(ans.x, ans.y); ring(ctx, x, y, 24, css('--you'), 3); }
+  if (flash) { ctx.fillStyle = flash; ctx.globalAlpha = .25; ctx.fillRect(0, 0, zc.clientWidth, zc.clientHeight); ctx.globalAlpha = 1; }
+  const oc = $('oc'), d2 = fit(oc), o = oc.getContext('2d'), s = oc.clientWidth / f.w;
+  o.setTransform(d2, 0, 0, d2, 0, 0); o.drawImage(img, 0, 0, oc.clientWidth, oc.clientHeight);
+  f.cands.forEach(c => { o.fillStyle = '#fff'; o.beginPath(); o.arc(c[0] * s, c[1] * s, 2.5, 0, 7); o.fill(); });
+  if (tr) ring(o, tr[0] * s, tr[1] * s, 6, tr[2] ? css('--ok') : css('--fill'), 2);
+  o.strokeStyle = '#fff'; o.lineWidth = 1.5; o.strokeRect(v.sx * s, v.sy * s, zw * s, v.zh * s);
+}
+
+function show(k) {
+  i = Math.max(0, Math.min(F.length - 1, k)); const f = F[i]; lsSet();
+  const tr = f.tracked; cx = tr ? tr[0] : f.w / 2; cy = tr ? tr[1] : f.h / 2; zw = 320;
+  $('m-name').textContent = '#' + f.id + '  ' + f.time;
+  $('m-what').textContent = f.why + (f.clip ? ' · קטע ' + f.clip : '');
+  $('b-ok').disabled = !tr;
+  $('hint').textContent = tr ? (tr[2] ? 'לחץ על הכדור האמיתי, או ✓ אם הירוק נכון' : 'הצהוב = מיקום שה‑tracker השלים. לחץ על הכדור האמיתי, או ✓') : 'ה‑tracker לא בחר כדור. לחץ על הכדור, או "לא רואים כדור"';
+  const a = A[f.id]; $('status').className = 'status' + (a ? ' saved' : '');
+  $('status').textContent = a ? 'כבר ענית: ' + ({ ok: 'הירוק נכון', cand: 'זיהוי מספר ' + ((a.cand ?? 0) + 1), point: 'סימנת מיקום', none: 'אין כדור', skip: 'דילגת' })[a.verdict] : '';
+  img = load(i); img.onload = draw; draw(); load(i + 1); load(i + 2);
+  const done = Object.keys(A).length; $('bar').style.width = (100 * done / F.length) + '%';
+  $('count').textContent = done + ' / ' + F.length;
+}
+
+async function answer(a) {
+  const f = F[i]; a = Object.assign({ id: f.id, name: f.name, t: f.t, at: Date.now() }, a);
+  A[f.id] = a; lsSet(); flash = a.verdict === 'ok' ? css('--ok') : css('--you'); draw();
+  try { if (db) await db.collection('answers').doc(f.id).set(a); }
+  catch (e) { $('status').className = 'status warn'; $('status').textContent = 'לא נשמר בשרת (' + (e.code || 'error') + ') – נשמר במכשיר'; }
+  setTimeout(() => { flash = null; if (F[i] === f) show(i + 1); }, 250);
+}
+
+$('zoom').addEventListener('click', e => {
+  if (e.target.closest('button')) return;
+  const f = F[i], r = $('zc').getBoundingClientRect(), v = view();
+  const x = v.sx + (e.clientX - r.left) / v.k, y = v.sy + (e.clientY - r.top) / v.k;
+  let best = -1, bd = 22 / v.k;
+  f.cands.forEach((c, n) => { const dd = Math.hypot(c[0] - x, c[1] - y); if (dd < bd) { bd = dd; best = n; } });
+  const tr = f.tracked;
+  if (best >= 0) {
+    const c = f.cands[best];
+    if (tr && Math.hypot(c[0] - tr[0], c[1] - tr[1]) < 2) answer({ verdict: 'ok', x: c[0], y: c[1] });
+    else answer({ verdict: 'cand', cand: best, x: c[0], y: c[1], conf: c[4] });
+  } else answer({ verdict: 'point', x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+});
+$('over').addEventListener('click', e => { const f = F[i], r = $('oc').getBoundingClientRect(); cx = (e.clientX - r.left) / r.width * f.w; cy = (e.clientY - r.top) / r.height * f.h; draw(); });
+$('zin').onclick = () => { zw = Math.max(120, zw / 1.5); draw(); };
+$('zout').onclick = () => { zw = Math.min(F[i].w, zw * 1.5); draw(); };
+$('b-ok').onclick = () => { const t = F[i].tracked; if (t) answer({ verdict: 'ok', x: t[0], y: t[1], filled: !t[2] }); };
+$('b-none').onclick = () => answer({ verdict: 'none' });
+$('b-skip').onclick = () => answer({ verdict: 'skip' });
+$('prev').onclick = () => show(i - 1);
+$('next').onclick = () => show(i + 1);
+$('go').addEventListener('change', e => { const n = parseInt(e.target.value, 10); if (n) show(n - 1); e.target.value = ''; });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === 'ArrowLeft') show(i + 1); if (e.key === 'ArrowRight') show(i - 1); if (e.key === 'Enter') $('b-ok').click(); });
+new ResizeObserver(draw).observe($('zoom'));
+
+async function start() {
+  A = lsGet();
+  const r = await fetch('frames.json'); F = await r.json();
+  const firstOpen = () => F.findIndex(f => !A[f.id]);
+  let k = 0; try { k = parseInt(localStorage.getItem('bc-i') || '', 10); } catch (e) {}
+  show(Number.isFinite(k) ? k : Math.max(0, firstOpen()));
+  db = window.claude ? await window.claude.use('db') : null;
+  if (!db) { $('status').className = 'status warn'; $('status').textContent = 'שמירה בשרת לא זמינה כאן – התשובות נשמרות רק במכשיר הזה'; return; }
+  const timer = setTimeout(() => { $('status').textContent = 'טעינת התשובות השמורות מתעכבת…'; }, 10000);
+  db.collection('answers').onSnapshot(snap => {
+    clearTimeout(timer);
+    snap.docs.forEach(d => { const v = d.data(); if (v && v.id) A[v.id] = v; });
+    const done = Object.keys(A).length; $('bar').style.width = (100 * done / F.length) + '%'; $('count').textContent = done + ' / ' + F.length;
+  }, e => { clearTimeout(timer); $('status').className = 'status warn'; $('status').textContent = 'לא הצלחתי לקרוא תשובות שמורות (' + (e.code || 'error') + ')'; });
+}
+start().catch(e => { $('count').textContent = 'שגיאה בטעינה'; });
+}
+</script>
