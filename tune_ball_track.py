@@ -11,7 +11,7 @@ import argparse, bisect, itertools, math, time
 import analyze_events as ae, ball_track as bt
 from ball_truth import load_truth
 
-GRID = dict(JUMP=[1.5, 2.5, 4.0, 6.0], SPEED_COST=[0.015, 0.04], W_NEAR=[0.4, 1.2], STATIC_FRAC=[0.4, 0.25])
+GRID = dict(JUMP=[1.5, 2.5], STATIC_FRAC=[0.4, 0.6, 0.8, 1.01], PITCH_MARGIN=[0.0, 10.0, 30.0])
 
 
 def score(sts, truth, anchors=None):
@@ -48,13 +48,13 @@ def main():
     for vals in itertools.product(*GRID.values()):
         p = dict(zip(GRID, vals))
         for k, v in p.items():
-            setattr(ae if k.startswith('STATIC') else bt, k, v)
+            setattr(ae if k.startswith(('STATIC', 'PITCH')) else bt, k, v)
         res.append((score(sts, truth)[0], p)); print(res[-1], flush=True)
     res.sort(key=lambda r: -r[0])
     print('best', res[0])
     if a.anchored:
         for k, v in res[0][1].items():
-            setattr(ae if k.startswith('STATIC') else bt, k, v)
+            setattr(ae if k.startswith(('STATIC', 'PITCH')) else bt, k, v)
         print('anchored', score(sts, truth, anchors=truth))
 
 

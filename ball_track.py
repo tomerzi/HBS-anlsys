@@ -20,7 +20,7 @@ import math
 MAX_SPEED = 45.0      # m/s, apparent (ground-projected) speed
 SPEED_COST = 0.015    # per m/s between two detections
 MAX_GAP_S = 1.0       # s without a detection inside one path
-JUMP = 2.5            # cost of starting a new path
+JUMP = 1.5            # cost of starting a new path (tuned on the human labels, tune_ball_track.py)
 NEAR_M = 2.5          # 'at a player's feet'
 BASE, W_CONF, W_NEAR = 0.6, 2.0, 0.4   # reward of a detection: BASE + W_CONF * confidence (+ W_NEAR at a player's feet)
 

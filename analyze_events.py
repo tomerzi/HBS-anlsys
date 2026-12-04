@@ -25,7 +25,9 @@ ACQ_CONF, ACQ_NEAR_CONF = 0.25, 0.10   # to start tracking: confident, or less c
 MIN_PLAYER_FRAMES = 3    # stage 2: frames inside to count
 MIN_POSS_FRAMES = 2      # stage 3: frames with the ball to count as possession
 BODY_CONF = 0.5         # a 'ball' on a player's body below this confidence is a shirt/knee/head
-STATIC_S, STATIC_FRAC = 2.0, 0.4   # 'ball' at the same spot (+-1 m) in 40% of frames over +-2 s = object, not the ball
+PITCH_MARGIN = 0.0       # m beyond the pitch where a ball candidate is still kept
+STATIC_S, STATIC_FRAC = 2.0, 1.01  # 1.01 = off: tuned on the human labels (it dropped the real ball); was 0.4.
+# 'ball' at the same spot (+-1 m) in 40% of frames over +-2 s = object, not the ball
 MAX_APPARENT = 45.0     # m/s: fastest apparent (ground-projected) ball movement
 KICK_SPEED = 8.0         # m/s: ball leaving faster than this = a kick (pass / cross / shot)
 AFTER_S = 2.0            # s after the release that are looked at
@@ -124,7 +126,8 @@ def build(st, goal, pitch=(-36.0, 34.8, -0.8, 60.0), anchors=None):
                 cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
                 on_body = any(p[0] <= cx <= p[2] and p[1] <= cy <= p[1] + 0.75 * (p[3] - p[1]) for p in f['persons'])
                 spot = math.hypot(u, d - 11.0) <= 0.8 and b[4] < BODY_CONF           # the penalty spot
-                if pitch[0] <= u <= pitch[1] and pitch[2] <= d <= pitch[3] and not (on_body and b[4] < BODY_CONF) and not spot:
+                m = PITCH_MARGIN                       # a ball in the air projects beyond the lines
+                if pitch[0] - m <= u <= pitch[1] + m and pitch[2] - m <= d <= pitch[3] + m and not (on_body and b[4] < BODY_CONF) and not spot:
                     cs.append((float(u), float(d), b[4], cx, cy))
         all_cands.append(cs)
     ts = [f['t'] for f in st]
