@@ -1,698 +1,540 @@
 start,end,goal,zone,team,attacking,action,ball_speed,airborne,next_team,end_u,end_d,tid
-0:02:22.64,0:02:23.14,A,A-far,green,True,cross,35.0,True,red,-4.5,2.5,11
-0:02:28.25,0:02:28.65,A,A-near,red,False,pass into box,12.1,False,red,13.3,27.4,5
-0:02:29.65,0:02:29.75,A,A-near,red,False,pass into box,18.4,False,green,6.4,12.1,212
-0:03:13.09,0:03:13.79,A,A-far,red,False,pass,42.9,True,red,-29.9,25.4,1
-0:03:48.53,0:03:49.43,B,B-near,green,False,pass,37.1,True,green,26.6,10.2,284
-0:03:59.54,0:03:59.64,B,B-near,red,True,kick,23.0,False,green,34.1,33.0,815
-0:03:59.74,0:04:00.14,B,B-near,green,False,kick,43.1,True,red,34.6,33.3,714
-0:04:03.14,0:04:03.64,B,B-near,green,False,pass into box,14.6,False,green,24.3,14.2,239
-0:04:04.34,0:04:04.54,B,B-near,green,False,shot,46.3,True,red,2.0,2.4,908
-0:04:30.17,0:04:30.87,A,A-far,green,True,pass,41.5,True,green,-12.4,31.6,504
-0:04:34.77,0:04:38.28,A,A-far,red,False,pass into box,11.4,False,green,-7.6,19.0,54
-0:04:45.29,0:04:45.49,A,A-near,green,True,kept,6.5,False,red,13.2,18.2,999
-0:04:47.09,0:04:47.39,A,A-near,red,False,shot,14.6,False,,5.7,4.8,996
-0:05:19.32,0:05:20.12,A,A-near,red,False,pass into box,19.0,False,green,15.1,20.4,3164
-0:05:24.72,0:05:25.53,A,A-near,green,True,pass,2.6,False,green,27.4,18.1,3882
-0:05:26.13,0:05:26.23,A,A-near,green,True,lost,2.7,False,red,28.0,15.7,3897
-0:05:26.33,0:05:26.63,A,A-near,red,False,lost,3.4,False,green,28.3,15.0,3703
-0:05:26.73,0:05:27.43,A,A-near,green,True,kept,2.5,False,red,29.0,13.7,3970
-0:05:28.73,0:05:29.33,A,A-near,red,False,kick,41.8,True,green,23.7,20.2,4026
-0:05:30.13,0:05:30.23,A,A-near,green,True,pass,28.4,False,green,25.2,18.4,3970
-0:05:30.33,0:05:30.43,A,A-near,green,True,pass,3.8,False,green,26.4,18.1,3987
-0:05:30.53,0:05:31.53,A,A-near,green,True,kick,28.2,False,red,29.9,11.0,4060
-0:05:31.63,0:05:31.73,A,A-near,green,True,pass,5.9,False,green,30.2,10.9,3987
-0:05:32.03,0:05:33.13,A,A-near,green,True,pass,15.5,False,green,27.9,12.7,4060
-0:05:33.23,0:05:33.33,A,A-near,green,True,kick,8.2,False,,27.9,12.7,3970
-0:05:33.93,0:05:34.83,A,A-near,green,True,pass,2.3,False,green,30.7,13.5,3970
-0:05:35.84,0:05:36.14,A,A-near,green,True,pass,2.1,False,green,29.1,11.0,4122
-0:05:37.54,0:05:39.74,A,A-near,green,True,pass into box,26.9,False,green,1.1,14.4,4122
-0:05:47.25,0:05:47.45,A,A-near,red,False,lost,5.7,False,green,21.3,18.9,4293
-0:05:47.55,0:05:49.15,A,A-near,green,True,pass into box,22.5,False,green,-3.7,14.6,4422
-0:05:49.25,0:05:49.65,A,A-near,red,False,cross,41.2,True,green,13.6,17.9,4293
-0:05:52.95,0:05:53.55,A,A-near,green,True,kept,0.0,False,,8.8,17.7,4422
-0:06:05.67,0:06:06.07,A,A-near,red,False,cross,33.7,True,green,0.8,13.3,4829
-0:06:10.47,0:06:11.07,A,A-near,green,True,kick,9.6,False,red,29.6,9.8,5106
-0:06:12.07,0:06:12.37,A,A-near,red,False,lost,3.1,False,green,30.3,8.4,5239
-0:06:12.47,0:06:12.67,A,A-near,green,True,kept,3.0,False,red,30.6,7.8,5252
-0:06:13.77,0:06:14.37,A,A-near,red,False,cross,39.0,True,red,19.5,15.0,5319
-0:06:14.77,0:06:15.38,A,A-near,red,False,pass into box,17.8,False,red,27.9,9.2,4511
-0:06:17.68,0:06:17.78,A,A-near,green,True,lost,5.6,False,red,22.9,18.4,5415
-0:06:18.08,0:06:18.38,A,A-near,red,False,kick,14.8,False,green,20.7,14.4,5424
-0:06:18.98,0:06:19.08,A,A-near,red,False,kick,15.2,False,green,20.7,14.4,5424
-0:06:19.68,0:06:19.98,A,A-near,red,False,kick,17.1,False,,20.7,14.4,5424
-0:06:31.39,0:06:31.49,A,A-near,red,False,pass,11.4,False,red,31.5,6.9,5486
-0:07:20.54,0:07:21.34,B,B-far,red,True,pass,5.3,False,red,-22.2,21.9,409
-0:07:21.44,0:07:22.74,B,B-far,red,True,pass into box,14.1,False,red,-10.8,19.1,313
-0:07:22.84,0:07:23.44,B,B-far,red,True,cross,45.9,True,green,-9.6,18.5,15
-0:07:23.94,0:07:25.04,B,B-far,green,False,pass into box,20.4,False,green,-12.9,19.4,565
-0:07:27.95,0:07:28.55,B,B-far,green,False,pass,27.2,False,green,3.7,34.9,738
-0:07:34.35,0:07:36.76,B,B-near,green,False,pass into box,12.3,False,green,16.0,12.4,1616
-0:07:38.16,0:07:38.26,B,B-near,green,False,pass into box,19.8,False,red,3.1,7.4,998
-0:07:38.36,0:07:38.46,B,B-near,red,True,shot,15.8,False,red,3.4,0.4,1872
-0:07:40.16,0:07:40.66,B,B-near,green,False,pass into box,17.5,False,green,5.8,14.5,1848
-0:07:43.56,0:07:43.66,B,B-near,green,False,kick,17.2,False,red,6.5,18.7,1848
-0:07:44.56,0:07:44.76,B,B-near,green,False,pass,26.3,False,green,-0.2,24.5,1848
-0:07:51.87,0:07:52.57,B,B-far,green,False,cross,40.7,True,green,9.0,2.9,1931
-0:08:00.28,0:08:01.88,B,B-near,green,False,pass into box,12.3,False,green,15.1,9.3,1168
-0:08:02.88,0:08:03.18,B,B-near,red,True,cross,32.4,True,green,31.2,28.4,2260
-0:08:03.68,0:08:04.08,B,B-near,green,False,pass,42.2,True,green,23.7,8.1,2335
-0:08:05.89,0:08:05.99,B,B-near,red,True,pass into box,23.8,False,green,21.1,9.0,2243
-0:08:06.39,0:08:06.69,B,B-near,green,False,pass,5.4,False,green,19.7,8.5,2335
-0:08:07.19,0:08:07.59,B,B-near,green,False,lost,1.4,False,red,4.5,9.0,2373
-0:08:07.69,0:08:08.59,B,B-near,red,True,pass into box,23.4,False,green,3.7,8.8,2243
-0:08:11.29,0:08:11.49,B,B-near,red,True,pass into box,19.8,False,green,5.4,-0.4,2260
-0:08:14.29,0:08:14.39,B,B-near,green,False,pass,21.0,False,green,23.5,7.7,2335
-0:08:14.99,0:08:15.50,B,B-near,green,False,lost,2.1,False,red,10.7,7.6,1848
-0:08:15.80,0:08:16.00,B,B-near,red,True,pass into box,12.7,False,red,5.4,-0.4,2260
-0:08:16.10,0:08:16.90,B,B-near,green,False,cross,42.7,True,red,6.9,7.3,1848
-0:08:17.00,0:08:17.20,B,B-near,red,True,pass into box,15.9,False,red,6.9,7.3,2243
-0:08:19.20,0:08:19.80,B,B-near,red,True,pass,30.0,True,red,28.5,24.4,2260
-0:08:43.92,0:08:44.02,A,A-near,red,False,kept,0.0,False,,6.8,13.9,5268
-0:09:08.15,0:09:09.25,A,A-far,red,False,kick,8.7,False,,-28.8,17.8,5970
-0:09:11.75,0:09:12.65,A,A-far,green,True,lost,5.4,False,red,-27.0,28.5,6995
-0:09:21.26,0:09:21.66,A,A-far,green,True,kick,11.1,False,red,-27.1,8.2,7551
-0:09:23.66,0:09:24.06,A,A-far,red,False,cross,35.2,True,red,-9.7,10.3,7922
-0:09:24.56,0:09:25.46,A,A-far,red,False,pass into box,12.3,False,green,3.0,16.0,7949
-0:09:26.07,0:09:26.27,A,A-far,green,True,shot,22.7,False,green,-8.3,6.2,7997
-0:09:26.47,0:09:26.57,A,A-far,green,True,cross,31.9,True,red,-8.3,6.2,7665
-0:09:28.17,0:09:28.47,A,A-far,green,True,cross,33.7,True,green,-5.0,15.9,7827
-0:09:28.97,0:09:29.17,A,A-far,green,True,cross,43.1,True,green,-8.9,15.0,8060
-0:09:29.67,0:09:29.87,A,A-far,green,True,pass,4.5,False,green,-8.0,14.7,8084
-0:09:30.67,0:09:31.27,A,A-far,red,False,pass into box,11.6,False,green,-1.9,8.4,8052
-0:09:37.18,0:09:39.68,A,A-far,green,True,kept,0.0,False,,-1.0,20.4,7665
-0:10:41.74,0:10:42.74,B,B-far,green,False,cross,40.8,True,,-17.1,13.9,168
-0:10:43.74,0:10:45.75,B,B-far,green,False,pass into box,27.0,False,green,-16.7,11.9,168
-0:10:47.65,0:10:48.85,B,B-far,green,False,pass,43.8,True,green,4.9,28.5,168
-0:11:10.87,0:11:11.37,A,A-near,red,False,lost,5.5,False,green,23.8,32.0,442
-0:11:11.47,0:11:11.57,A,A-near,green,True,kick,10.4,False,red,23.8,32.0,323
-0:11:11.67,0:11:12.07,A,A-near,red,False,kick,17.8,False,green,22.3,18.2,442
-0:11:12.37,0:11:12.67,A,A-near,green,True,pass,19.7,False,green,12.3,19.1,2
-0:11:13.57,0:11:13.87,A,A-near,green,True,pass,31.9,True,green,11.2,18.6,2
-0:11:14.07,0:11:14.47,A,A-near,green,True,kick,18.3,False,red,17.0,22.6,323
-0:11:15.57,0:11:15.68,A,A-near,green,True,pass,14.4,False,green,19.9,17.5,323
-0:11:18.38,0:11:18.48,A,A-near,red,False,pass,4.7,False,red,24.1,15.3,1542
-0:11:18.58,0:11:18.98,A,A-near,red,False,pass,6.0,False,red,24.0,16.3,2244
-0:11:19.28,0:11:19.78,A,A-near,red,False,pass,8.8,False,red,25.0,13.3,2267
-0:11:19.98,0:11:20.08,A,A-near,red,False,pass,12.4,False,red,25.0,13.2,2267
-0:11:20.18,0:11:20.28,A,A-near,red,False,pass,18.9,False,red,24.4,13.1,2244
-0:11:20.48,0:11:20.78,A,A-near,red,False,pass,36.2,True,red,21.2,8.6,2138
-0:11:21.08,0:11:21.78,A,A-near,red,False,pass into box,26.8,False,,24.9,4.0,2211
-0:11:25.38,0:11:27.09,A,A-near,green,True,cross,33.0,True,red,1.0,11.5,2331
-0:11:27.49,0:11:27.89,A,A-near,red,False,pass into box,15.6,False,green,17.1,20.9,442
-0:11:29.19,0:11:29.39,A,A-near,green,True,pass into box,8.0,False,red,18.2,21.5,2185
-0:11:29.79,0:11:29.89,A,A-near,green,True,pass into box,21.9,False,red,18.6,22.1,2185
-0:11:29.99,0:11:30.19,A,A-near,red,False,pass into box,11.5,False,green,24.6,16.5,442
-0:11:30.79,0:11:30.99,A,A-near,green,True,pass,7.5,False,green,33.8,1.0,2185
-0:11:31.29,0:11:31.59,A,A-near,green,True,pass,23.6,False,green,33.8,1.0,2185
-0:11:39.50,0:11:39.60,A,A-near,red,False,kick,43.5,True,green,26.4,20.4,442
-0:12:52.67,0:12:53.97,A,A-near,green,True,pass into box,18.1,False,,-16.9,35.6,542
-0:14:28.57,0:14:31.67,B,B-near,red,True,pass into box,27.0,False,green,15.5,12.6,275
-0:14:32.87,0:14:32.97,B,B-near,green,False,pass into box,20.3,False,green,-2.6,14.0,577
-0:15:29.43,0:15:29.53,B,B-far,green,False,pass into box,21.7,False,green,1.6,15.5,11
-0:15:34.33,0:15:35.94,B,B-far,red,True,pass into box,18.7,False,green,0.5,8.9,529
-0:15:53.65,0:15:54.65,B,B-near,red,True,pass into box,14.7,False,green,0.3,6.0,963
-0:15:55.05,0:15:55.65,B,B-near,green,False,cross,36.5,True,green,16.0,11.9,928
-0:15:56.86,0:15:59.06,B,B-near,green,False,pass,1.5,False,green,18.2,8.8,928
-0:15:59.56,0:16:00.86,B,B-near,green,False,shot,14.1,False,green,4.9,2.0,1087
-0:16:01.26,0:16:01.86,B,B-near,green,False,pass,2.0,False,green,19.5,6.9,1108
-0:16:02.56,0:16:03.46,B,B-near,green,False,kept,0.0,False,,19.5,6.9,1108
-0:16:10.57,0:16:11.87,B,B-near,green,False,shot,12.6,False,green,13.7,3.3,1108
-0:16:11.97,0:16:12.47,B,B-near,green,False,pass into box,10.4,False,red,11.1,0.4,480
-0:16:12.57,0:16:12.67,B,B-near,green,False,pass into box,10.5,False,red,6.3,7.4,1282
-0:16:12.87,0:16:13.27,B,B-near,red,True,pass into box,13.9,False,green,1.8,10.7,1275
-0:16:22.88,0:16:23.18,B,B-far,red,True,kept,0.0,False,,-28.9,6.2,1814
-0:17:45.06,0:17:46.27,A,A-near,red,False,pass into box,15.5,False,red,11.6,10.1,545
-0:17:46.57,0:17:46.67,A,A-near,red,False,pass into box,11.2,False,,11.4,7.4,12
-0:17:49.67,0:17:50.77,A,A-near,green,True,kept,0.0,False,,9.5,10.4,764
-0:18:04.38,0:18:04.48,A,A-near,green,True,pass into box,16.6,False,red,5.9,16.4,956
-0:18:10.49,0:18:12.09,A,A-far,red,False,pass,0.0,False,red,-26.7,21.0,1051
-0:18:13.59,0:18:15.09,A,A-far,red,False,kick,11.7,False,green,-27.8,32.1,1236
-0:18:54.93,0:18:56.84,A,A-near,green,True,pass into box,17.8,False,red,17.9,11.4,1
-0:18:57.34,0:18:57.44,A,A-near,red,False,pass into box,12.7,False,green,16.1,16.8,4
+0:02:27.85,0:02:27.95,A,A-near,green,True,pass into box,12.3,False,red,16.4,18.4,199
+0:02:28.25,0:02:28.75,A,A-near,red,False,pass into box,16.8,False,green,14.8,17.0,5
+0:02:29.25,0:02:29.35,A,A-near,green,True,pass into box,12.5,False,red,14.4,18.4,219
+0:02:29.55,0:02:30.05,A,A-near,red,False,lost,2.8,False,green,15.0,24.2,212
+0:02:30.15,0:02:30.45,A,A-near,green,True,kick,10.2,False,red,14.8,24.3,219
+0:02:30.65,0:02:30.75,A,A-near,green,True,kick,14.4,False,red,11.1,28.0,219
+0:02:30.85,0:02:31.15,A,A-near,red,False,kick,33.9,True,green,10.3,28.9,311
+0:03:48.93,0:03:49.63,B,B-near,green,False,pass into box,24.6,False,red,29.4,15.3,284
+0:03:54.23,0:03:55.34,B,B-near,green,False,cross,40.1,True,green,-6.0,15.5,665
+0:03:57.74,0:03:57.94,B,B-near,green,False,kick,13.0,False,red,7.7,21.9,714
+0:03:58.24,0:03:58.34,B,B-near,green,False,kick,23.8,False,red,28.9,45.4,806
+0:03:58.64,0:03:59.24,B,B-near,red,True,pass,45.1,True,red,34.0,33.0,815
+0:04:08.65,0:04:08.75,B,B-near,green,False,pass into box,22.8,False,green,-15.3,14.2,1002
+0:04:09.15,0:04:09.25,B,B-near,green,False,cross,40.1,True,,-23.2,11.7,908
+0:04:09.45,0:04:10.05,B,B-near,green,False,kick,45.7,True,,-11.3,27.8,908
+0:04:12.55,0:04:12.95,B,B-near,green,False,kick,40.2,True,red,-29.8,24.2,1220
+0:04:35.88,0:04:38.28,A,A-far,red,False,shot,11.4,False,,-4.4,10.3,54
+0:04:45.29,0:04:45.59,A,A-near,green,True,kept,7.1,False,red,13.7,18.4,999
+0:04:47.09,0:04:47.39,A,A-near,red,False,shot,14.7,False,,6.2,5.7,996
+0:05:16.42,0:05:16.82,A,A-far,red,False,pass into box,20.9,False,,14.7,6.9,3383
+0:05:19.32,0:05:20.62,A,A-near,red,False,pass into box,23.6,False,green,16.3,23.1,3164
+0:05:24.72,0:05:25.73,A,A-near,green,True,lost,1.4,False,red,27.3,16.8,3882
+0:05:26.13,0:05:26.23,A,A-near,green,True,lost,2.5,False,red,28.1,15.7,3897
+0:05:26.43,0:05:26.53,A,A-near,red,False,lost,4.3,False,green,28.3,15.0,3703
+0:05:26.63,0:05:27.53,A,A-near,green,True,kept,2.3,False,red,29.1,13.4,3970
+0:05:28.73,0:05:29.13,A,A-near,red,False,cross,32.5,True,red,7.0,12.9,4026
+0:05:32.13,0:05:32.23,A,A-near,red,False,shot,17.7,False,green,1.4,1.8,3533
+0:05:37.54,0:05:39.74,A,A-near,green,True,pass into box,26.0,False,red,3.6,13.5,4122
+0:05:44.84,0:05:45.14,A,A-near,green,True,cross,44.7,True,red,28.8,18.7,3970
+0:05:46.75,0:05:47.05,A,A-near,green,True,cross,45.6,True,red,1.4,12.7,3970
+0:06:10.47,0:06:11.07,A,A-near,green,True,lost,4.3,False,red,29.2,10.7,5106
+0:06:11.97,0:06:12.37,A,A-near,red,False,lost,3.2,False,green,30.2,8.3,5239
+0:06:12.47,0:06:12.57,A,A-near,green,True,kept,3.0,False,red,30.5,7.9,5252
+0:06:13.77,0:06:14.37,A,A-near,red,False,pass,0.0,False,red,14.4,13.2,5319
+0:06:18.18,0:06:18.28,A,A-near,red,False,pass into box,22.9,False,green,10.7,22.6,4846
+0:06:18.58,0:06:18.88,A,A-near,green,True,pass into box,8.7,False,red,-1.4,14.0,5384
+0:06:18.98,0:06:19.38,A,A-near,red,False,pass into box,13.4,False,red,-1.4,14.0,5134
+0:06:19.48,0:06:19.88,A,A-near,red,False,pass into box,27.0,False,red,15.2,16.5,4846
+0:06:24.38,0:06:24.68,A,A-near,green,True,shot,23.5,False,green,4.7,2.7,5425
+0:06:29.19,0:06:30.49,A,A-near,green,True,kick,47.0,True,red,26.6,12.6,5384
+0:06:31.39,0:06:31.49,A,A-near,red,False,pass,11.4,False,red,31.5,6.8,5486
+0:07:20.54,0:07:21.14,B,B-far,red,True,pass,3.2,False,red,-22.5,21.7,409
+0:07:21.44,0:07:22.74,B,B-far,red,True,pass,14.8,False,red,-28.5,15.8,313
+0:07:22.84,0:07:23.44,B,B-far,red,True,pass into box,17.9,False,,-12.8,2.9,15
+0:07:33.85,0:07:36.76,B,B-near,green,False,pass into box,12.5,False,red,21.8,13.7,1616
+0:07:37.66,0:07:37.76,B,B-near,red,True,pass into box,22.6,False,green,4.9,12.5,1154
+0:07:38.16,0:07:38.26,B,B-near,green,False,shot,20.0,False,red,3.6,0.6,998
+0:07:38.36,0:07:38.46,B,B-near,red,True,pass into box,15.8,False,red,4.1,11.2,1872
+0:08:00.58,0:08:01.48,B,B-near,red,True,kick,10.9,False,green,15.4,18.3,2266
+0:08:02.08,0:08:02.28,B,B-near,green,False,pass,0.0,False,green,15.4,18.3,2274
+0:08:02.48,0:08:03.38,B,B-near,green,False,lost,2.7,False,red,13.5,19.8,2369
+0:08:04.28,0:08:05.38,B,B-near,red,True,kept,0.0,False,green,4.3,9.6,2266
+0:08:08.89,0:08:08.99,B,B-near,green,False,kept,5.9,False,red,15.8,8.4,2373
+0:08:09.09,0:08:09.89,B,B-near,red,True,pass into box,26.0,False,red,5.9,14.6,2243
+0:08:10.79,0:08:11.29,B,B-near,red,True,cross,37.3,True,red,24.6,35.2,2243
+0:08:45.32,0:08:45.83,A,A-near,green,True,cross,35.9,True,,3.8,13.0,5061
+0:09:08.15,0:09:09.25,A,A-far,red,False,kick,8.6,False,green,-29.9,16.1,5970
+0:09:11.75,0:09:12.65,A,A-far,green,True,lost,4.8,False,red,-26.7,28.5,6995
+0:09:36.28,0:09:39.48,A,A-far,green,True,kept,0.0,False,,-35.9,0.2,7665
+0:09:55.19,0:09:56.50,A,A-near,green,True,dribble into box,7.5,False,red,1.9,0.6,8225
+0:10:00.70,0:10:01.10,A,A-near,green,True,cross,33.1,True,green,-0.5,9.0,8225
+0:11:08.87,0:11:09.37,A,A-near,red,False,kick,9.5,False,green,-32.8,26.8,442
+0:11:18.38,0:11:18.48,A,A-near,red,False,pass,5.0,False,red,24.2,15.3,1542
+0:11:18.58,0:11:18.98,A,A-near,red,False,pass,5.7,False,red,23.9,16.2,2244
+0:11:19.28,0:11:19.78,A,A-near,red,False,pass,3.2,False,red,25.0,13.5,2267
+0:11:19.98,0:11:20.08,A,A-near,red,False,pass,3.1,False,red,25.0,13.3,2267
+0:11:20.28,0:11:20.78,A,A-near,red,False,pass,13.2,False,red,21.3,8.6,2267
+0:11:20.88,0:11:21.78,A,A-near,red,False,pass into box,26.8,False,,24.9,4.0,2211
+0:11:25.58,0:11:26.39,A,A-near,green,True,kick,19.4,False,,26.6,13.2,2331
+0:11:27.69,0:11:30.29,A,A-near,green,True,kick,32.2,True,red,32.2,16.7,2331
+0:11:30.99,0:11:31.79,A,A-near,green,True,kick,25.4,False,red,16.5,28.1,2331
+0:11:35.49,0:11:38.80,A,A-near,green,True,kept,0.0,False,,24.1,23.3,2331
+0:12:52.67,0:12:54.07,A,A-near,green,True,cross,43.2,True,red,-28.8,41.7,542
+0:14:29.17,0:14:31.67,B,B-near,red,True,cross,45.6,True,,9.7,-0.7,275
+0:15:29.43,0:15:29.53,B,B-far,green,False,pass into box,21.8,False,,1.5,15.4,11
+0:15:31.73,0:15:32.33,B,B-near,red,True,pass,6.9,False,red,3.6,15.6,416
+0:15:34.43,0:15:36.04,B,B-far,red,True,shot,46.3,True,green,-6.2,8.5,529
+0:15:48.75,0:15:49.05,B,B-near,green,False,pass into box,20.7,False,green,3.9,14.9,480
+0:15:52.35,0:15:52.45,B,B-near,red,True,pass into box,24.4,False,green,1.5,5.3,963
+0:15:57.56,0:15:57.66,B,B-near,green,False,cross,31.2,True,red,18.4,10.6,928
+0:15:58.56,0:15:59.06,B,B-near,green,False,pass,2.8,False,green,19.4,9.0,928
+0:15:59.56,0:16:00.86,B,B-near,green,False,pass,1.3,False,green,-3.4,13.6,1087
+0:16:01.26,0:16:01.96,B,B-near,green,False,cross,33.7,True,green,-3.6,13.5,1108
+0:16:10.77,0:16:10.87,B,B-near,green,False,kick,11.4,False,red,24.4,4.6,1108
+0:16:11.57,0:16:13.57,B,B-near,red,True,pass into box,18.2,False,green,2.3,10.1,1275
+0:17:45.36,0:17:45.76,A,A-near,green,True,pass into box,16.7,False,red,12.2,14.2,6
+0:17:45.86,0:17:46.27,A,A-near,red,False,pass into box,13.7,False,red,11.8,10.2,545
+0:17:46.57,0:17:46.67,A,A-near,red,False,pass into box,11.0,False,,11.3,7.3,12
+0:17:49.87,0:17:49.97,A,A-near,green,True,lost,2.5,False,red,10.7,7.8,764
+0:17:50.37,0:17:50.47,A,A-near,green,True,lost,5.8,False,red,10.7,7.8,764
+0:17:50.77,0:17:51.77,A,A-near,red,False,kept,0.0,False,green,9.4,15.3,12
+0:17:53.37,0:17:53.57,A,A-near,green,True,pass into box,22.7,False,green,9.7,16.4,956
+0:17:53.87,0:17:54.17,A,A-near,green,True,pass into box,24.6,False,green,9.7,16.4,764
+0:17:54.47,0:17:55.87,A,A-near,green,True,kept,0.0,False,,7.1,17.3,956
+0:18:11.09,0:18:12.09,A,A-far,red,False,kick,33.0,True,green,-28.8,19.7,1051
+0:18:12.69,0:18:12.89,A,A-far,green,True,kick,28.1,False,red,-30.2,22.6,1140
+0:18:13.29,0:18:13.89,A,A-far,red,False,kept,5.1,False,green,-27.2,28.2,1236
+0:18:54.93,0:18:56.84,A,A-near,green,True,lost,4.2,False,red,2.5,10.7,1
+0:18:56.94,0:18:57.14,A,A-near,red,False,pass into box,15.5,False,green,18.0,11.6,6
+0:18:57.24,0:18:57.44,A,A-near,green,True,pass into box,24.7,False,green,17.4,12.7,1
+0:18:57.54,0:18:57.64,A,A-near,green,True,cross,36.7,True,red,16.7,15.0,541
 0:18:58.94,0:18:59.04,A,A-near,red,False,pass into box,10.1,False,green,14.9,20.6,577
-0:18:59.94,0:19:00.24,A,A-near,green,True,kick,8.2,False,red,20.5,20.1,599
-0:19:02.14,0:19:02.24,A,A-near,green,True,pass,6.4,False,green,27.4,13.4,441
-0:19:05.24,0:19:05.44,A,A-near,red,False,pass into box,18.4,False,green,0.8,16.7,12
-0:19:12.85,0:19:12.95,A,A-near,red,False,pass into box,20.3,False,red,20.7,13.3,1019
-0:19:13.15,0:19:13.25,A,A-near,red,False,kick,15.5,False,green,20.6,13.4,1082
-0:19:13.45,0:19:14.35,A,A-near,green,True,cross,37.2,True,green,5.1,9.8,1056
-0:19:18.36,0:19:19.56,A,A-far,green,True,cross,33.5,True,red,0.9,17.5,1219
-0:19:24.56,0:19:24.76,A,A-far,green,True,pass,32.9,True,green,-19.6,17.5,1263
-0:19:25.96,0:19:27.17,A,A-far,green,True,pass,32.5,True,green,6.7,16.6,1219
-0:19:27.47,0:19:27.57,A,A-near,green,True,pass into box,9.1,False,green,0.9,11.5,1155
-0:19:28.27,0:19:28.67,A,A-near,green,True,pass into box,13.9,False,green,-20.7,23.7,1155
-0:19:31.17,0:19:31.57,A,A-far,red,False,kick,32.4,True,green,-21.7,20.7,1206
-0:19:31.67,0:19:34.57,A,A-far,green,True,kick,30.3,True,,-28.4,47.0,1420
-0:19:48.69,0:19:50.49,B,B-near,red,True,pass into box,8.8,False,green,10.6,14.8,1
-0:19:50.99,0:19:51.19,B,B-near,green,False,pass into box,8.8,False,red,10.3,14.3,11
-0:19:51.59,0:19:51.69,B,B-near,red,True,pass into box,9.6,False,green,12.9,10.6,3
-0:19:51.99,0:19:52.09,B,B-near,green,False,cross,34.2,True,red,13.4,10.5,383
-0:19:53.49,0:19:53.69,B,B-near,green,False,pass,3.7,False,green,13.7,6.5,360
-0:19:54.59,0:19:54.79,B,B-near,green,False,pass into box,12.6,False,green,5.3,-0.5,457
-0:20:10.31,0:20:10.61,B,B-far,green,False,kept,0.0,False,,-17.8,8.6,782
-0:20:11.11,0:20:11.21,B,B-far,red,True,kept,0.0,False,,-17.8,8.6,671
-0:20:14.71,0:20:15.11,B,B-far,red,True,kept,0.0,False,,-13.4,7.6,847
-0:20:18.12,0:20:21.32,B,B-far,green,False,kick,19.2,False,red,-29.2,2.3,895
-0:20:21.92,0:20:27.43,B,B-far,red,True,kept,0.0,False,,-32.7,0.6,307
-0:20:59.76,0:20:59.96,B,B-near,green,False,kept,5.3,False,,15.9,9.3,2226
-0:21:01.56,0:21:01.76,B,B-near,green,False,shot,35.7,True,red,1.6,2.2,2226
-0:21:06.37,0:21:07.27,B,B-near,red,True,pass into box,14.9,False,green,14.1,15.7,2304
-0:21:07.67,0:21:08.77,B,B-near,green,False,pass into box,8.3,False,green,15.1,16.7,2438
-0:21:10.37,0:21:10.87,B,B-near,green,False,shot,25.3,False,green,5.3,-0.5,2438
-0:21:14.97,0:21:15.17,B,B-near,green,False,shot,45.9,True,green,1.5,1.5,2438
-0:21:21.18,0:21:21.48,B,B-near,red,True,pass into box,22.1,False,green,14.6,11.5,2416
-0:21:23.38,0:21:23.48,B,B-near,red,True,pass into box,15.2,False,green,24.8,5.7,2576
-0:21:23.68,0:21:23.98,B,B-near,red,True,kick,31.5,True,green,27.7,9.9,2576
-0:21:26.08,0:21:26.69,B,B-near,red,True,pass,13.8,False,red,32.2,5.0,2633
-0:21:30.89,0:21:31.09,B,B-near,green,False,pass,45.4,True,green,24.3,-0.2,2674
-0:21:31.49,0:21:31.69,B,B-near,green,False,kick,14.6,False,red,21.5,3.2,2722
-0:21:33.09,0:21:33.19,B,B-near,green,False,pass into box,14.1,False,green,18.1,3.3,2651
-0:21:33.69,0:21:34.19,B,B-near,green,False,pass into box,18.2,False,green,11.2,14.9,2746
-0:21:34.59,0:21:35.09,B,B-near,green,False,cross,41.1,True,green,-7.3,9.4,2651
-0:21:35.39,0:21:35.69,B,B-near,green,False,pass,5.9,False,green,-7.5,9.9,2632
-0:21:35.89,0:21:36.30,B,B-near,green,False,cross,31.8,True,green,-7.6,10.9,2632
-0:21:36.40,0:21:36.50,B,B-near,green,False,shot,37.5,True,,5.0,8.5,2503
-0:21:39.90,0:21:40.80,B,B-near,green,False,dribble into box,1.5,False,,-5.3,13.9,2651
-0:21:46.51,0:21:47.01,B,B-near,green,False,pass into box,25.4,False,green,-4.0,12.8,2972
-0:21:51.81,0:21:52.01,B,B-near,green,False,pass into box,29.4,False,,5.3,-0.5,2972
-0:21:57.82,0:21:57.92,B,B-near,green,False,cross,46.1,True,green,5.3,-0.6,2972
-0:22:07.83,0:22:07.93,B,B-far,green,False,pass into box,16.2,False,green,-0.8,36.5,3838
-0:22:24.54,0:22:24.64,A,A-far,red,False,pass into box,17.6,False,green,-22.0,4.3,490
-0:22:24.84,0:22:25.34,A,A-far,green,True,cross,30.6,True,green,-12.1,4.6,494
-0:22:26.45,0:22:26.75,A,A-far,green,True,cross,46.3,True,green,12.7,23.2,5
-0:22:27.25,0:22:28.25,A,A-near,green,True,cross,33.0,True,green,0.9,11.5,38
-0:22:28.85,0:22:28.95,A,A-far,red,False,pass into box,22.9,False,green,7.0,13.9,490
-0:22:29.05,0:22:29.25,A,A-far,green,True,pass into box,27.5,False,red,6.3,13.6,494
-0:23:33.11,0:23:33.91,B,B-near,red,True,lost,3.0,False,green,21.5,15.0,6
-0:23:34.21,0:23:34.31,B,B-near,green,False,pass,4.7,False,green,24.2,16.0,10
-0:23:35.11,0:23:35.21,B,B-near,green,False,kept,5.8,False,red,28.3,17.6,2
-0:23:35.41,0:23:35.51,B,B-near,green,False,lost,5.6,False,red,29.7,18.1,2
+0:18:59.94,0:19:00.24,A,A-near,green,True,kept,7.8,False,red,20.6,20.1,599
+0:19:02.14,0:19:02.24,A,A-near,green,True,pass,6.4,False,green,27.4,13.5,441
+0:19:05.24,0:19:05.44,A,A-near,red,False,pass into box,23.5,False,green,1.8,18.4,12
+0:19:12.55,0:19:14.35,A,A-near,green,True,cross,38.8,True,green,22.0,13.8,1056
+0:19:15.55,0:19:15.85,A,A-near,green,True,pass into box,25.4,False,red,21.1,14.1,1155
+0:19:17.46,0:19:17.96,A,A-near,green,True,kept,0.0,False,red,-3.0,9.4,1155
+0:19:26.67,0:19:27.07,A,A-far,green,True,pass,33.6,True,green,6.7,16.6,1219
+0:19:30.57,0:19:31.97,A,A-far,red,False,kick,32.7,True,green,-20.8,22.6,1206
+0:19:33.67,0:19:33.87,A,A-far,green,True,kick,47.0,True,red,-7.0,51.1,1420
+0:19:48.69,0:19:50.89,B,B-near,red,True,pass into box,8.6,False,red,10.4,14.8,1
+0:19:50.99,0:19:51.09,B,B-near,green,False,pass into box,8.1,False,red,14.3,15.4,11
+0:19:51.59,0:19:51.89,B,B-near,red,True,lost,0.9,False,green,13.5,10.5,3
+0:19:51.99,0:19:52.19,B,B-near,green,False,lost,5.6,False,red,13.9,9.9,383
+0:19:52.49,0:19:52.69,B,B-near,red,True,lost,5.3,False,green,14.3,9.7,1
+0:19:52.89,0:19:52.99,B,B-near,green,False,pass,6.9,False,green,14.3,9.7,406
+0:19:53.49,0:19:53.69,B,B-near,green,False,pass,4.0,False,green,14.5,6.9,360
+0:19:54.59,0:19:54.79,B,B-near,green,False,pass into box,24.9,False,red,5.0,20.6,457
+0:20:08.51,0:20:08.61,B,B-far,green,False,pass into box,15.3,False,green,-19.0,8.2,280
+0:20:10.11,0:20:10.61,B,B-far,green,False,kept,0.0,False,,-17.5,8.8,782
+0:20:11.11,0:20:11.31,B,B-far,red,True,kept,0.0,False,,-17.5,8.8,671
+0:20:22.02,0:20:26.93,B,B-far,red,True,kept,0.0,False,,-32.3,0.7,307
+0:20:46.45,0:20:46.55,B,B-far,green,False,pass into box,19.0,False,green,0.6,9.5,1361
+0:21:00.86,0:21:01.16,B,B-near,green,False,lost,7.8,False,red,15.9,10.2,2269
+0:21:01.26,0:21:01.66,B,B-near,red,True,pass into box,20.4,False,green,27.5,10.6,1816
+0:21:01.96,0:21:02.16,B,B-near,green,False,pass,0.0,False,green,18.9,9.2,2226
+0:21:03.96,0:21:04.16,B,B-near,green,False,cross,32.6,True,green,20.4,33.5,2352
+0:21:12.77,0:21:14.17,B,B-near,green,False,pass into box,26.2,False,green,23.4,39.5,2396
+0:21:14.97,0:21:15.17,B,B-near,green,False,pass,32.9,True,green,22.7,38.5,2438
+0:21:21.28,0:21:21.38,B,B-near,green,False,kept,0.0,False,,32.5,8.2,2438
+0:21:21.68,0:21:21.78,B,B-near,red,True,kick,25.3,False,,30.9,6.5,2416
+0:21:21.88,0:21:22.28,B,B-near,green,False,kick,39.7,True,,30.1,4.7,2438
+0:21:26.08,0:21:26.49,B,B-near,red,True,pass,5.0,False,red,32.3,5.2,2633
+0:21:30.09,0:21:34.69,B,B-near,green,False,pass into box,18.4,False,green,22.6,1.7,2503
+0:21:34.89,0:21:35.49,B,B-near,green,False,pass into box,17.7,False,green,14.5,18.1,2632
+0:21:37.60,0:21:37.80,B,B-near,green,False,pass into box,20.2,False,green,10.3,4.5,2632
+0:21:39.60,0:21:40.20,B,B-near,green,False,pass into box,14.9,False,green,0.8,6.1,2651
+0:21:48.01,0:21:48.51,B,B-near,green,False,kick,41.3,True,red,24.5,21.5,2975
+0:21:49.71,0:21:50.41,B,B-near,red,True,pass into box,17.7,False,green,28.3,20.5,2444
+0:21:50.91,0:21:51.81,B,B-near,green,False,cross,35.5,True,red,1.5,6.3,2972
+0:21:52.11,0:21:52.91,B,B-near,red,True,shot,43.1,True,green,22.9,16.6,2444
+0:21:54.71,0:21:56.32,B,B-near,green,False,pass,0.0,False,green,0.7,6.0,2972
+0:22:02.22,0:22:05.12,B,B-near,red,True,kick,34.5,True,green,9.2,21.0,2444
+0:22:05.32,0:22:06.12,B,B-near,green,False,pass,5.1,False,green,7.6,22.1,2972
+0:22:06.22,0:22:06.33,B,B-near,green,False,pass,2.6,False,green,6.8,22.0,3822
+0:22:06.43,0:22:06.53,B,B-near,green,False,pass,3.8,False,green,-0.5,29.4,2972
+0:22:06.63,0:22:07.93,B,B-near,green,False,cross,33.7,True,green,-3.2,8.1,3822
+0:22:09.93,0:22:11.13,B,B-far,green,False,pass into box,14.8,False,,-21.5,19.0,3417
+0:22:24.34,0:22:24.44,A,A-far,green,True,pass,7.2,False,green,-18.9,10.2,5
+0:22:24.54,0:22:24.64,A,A-far,red,False,pass into box,17.2,False,green,-20.8,7.2,3
+0:22:24.84,0:22:25.34,A,A-far,green,True,cross,35.1,True,green,12.2,21.9,494
+0:22:26.14,0:22:26.55,A,A-near,green,True,pass,0.9,False,green,12.7,23.2,38
+0:22:26.65,0:22:26.75,A,A-far,green,True,cross,31.1,True,green,13.0,23.8,5
+0:22:27.65,0:22:29.65,A,A-near,green,True,cross,44.5,True,green,14.8,30.5,38
+0:23:33.11,0:23:33.91,B,B-near,red,True,lost,2.8,False,green,21.4,14.9,6
+0:23:34.21,0:23:34.31,B,B-near,green,False,pass,4.6,False,green,24.2,16.0,10
+0:23:35.11,0:23:35.21,B,B-near,green,False,kept,5.7,False,red,28.3,17.6,2
+0:23:35.41,0:23:35.51,B,B-near,green,False,lost,5.8,False,red,29.6,18.1,2
 0:23:36.41,0:23:36.62,B,B-near,red,True,kept,4.1,False,green,32.9,19.4,511
-0:23:39.22,0:23:40.52,B,B-near,red,True,kick,33.6,True,green,9.4,24.2,518
-0:23:40.92,0:23:41.02,B,B-near,green,False,kick,14.5,False,red,3.1,25.5,15
-0:25:46.85,0:25:47.05,B,B-far,green,False,kick,23.2,False,red,-21.9,32.4,600
-0:26:23.68,0:26:24.68,B,B-near,green,False,kick,14.2,False,red,25.5,10.1,2
-0:26:39.50,0:26:41.00,B,B-near,red,True,cross,43.3,True,green,6.9,7.9,213
-0:26:44.20,0:26:44.60,B,B-near,green,False,cross,41.1,True,green,9.7,10.0,294
-0:26:45.20,0:26:45.40,B,B-far,red,True,cross,45.2,True,green,8.8,10.8,405
-0:26:46.10,0:27:00.32,B,B-near,green,False,cross,43.2,True,green,6.3,4.0,294
-0:27:01.82,0:27:03.62,B,B-near,green,False,pass into box,18.9,False,,5.6,-0.2,22
-0:28:01.98,0:28:02.08,A,A-far,red,False,pass into box,14.6,False,green,-17.5,14.5,351
-0:28:02.18,0:28:02.28,A,A-far,green,True,pass into box,19.9,False,red,-12.3,16.3,15
-0:28:02.58,0:28:03.38,A,A-far,red,False,pass into box,13.4,False,green,0.7,11.4,23
-0:28:03.78,0:28:04.18,A,A-far,red,False,pass into box,18.3,False,green,-9.7,14.1,351
-0:28:05.98,0:28:06.28,A,A-far,green,True,kick,29.3,False,red,5.0,19.1,15
-0:28:08.19,0:28:08.99,A,A-far,red,False,pass into box,16.7,False,green,4.7,16.2,9
-0:28:35.11,0:28:35.71,A,A-far,green,True,pass into box,15.3,False,green,-5.2,12.0,1270
-0:28:38.32,0:28:38.52,A,A-far,green,True,pass,3.0,False,green,-10.1,-0.7,949
-0:28:38.62,0:28:38.82,A,A-far,green,True,pass into box,13.1,False,green,-9.7,-0.3,1511
-0:28:39.02,0:28:39.42,A,A-far,green,True,shot,31.1,True,red,-5.4,2.7,1516
-0:30:35.03,0:30:36.84,B,B-near,green,False,kick,29.2,False,red,30.1,25.2,15
-0:31:02.76,0:31:04.26,B,B-far,green,False,pass,34.1,True,green,5.6,47.6,18
-0:31:04.56,0:31:04.76,B,B-far,green,False,pass,33.5,True,green,5.6,47.6,155
-0:31:05.06,0:31:05.96,B,B-far,green,False,kick,45.7,True,red,10.1,42.2,18
-0:31:24.08,0:31:24.48,B,B-near,green,False,pass into box,14.8,False,green,-3.8,9.0,498
-0:31:30.99,0:31:31.09,B,B-far,red,True,pass,7.7,False,red,-20.5,10.2,1062
-0:31:32.89,0:31:33.89,B,B-far,red,True,pass into box,18.9,False,red,3.9,7.3,1664
-0:31:38.40,0:31:38.50,B,B-far,green,False,pass into box,18.2,False,green,-16.1,12.8,1701
-0:31:39.70,0:31:40.20,B,B-far,green,False,cross,44.6,True,green,-7.6,17.6,1701
-0:31:43.20,0:31:45.20,B,B-far,green,False,cross,39.4,True,green,-15.3,-0.7,1701
-0:31:46.90,0:31:50.91,B,B-far,green,False,pass,16.4,False,green,-34.3,7.1,1783
-0:32:15.63,0:32:15.93,A,A-far,red,False,kept,3.4,False,green,-15.0,24.7,5
-0:32:45.66,0:32:45.86,A,A-far,green,True,kick,8.6,False,red,-26.3,13.2,274
-0:32:46.06,0:32:46.16,A,A-far,green,True,kick,10.4,False,red,-27.0,8.4,274
-0:32:46.66,0:32:47.07,A,A-far,green,True,kick,13.3,False,,-21.3,2.7,274
-0:32:49.27,0:32:49.37,A,A-far,green,True,pass,35.0,True,green,-34.3,11.0,451
-0:32:49.77,0:32:50.27,A,A-far,green,True,pass,44.5,True,green,-13.1,19.1,2
-0:32:50.47,0:32:50.67,A,A-far,green,True,kick,38.0,True,,-13.0,19.0,3
-0:32:52.17,0:32:53.17,A,A-far,green,True,pass into box,23.2,False,green,-36.0,11.2,3
-0:32:53.37,0:32:53.57,A,A-far,green,True,pass into box,14.8,False,green,-34.4,10.9,451
-0:32:53.97,0:32:54.07,A,A-far,green,True,cross,32.4,True,red,-35.9,11.2,451
-0:33:22.20,0:33:23.50,A,A-far,green,True,pass,15.3,False,green,-21.1,27.3,994
-0:33:26.30,0:33:26.60,A,A-far,green,True,kick,10.8,False,,-27.9,23.1,1366
-0:33:29.61,0:33:30.71,A,A-far,green,True,kick,21.1,False,red,-26.4,20.2,1350
-0:33:31.01,0:33:31.11,A,A-far,red,False,kick,33.3,True,green,-28.0,19.9,978
-0:33:35.11,0:33:35.21,A,A-far,red,False,pass into box,21.0,False,green,-6.9,20.7,1590
-0:33:35.31,0:33:35.41,A,A-far,green,True,pass,25.4,False,green,-6.2,21.0,1417
-0:33:37.92,0:33:38.12,A,A-far,red,False,kick,23.0,False,green,-8.6,20.0,1590
-0:33:38.22,0:33:38.32,A,A-far,green,True,pass,29.8,False,green,-8.6,20.0,1417
-0:33:39.32,0:33:40.32,A,A-far,green,True,kept,2.8,False,,-34.5,10.9,1593
-0:33:40.62,0:33:41.02,A,A-far,green,True,kick,28.9,False,red,-22.2,20.0,1593
-0:33:41.52,0:33:41.62,A,A-far,red,False,pass,43.3,True,red,-26.6,17.0,1590
-0:33:44.32,0:33:44.62,A,A-far,green,True,pass into box,25.5,False,,-16.7,9.9,1593
-0:33:44.72,0:33:45.02,A,A-far,red,False,shot,12.8,False,green,-8.6,6.0,1693
-0:33:45.32,0:33:45.42,A,A-far,green,True,pass into box,18.7,False,green,-15.2,6.2,1880
-0:33:46.02,0:33:46.52,A,A-far,green,True,pass into box,27.9,False,red,-33.9,1.8,1593
-0:33:46.62,0:33:46.72,A,A-far,red,False,cross,32.7,True,green,-33.9,1.8,1693
-0:33:49.13,0:33:49.23,A,A-far,green,True,kept,5.3,False,red,-3.8,12.2,1973
-0:33:49.43,0:33:49.63,A,A-far,green,True,lost,5.7,False,red,-3.3,12.6,1973
-0:33:50.43,0:33:50.63,A,A-far,red,False,pass into box,26.9,False,red,-9.3,19.4,2012
-0:33:50.73,0:33:50.83,A,A-far,red,False,cross,34.2,True,red,-1.1,24.7,1913
-0:33:51.53,0:33:52.03,A,A-far,green,True,kick,33.4,True,red,-13.4,28.4,1950
-0:33:52.53,0:33:53.33,A,A-far,green,True,pass,20.9,False,green,-16.1,29.5,1950
-0:33:55.03,0:33:55.13,A,A-far,red,False,kick,18.2,False,green,-12.5,35.6,1913
-0:33:55.53,0:33:55.73,A,A-far,green,True,pass,31.0,True,green,-12.3,35.6,1593
-0:35:09.51,0:35:12.71,B,B-near,red,True,pass into box,15.2,False,red,14.8,18.9,1457
-0:35:13.11,0:35:14.31,B,B-near,red,True,pass,7.3,False,red,7.7,20.3,1474
-0:35:14.51,0:35:14.61,B,B-near,red,True,pass,6.0,False,red,6.1,20.4,1533
-0:35:14.81,0:35:15.11,B,B-near,red,True,pass,5.3,False,red,3.9,20.6,1474
-0:35:15.21,0:35:15.91,B,B-near,red,True,pass,11.5,False,red,-1.1,20.9,1533
-0:35:19.42,0:35:23.82,B,B-far,red,True,pass,12.0,False,red,-5.8,26.5,1576
-0:35:28.43,0:35:30.23,B,B-near,red,True,pass into box,14.5,False,green,0.3,8.2,1457
-0:35:30.33,0:35:30.43,B,B-near,green,False,pass into box,15.1,False,green,0.1,8.1,2204
-0:35:30.53,0:35:30.73,B,B-near,green,False,pass into box,27.8,False,green,-0.2,7.5,2043
-0:35:33.13,0:35:33.63,B,B-near,green,False,pass into box,15.4,False,green,5.9,15.0,2253
-0:35:34.53,0:35:34.63,B,B-near,green,False,pass into box,21.0,False,green,11.6,21.7,2253
-0:35:40.84,0:35:42.74,B,B-far,green,False,pass into box,11.1,False,green,-13.8,0.5,2216
-0:35:43.64,0:35:44.54,B,B-far,green,False,pass into box,10.3,False,,-9.3,2.0,2182
-0:35:46.04,0:35:47.04,B,B-far,green,False,pass,33.0,True,green,-22.7,17.6,2182
-0:35:47.55,0:35:48.25,B,B-far,green,False,shot,17.8,False,green,-4.6,5.6,2216
-0:35:49.15,0:35:49.45,B,B-far,green,False,cross,30.5,True,,-4.7,5.5,2182
-0:35:52.05,0:35:53.05,B,B-far,green,False,pass into box,21.4,False,,-30.1,15.0,2182
-0:36:51.21,0:36:51.51,B,B-far,green,False,pass,10.6,False,green,-4.3,23.5,1068
-0:36:52.11,0:36:53.11,B,B-far,green,False,kick,32.0,True,red,-4.3,23.5,1068
-0:37:24.04,0:37:26.04,B,B-far,green,False,kept,0.0,False,,-24.2,17.8,1068
-0:37:30.35,0:37:30.75,B,B-far,green,False,pass,39.7,True,green,-25.2,18.7,1068
-0:37:31.55,0:37:32.75,B,B-far,green,False,pass,18.5,False,green,-1.6,18.8,1068
-0:37:32.95,0:37:33.45,B,B-far,green,False,pass,22.1,False,green,-1.6,18.8,2090
-0:37:34.05,0:37:34.25,B,B-far,green,False,pass,39.3,True,green,-4.5,17.5,1610
-0:37:35.15,0:37:35.45,B,B-far,green,False,cross,47.3,True,red,3.9,15.8,2090
-0:37:51.37,0:37:51.57,B,B-near,green,False,pass into box,11.0,False,green,16.2,14.1,9
-0:37:53.07,0:37:53.37,B,B-near,green,False,shot,21.5,False,red,3.0,4.4,12
-0:37:56.37,0:37:57.78,B,B-near,green,False,pass into box,17.7,False,green,18.4,11.8,7
-0:37:58.28,0:38:00.68,B,B-near,green,False,shot,30.2,True,green,5.0,3.1,171
-0:38:01.08,0:38:01.78,B,B-near,green,False,kept,0.2,False,,9.3,5.6,315
-0:38:02.68,0:38:03.18,B,B-near,green,False,pass,31.7,True,green,4.4,24.0,315
-0:38:05.78,0:38:06.08,B,B-near,green,False,pass into box,18.6,False,green,-8.1,0.9,315
-0:38:06.88,0:38:11.49,B,B-far,green,False,pass into box,15.7,False,,-9.9,2.3,379
-0:38:12.59,0:38:14.09,B,B-far,green,False,kick,40.2,True,,-16.8,40.2,379
-0:38:25.00,0:38:25.30,A,A-far,red,False,pass,29.4,False,red,-0.3,19.5,219
-0:38:28.61,0:38:29.41,A,A-near,green,True,pass,5.3,False,green,12.7,16.8,5
-0:38:29.51,0:38:30.61,A,A-near,green,True,shot,18.6,False,red,2.3,3.5,1
-0:38:38.72,0:38:38.82,A,A-far,green,True,lost,1.3,False,red,-8.2,4.4,95
-0:38:39.12,0:38:39.72,A,A-far,green,True,cross,32.7,True,,-6.1,20.1,95
-0:40:00.30,0:40:00.40,B,B-far,green,False,pass into box,10.7,False,red,-7.2,12.0,979
-0:40:01.00,0:40:01.20,B,B-far,red,True,shot,19.9,False,red,-1.1,1.9,1190
-0:40:07.30,0:40:07.81,B,B-near,green,False,pass,0.0,False,green,-3.3,7.1,4
-0:40:07.91,0:40:08.71,B,B-near,red,True,shot,24.4,False,green,4.8,4.7,1485
-0:40:18.62,0:40:19.02,B,B-near,green,False,kick,41.6,True,red,0.4,22.1,1821
-0:40:21.22,0:40:23.62,B,B-far,green,False,cross,39.3,True,green,0.7,11.6,1726
-0:40:27.32,0:40:28.13,B,B-near,green,False,pass into box,12.3,False,green,7.8,8.9,2176
-0:40:28.33,0:40:28.43,B,B-near,green,False,lost,0.0,False,red,-30.9,18.7,2242
-0:40:47.34,0:40:49.05,B,B-near,red,True,pass,7.9,False,red,17.5,15.3,157
-0:40:49.35,0:40:49.75,B,B-near,red,True,pass into box,22.4,False,green,4.4,20.8,176
-0:41:01.46,0:41:01.56,B,B-near,green,False,cross,31.2,True,green,3.0,14.3,182
-0:41:06.06,0:41:06.46,B,B-near,green,False,pass into box,29.9,False,green,-12.5,16.7,182
-0:41:09.87,0:41:10.07,B,B-far,red,True,pass into box,15.3,False,green,-27.1,13.0,563
-0:41:10.27,0:41:10.47,B,B-far,green,False,cross,30.4,True,green,1.4,6.9,416
-0:41:10.57,0:41:10.67,B,B-far,green,False,cross,30.9,True,green,1.4,6.9,2
-0:41:12.67,0:41:12.77,B,B-far,green,False,pass,1.5,False,green,-15.2,13.5,416
-0:41:12.97,0:41:14.67,B,B-far,green,False,cross,45.0,True,green,-17.7,0.7,2
-0:41:14.77,0:41:14.87,B,B-far,green,False,cross,45.2,True,red,-18.2,0.8,416
-0:41:15.47,0:41:15.57,B,B-far,green,False,cross,33.7,True,red,-19.0,0.9,416
-0:41:15.97,0:41:16.57,B,B-far,red,True,kept,3.5,False,,-20.8,1.0,563
-0:41:19.98,0:41:21.08,B,B-far,red,True,lost,0.0,False,green,-29.0,1.1,563
-0:41:22.08,0:41:23.08,B,B-far,red,True,kept,2.1,False,,-30.7,1.1,563
-0:41:38.90,0:41:41.80,B,B-far,red,True,pass,11.5,False,red,-23.6,15.8,1015
-0:43:20.70,0:43:21.80,A,A-near,red,False,pass,11.4,False,red,4.2,25.7,2
-0:43:22.20,0:43:22.30,A,A-near,red,False,kick,21.8,False,,-1.2,32.0,887
-0:43:41.52,0:43:42.42,B,B-far,green,False,pass,45.0,True,green,-27.9,6.3,315
-0:43:44.02,0:43:44.32,B,B-far,green,False,kept,0.0,False,,-28.3,6.5,587
-0:44:00.04,0:44:02.04,B,B-near,red,True,cross,46.7,True,green,-4.8,11.3,3
-0:44:03.64,0:44:03.84,B,B-near,red,True,kept,3.5,False,,32.7,23.2,3
-0:44:05.94,0:44:06.24,B,B-near,green,False,pass,37.0,True,green,10.3,21.5,516
-0:44:06.74,0:44:07.44,B,B-near,green,False,shot,11.1,False,green,7.0,12.9,326
-0:44:29.87,0:44:30.07,B,B-near,green,False,kick,17.3,False,,33.9,28.2,101
-0:44:32.77,0:44:32.87,B,B-near,green,False,pass into box,23.4,False,green,8.6,1.9,101
-0:44:38.58,0:44:38.88,B,B-far,red,True,cross,44.1,True,green,0.5,8.0,840
-0:46:11.07,0:46:11.87,B,B-near,green,False,kick,24.1,False,,27.7,38.9,659
-0:46:18.28,0:46:21.68,A,A-near,red,False,cross,33.4,True,,34.3,10.9,1629
-0:46:26.58,0:46:28.39,A,A-near,red,False,kick,21.1,False,,34.1,10.4,1629
-0:46:30.39,0:46:32.29,A,A-near,red,False,kept,0.0,False,,16.7,13.4,1629
-0:46:50.71,0:46:51.61,A,A-near,green,True,pass,29.8,False,green,22.8,21.3,3029
-0:46:53.01,0:46:53.51,A,A-near,green,True,kept,3.4,False,,16.5,21.1,2793
-0:46:53.61,0:46:53.71,A,A-near,red,False,lost,3.4,False,green,17.7,20.5,2915
-0:46:53.91,0:46:54.31,A,A-near,red,False,lost,2.6,False,green,13.0,20.3,2915
-0:46:54.41,0:46:55.21,A,A-near,green,True,lost,4.0,False,red,11.8,20.3,2793
-0:46:55.31,0:46:55.41,A,A-near,red,False,lost,6.6,False,green,11.8,20.3,2915
-0:46:55.61,0:46:55.71,A,A-near,red,False,kick,11.7,False,green,11.7,19.2,2915
-0:46:55.81,0:46:58.12,A,A-near,green,True,pass into box,25.1,False,red,0.0,13.1,2793
-0:47:08.43,0:47:08.63,A,A-far,red,False,pass,38.6,True,red,-6.2,31.7,4223
-0:47:25.44,0:47:25.54,A,A-far,red,False,kept,5.3,False,green,-0.1,16.3,5758
-0:47:25.64,0:47:25.74,A,A-far,green,True,lost,4.6,False,red,-0.1,16.3,5664
-0:47:25.84,0:47:26.54,A,A-far,red,False,cross,37.7,True,green,-9.0,0.2,5758
-0:47:28.25,0:47:28.35,A,A-far,red,False,kept,4.5,False,green,-0.3,13.0,5870
-0:47:30.45,0:47:31.15,A,A-far,red,False,pass into box,29.4,False,green,-13.4,17.4,5758
-0:47:31.45,0:47:33.45,A,A-far,green,True,lost,4.7,False,red,4.2,20.8,5664
-0:47:34.05,0:47:34.15,A,A-far,green,True,pass into box,27.8,False,red,-12.8,23.3,5664
-0:47:35.65,0:47:36.05,A,A-far,green,True,pass,19.4,False,green,3.3,23.8,5664
-0:47:56.17,0:47:56.27,B,B-near,red,True,shot,13.0,False,green,0.8,1.3,4
-0:47:56.37,0:47:56.47,B,B-near,green,False,shot,16.2,False,,3.1,1.5,7
-0:48:00.58,0:48:01.18,B,B-near,green,False,pass,4.9,False,green,26.3,13.8,713
-0:48:01.58,0:48:01.68,B,B-near,green,False,pass,23.3,False,green,26.7,14.8,713
-0:48:03.08,0:48:03.18,B,B-near,green,False,kick,27.6,False,,30.7,42.9,3
-0:48:25.80,0:48:25.90,B,B-near,red,True,pass,4.8,False,red,19.1,18.2,242
-0:48:26.00,0:48:26.20,B,B-near,red,True,kept,4.7,False,green,26.6,35.0,339
-0:48:26.30,0:48:26.50,B,B-near,red,True,pass,1.2,False,red,27.8,39.1,242
-0:48:26.60,0:48:27.40,B,B-near,red,True,kick,38.6,True,green,-31.1,18.6,339
-1:03:37.91,1:03:38.01,B,B-far,green,True,pass into box,25.1,False,green,15.9,26.0,1152
-1:03:59.94,1:04:00.44,B,B-near,red,False,kick,19.6,False,,24.4,24.0,2521
-1:04:01.54,1:04:01.64,B,B-near,red,False,kick,9.6,False,,26.1,27.1,2521
-1:04:11.55,1:04:12.55,B,B-near,red,False,cross,41.7,True,red,13.5,6.8,225
-1:04:15.55,1:04:15.75,B,B-near,red,False,pass into box,17.6,False,green,16.0,26.1,148
-1:04:15.85,1:04:16.05,B,B-near,green,True,kick,23.9,False,red,23.4,29.7,4
-1:04:20.06,1:04:20.46,B,B-near,green,True,cross,46.2,True,red,14.3,15.4,4
-1:04:21.66,1:04:22.26,B,B-near,green,True,pass into box,22.0,False,,-4.8,1.9,665
-1:04:24.56,1:04:25.26,B,B-near,green,True,cross,32.4,True,green,9.6,9.3,11
-1:04:25.46,1:04:25.56,B,B-near,green,True,lost,4.5,False,red,8.4,10.0,665
-1:04:25.86,1:04:25.96,B,B-near,red,False,lost,1.6,False,green,7.9,9.6,657
-1:04:26.06,1:04:27.86,B,B-near,green,True,cross,41.0,True,green,4.5,11.1,836
-1:04:31.87,1:04:31.97,B,B-near,red,False,pass into box,23.5,False,green,10.6,21.2,721
-1:04:32.87,1:04:35.57,B,B-near,green,True,cross,35.2,True,green,9.8,15.4,573
-1:04:37.07,1:04:37.77,B,B-near,green,True,pass,20.7,False,green,-9.0,25.2,573
-1:05:07.60,1:05:09.61,B,B-near,green,True,pass into box,26.0,False,red,-1.6,11.0,1975
-1:05:15.61,1:05:16.61,B,B-far,red,False,kick,28.1,False,,-23.9,25.3,1829
-1:05:49.05,1:05:49.45,B,B-near,red,False,pass into box,18.4,False,red,27.1,8.1,639
-1:05:52.55,1:05:52.75,B,B-near,red,False,pass into box,11.5,False,green,16.7,11.9,828
-1:05:53.15,1:05:53.45,B,B-near,green,True,pass into box,24.1,False,green,16.8,13.0,989
-1:05:53.75,1:05:55.05,B,B-near,green,True,pass,5.4,False,green,17.9,15.0,1459
-1:05:55.15,1:05:55.55,B,B-near,green,True,pass,5.9,False,green,18.4,14.1,989
-1:05:55.65,1:05:55.85,B,B-near,green,True,pass,2.3,False,green,17.4,18.7,1459
-1:05:55.95,1:05:56.55,B,B-near,green,True,pass,3.3,False,green,17.7,14.1,989
-1:05:56.65,1:05:57.05,B,B-near,green,True,lost,7.9,False,red,16.1,14.7,1459
-1:05:57.15,1:05:57.55,B,B-near,green,True,pass,7.0,False,green,14.1,18.5,989
-1:05:57.95,1:05:58.05,B,B-near,green,True,pass,3.7,False,green,15.5,14.3,989
-1:05:58.15,1:05:58.25,B,B-near,red,False,lost,5.0,False,green,14.8,15.4,1684
-1:05:58.45,1:05:58.55,B,B-near,red,False,lost,7.1,False,green,14.8,15.4,1684
-1:05:58.85,1:05:58.95,B,B-near,green,True,pass into box,14.3,False,red,14.7,15.4,1702
-1:05:59.26,1:05:59.46,B,B-near,red,False,pass into box,21.4,False,green,14.9,14.8,1626
-1:05:59.66,1:05:59.76,B,B-near,green,True,pass into box,21.5,False,green,13.7,15.1,989
-1:05:59.86,1:05:59.96,B,B-near,green,True,pass,4.2,False,green,13.7,15.1,1696
-1:06:00.06,1:06:00.56,B,B-near,green,True,pass into box,8.4,False,green,13.1,15.7,1702
-1:06:00.66,1:06:00.76,B,B-near,green,True,pass,2.4,False,green,13.9,15.9,1696
-1:06:00.96,1:06:01.06,B,B-near,green,True,pass into box,8.4,False,green,13.9,15.9,1702
-1:06:01.16,1:06:01.26,B,B-near,green,True,pass into box,13.1,False,green,27.3,38.8,1696
-1:06:02.46,1:06:02.56,B,B-near,green,True,kick,44.0,True,,27.3,38.7,1702
-1:06:11.47,1:06:11.67,B,B-near,red,False,pass into box,18.6,False,red,34.0,29.4,1914
-1:06:11.87,1:06:12.17,B,B-near,red,False,pass,32.4,True,red,33.9,29.4,28
-1:06:12.67,1:06:12.77,B,B-near,red,False,kick,47.3,True,green,26.9,17.0,828
-1:06:14.17,1:06:14.27,B,B-near,red,False,kick,9.2,False,green,29.1,14.4,828
+0:23:39.22,0:23:40.52,B,B-near,red,True,kick,33.7,True,green,9.3,24.1,518
+0:23:40.92,0:23:41.12,B,B-near,green,False,kick,14.5,False,red,3.8,26.1,15
+0:25:46.85,0:25:47.05,B,B-far,green,False,kick,23.0,False,red,-21.8,32.5,600
+0:26:23.68,0:26:24.68,B,B-near,green,False,kick,14.1,False,red,25.5,10.1,2
+0:26:39.50,0:26:41.00,B,B-near,red,True,kick,14.8,False,green,22.8,21.9,213
+0:26:41.10,0:26:42.80,B,B-near,green,False,shot,17.8,False,green,12.0,9.2,180
+0:26:43.70,0:26:45.90,B,B-near,green,False,cross,39.3,True,red,8.8,10.8,294
+0:26:46.30,0:26:46.40,B,B-far,red,True,cross,46.4,True,green,-0.9,32.3,405
+0:26:46.81,0:26:47.91,B,B-near,green,False,dribble into box,3.0,False,,7.8,15.0,294
+0:27:01.82,0:27:03.62,B,B-near,green,False,dribble into box,0.0,False,,29.9,42.6,22
+0:27:56.78,0:27:56.88,A,A-far,red,False,kept,0.0,False,,-12.2,13.4,4
+0:27:57.08,0:27:57.38,A,A-far,green,True,pass,0.0,False,green,-13.3,12.4,15
+0:27:59.28,0:27:59.48,A,A-far,green,True,pass,46.5,True,green,4.5,25.8,29
+0:28:02.58,0:28:03.08,A,A-far,red,False,pass into box,11.7,False,green,-32.0,2.1,23
+0:28:03.28,0:28:03.48,A,A-far,red,False,pass into box,9.0,False,green,-11.4,26.9,371
+0:28:03.58,0:28:03.68,A,A-far,green,True,pass into box,12.7,False,green,-11.4,26.9,418
+0:28:03.88,0:28:03.98,A,A-far,red,False,pass into box,24.6,False,green,-11.4,26.9,23
+0:28:04.08,0:28:04.28,A,A-far,green,True,pass,32.6,True,green,-11.5,26.3,404
+0:28:35.81,0:28:35.91,A,A-far,green,True,pass into box,15.5,False,green,-3.6,17.0,1270
+0:28:38.22,0:28:38.62,A,A-far,green,True,pass into box,9.7,False,green,-9.5,-0.1,1516
+0:30:48.95,0:30:49.05,B,B-near,green,False,kick,26.1,False,red,10.6,43.5,7
+0:30:59.06,0:30:59.76,B,B-far,green,False,pass,42.6,True,green,9.0,31.2,18
+0:31:05.06,0:31:05.16,B,B-far,green,False,kick,35.3,True,red,10.7,43.0,18
+0:31:22.88,0:31:23.88,B,B-near,red,True,pass into box,8.5,False,green,12.7,9.5,1207
+0:31:24.08,0:31:24.18,B,B-near,green,False,pass into box,9.4,False,green,13.6,8.4,934
+0:31:24.38,0:31:24.48,B,B-near,green,False,pass into box,13.3,False,red,8.6,5.4,498
+0:31:24.58,0:31:24.88,B,B-near,red,True,pass into box,19.3,False,green,-3.9,5.3,1207
+0:31:24.98,0:31:25.08,B,B-near,green,False,pass into box,20.9,False,green,-3.7,9.0,934
+0:31:30.99,0:31:31.09,B,B-far,red,True,kept,7.6,False,,-20.5,11.2,1062
+0:31:32.89,0:31:33.89,B,B-far,red,True,kept,0.0,False,,-7.6,-0.7,1664
+0:31:34.19,0:31:34.89,B,B-far,green,False,pass into box,17.5,False,,-9.3,-0.8,1701
+0:31:43.30,0:31:45.10,B,B-far,green,False,cross,39.6,True,,-10.3,0.4,1701
+0:31:49.81,0:31:50.91,B,B-far,green,False,pass,16.1,False,green,-34.4,7.1,1783
+0:32:45.66,0:32:46.16,A,A-far,green,True,lost,6.4,False,red,-26.9,8.4,274
+0:32:46.66,0:32:47.17,A,A-far,green,True,kick,10.5,False,red,-21.7,3.2,274
+0:32:47.97,0:32:48.07,A,A-far,red,False,kick,13.0,False,green,-20.6,-0.3,4
+0:32:52.77,0:32:52.87,A,A-far,red,False,kick,44.8,True,green,4.9,19.0,488
+0:33:21.70,0:33:23.50,A,A-far,green,True,pass,13.2,False,green,-21.1,26.5,994
+0:33:26.30,0:33:26.60,A,A-far,green,True,kick,11.4,False,,-27.0,22.9,1366
+0:33:30.71,0:33:30.81,A,A-far,red,False,kept,0.0,False,green,4.3,19.6,1595
+0:33:47.03,0:33:48.13,A,A-far,red,False,cross,35.7,True,,-25.0,12.2,1557
+0:33:50.43,0:33:50.73,A,A-far,red,False,pass into box,12.0,False,green,-1.0,14.0,2012
+0:34:17.05,0:34:17.96,A,A-far,green,True,pass into box,10.0,False,green,-18.8,43.6,3381
+0:34:18.56,0:34:18.66,A,A-far,green,True,pass into box,29.0,False,,-20.1,44.0,3331
+0:35:09.01,0:35:09.11,B,B-near,green,False,kick,36.6,True,red,32.7,12.5,1503
+0:35:09.51,0:35:12.71,B,B-near,red,True,pass into box,15.3,False,red,14.5,19.1,1457
+0:35:13.11,0:35:14.31,B,B-near,red,True,pass,7.3,False,red,7.9,20.4,1474
+0:35:14.51,0:35:14.61,B,B-near,red,True,lost,3.6,False,green,4.9,20.5,1533
+0:35:14.91,0:35:15.11,B,B-near,red,True,pass,6.2,False,red,2.5,20.5,1474
+0:35:15.21,0:35:15.91,B,B-near,red,True,pass,11.2,False,red,-1.3,20.8,1533
+0:35:19.42,0:35:21.32,B,B-far,red,True,kept,2.2,False,,-13.5,15.5,1576
+0:35:22.22,0:35:23.82,B,B-far,red,True,pass,12.4,False,red,-6.0,26.4,1576
+0:35:28.43,0:35:30.33,B,B-near,red,True,pass into box,20.3,False,green,11.0,14.0,1457
+0:35:31.33,0:35:32.13,B,B-near,green,False,pass,16.1,False,green,3.8,21.8,2253
+0:35:43.64,0:35:44.54,B,B-far,green,False,pass into box,9.3,False,,-9.5,1.9,2182
+0:35:52.05,0:35:53.05,B,B-far,green,False,kick,19.9,False,,-30.0,15.0,2182
+0:36:46.80,0:36:47.71,B,B-far,red,True,kick,12.2,False,green,-19.7,20.3,1123
+0:36:49.51,0:36:49.81,B,B-far,green,False,kick,16.7,False,,-16.7,19.0,1068
+0:36:50.51,0:36:53.91,B,B-far,green,False,pass,0.0,False,green,0.4,16.2,1068
+0:37:51.37,0:37:51.57,B,B-near,green,False,pass into box,10.9,False,green,16.3,14.2,9
+0:37:53.27,0:37:53.37,B,B-near,green,False,shot,9.7,False,red,4.2,-0.4,12
+0:37:53.57,0:37:53.67,B,B-near,red,True,shot,11.7,False,,4.2,-0.4,4
+0:37:56.27,0:37:57.17,B,B-near,green,False,kept,0.0,False,,17.4,14.7,171
+0:38:12.59,0:38:13.29,B,B-far,green,False,kept,5.6,False,,-19.4,2.6,379
+0:38:13.89,0:38:14.19,B,B-far,green,False,cross,45.8,True,,-36.0,22.4,379
+0:38:26.80,0:38:26.90,A,A-far,red,False,cross,33.0,True,green,-2.5,19.6,4
+0:38:28.61,0:38:29.41,A,A-near,green,True,pass,5.4,False,green,12.5,16.7,5
+0:38:29.51,0:38:30.61,A,A-near,green,True,shot,18.6,False,red,2.2,3.4,1
+0:39:25.76,0:39:25.86,B,B-far,green,False,pass,0.0,False,green,19.3,40.2,18
+0:40:00.30,0:40:00.40,B,B-far,green,False,pass into box,11.0,False,red,-7.1,12.0,979
+0:40:01.00,0:40:01.30,B,B-far,red,True,shot,23.4,False,,1.6,2.8,1190
+0:40:27.32,0:40:28.13,B,B-near,green,False,pass,3.5,False,green,15.4,6.4,2176
+0:40:28.33,0:40:29.43,B,B-near,green,False,cross,45.1,True,,-27.6,21.3,2242
+0:40:44.64,0:40:44.74,B,B-near,green,False,pass,27.7,False,green,25.9,24.9,7
+0:40:47.34,0:40:49.05,B,B-near,red,True,pass,7.3,False,red,17.6,15.4,157
+0:40:49.35,0:40:49.75,B,B-near,red,True,pass into box,22.2,False,red,3.4,21.2,176
+0:40:53.65,0:40:54.55,B,B-near,green,False,kept,3.6,False,,-14.1,-0.6,237
+0:40:55.45,0:40:55.65,B,B-near,green,False,pass,34.5,True,green,6.9,36.6,237
+0:41:15.97,0:41:16.37,B,B-far,red,True,kept,2.9,False,,-20.7,0.7,563
+0:41:19.18,0:41:19.68,B,B-far,red,True,kept,2.5,False,,-26.9,1.1,563
+0:41:20.48,0:41:23.08,B,B-far,red,True,kept,1.7,False,,-36.0,22.5,563
+0:41:38.90,0:41:41.80,B,B-far,red,True,pass,11.8,False,red,-26.3,13.9,1015
+0:42:33.45,0:42:33.55,A,A-near,green,True,kick,42.3,True,red,-29.0,29.4,4
+0:43:20.60,0:43:21.80,A,A-near,red,False,kick,11.4,False,,2.3,28.2,2
+0:43:22.20,0:43:22.30,A,A-near,red,False,kick,18.7,False,,-1.2,32.0,887
+0:43:41.62,0:43:42.32,B,B-far,red,True,kept,7.5,False,green,-25.5,6.0,5
+0:43:44.02,0:43:44.32,B,B-far,green,False,kept,2.5,False,,-31.5,8.8,587
+0:44:00.04,0:44:02.04,B,B-near,red,True,kick,36.5,True,,30.3,22.7,3
+0:44:03.64,0:44:03.84,B,B-near,red,True,kept,3.7,False,,32.7,23.2,3
+0:46:11.07,0:46:11.87,B,B-near,green,False,pass into box,20.6,False,red,21.9,50.2,659
+0:46:18.28,0:46:21.78,A,A-near,red,False,kick,30.9,True,green,28.4,16.1,1629
+0:46:23.48,0:46:23.78,A,A-near,red,False,kept,4.5,False,,30.4,13.3,1629
+0:46:48.31,0:46:50.21,A,A-near,red,False,cross,44.7,True,green,-30.7,36.0,2912
+0:47:07.42,0:47:07.72,A,A-far,red,False,pass into box,20.4,False,red,-14.3,11.5,4048
+0:47:08.43,0:47:08.63,A,A-far,red,False,pass into box,11.0,False,,-24.0,27.8,4223
+0:47:55.97,0:47:56.27,B,B-near,red,True,shot,12.9,False,green,1.4,2.7,4
+0:47:56.37,0:47:56.47,B,B-near,green,False,shot,16.0,False,,3.2,1.5,7
+0:48:00.58,0:48:01.38,B,B-near,green,False,kick,24.6,False,,23.7,28.6,713
+0:48:13.89,0:48:13.99,B,B-far,red,True,pass,26.1,False,red,-32.8,33.9,19
+0:48:16.19,0:48:16.39,B,B-far,red,True,pass,37.9,True,red,-26.7,19.2,162
+1:03:59.94,1:04:00.44,B,B-near,red,False,cross,41.6,True,green,25.0,23.3,2521
+1:04:01.54,1:04:01.64,B,B-near,red,False,pass,9.6,False,red,26.1,27.1,2521
+1:04:07.64,1:04:07.84,B,B-far,red,False,kick,46.9,True,,-35.7,11.1,3552
+1:04:11.55,1:04:12.55,B,B-near,red,False,pass into box,16.2,False,red,6.7,8.4,225
+1:04:12.65,1:04:13.05,B,B-near,red,False,pass into box,10.1,False,red,6.2,7.5,261
+1:04:13.15,1:04:13.65,B,B-near,red,False,shot,29.9,False,red,-0.3,1.5,225
+1:04:13.75,1:04:13.85,B,B-near,red,False,shot,24.9,False,red,-0.3,1.5,261
+1:04:15.05,1:04:15.15,B,B-near,red,False,cross,44.8,True,red,22.5,30.8,225
+1:04:18.55,1:04:18.96,B,B-near,red,False,kick,14.8,False,green,11.3,20.3,225
+1:04:20.06,1:04:20.46,B,B-near,green,True,lost,4.4,False,red,14.9,15.0,4
+1:04:20.66,1:04:21.36,B,B-near,red,False,lost,5.5,False,green,14.5,13.0,225
+1:04:21.66,1:04:22.36,B,B-near,green,True,pass into box,23.6,False,,-4.3,1.9,665
+1:04:24.36,1:04:25.06,B,B-near,green,True,pass,45.7,True,green,14.1,29.7,665
+1:04:27.06,1:04:27.76,B,B-near,green,True,shot,44.9,True,red,0.1,1.5,836
+1:04:32.27,1:04:34.07,B,B-near,green,True,pass into box,29.3,False,green,9.1,28.8,573
+1:04:35.07,1:04:35.17,B,B-near,green,True,pass into box,14.3,False,green,9.4,16.3,573
+1:04:45.38,1:04:45.78,B,B-near,green,True,dribble into box,7.4,False,green,9.0,11.7,573
+1:04:46.18,1:04:46.28,B,B-near,green,True,pass,0.2,False,green,6.4,15.2,573
+1:04:46.58,1:04:46.68,B,B-near,green,True,pass,1.8,False,green,6.4,15.2,573
+1:04:47.28,1:04:47.48,B,B-near,green,True,pass,8.0,False,green,-1.3,3.5,573
+1:04:49.59,1:04:49.89,B,B-near,green,True,pass,0.8,False,green,3.7,10.5,573
+1:04:50.29,1:04:50.49,B,B-near,green,True,pass into box,8.8,False,green,3.7,10.1,573
+1:05:15.51,1:05:16.61,B,B-far,red,False,kick,27.6,False,,-33.7,44.1,1829
+1:05:48.84,1:05:48.95,B,B-near,red,False,pass into box,19.9,False,red,6.5,0.7,828
+1:05:49.35,1:05:49.55,B,B-near,red,False,pass into box,24.3,False,green,18.8,22.4,639
+1:05:50.95,1:05:53.45,B,B-near,green,True,pass into box,15.4,False,red,27.4,36.3,989
+1:05:53.65,1:05:53.85,B,B-near,red,False,pass into box,24.4,False,green,29.9,36.8,828
+1:05:56.15,1:05:56.65,B,B-near,green,True,shot,38.3,True,,4.5,1.1,1459
+1:05:59.96,1:06:00.06,B,B-near,green,True,kept,2.2,False,,13.6,14.9,1696
+1:06:00.86,1:06:01.76,B,B-near,green,True,kept,0.0,False,,13.6,14.9,1696
+1:06:04.56,1:06:04.96,B,B-near,red,False,shot,23.9,False,,4.0,2.1,1626
+1:06:08.46,1:06:08.76,B,B-near,green,True,kept,0.0,False,red,-35.7,2.6,1696
+1:06:08.86,1:06:09.37,B,B-near,red,False,pass,0.0,False,red,-35.8,2.6,1914
+1:06:12.07,1:06:12.17,B,B-near,green,True,cross,36.3,True,,28.8,23.3,1696
+1:06:13.67,1:06:14.27,B,B-near,red,False,kick,9.5,False,green,29.1,14.5,828
 1:06:15.27,1:06:16.27,B,B-near,green,True,kept,4.1,False,,31.2,7.3,1696
-1:06:16.47,1:06:18.47,B,B-near,green,True,lost,5.4,False,red,31.7,8.8,1696
-1:06:22.98,1:06:23.08,B,B-near,green,True,pass into box,8.7,False,red,32.8,6.3,1494
-1:06:23.28,1:06:23.48,B,B-near,green,True,pass into box,14.9,False,green,33.2,4.2,1494
-1:06:23.68,1:06:23.78,B,B-near,green,True,pass,33.1,True,green,33.3,3.4,1494
-1:06:26.78,1:06:27.08,B,B-near,green,True,pass into box,9.8,False,red,6.8,10.4,1494
-1:06:27.18,1:06:27.28,B,B-near,red,False,pass into box,13.8,False,red,6.8,10.4,2331
-1:06:27.38,1:06:27.58,B,B-near,green,True,kept,3.4,False,red,1.2,9.2,1494
-1:06:27.88,1:06:28.68,B,B-near,green,True,pass into box,8.0,False,red,34.0,0.3,1494
-1:07:01.12,1:07:02.02,A,A-far,red,True,pass,4.9,False,red,-17.0,20.3,23
-1:07:02.12,1:07:02.22,A,A-far,green,False,lost,4.5,False,red,-17.0,20.3,180
-1:07:02.32,1:07:03.92,A,A-far,red,True,lost,2.7,False,green,-11.6,15.5,379
-1:07:04.02,1:07:04.12,A,A-far,green,False,pass,4.1,False,green,-11.7,15.4,180
-1:07:04.32,1:07:04.52,A,A-far,green,False,pass into box,9.4,False,,-13.3,14.8,607
-1:07:05.12,1:07:05.82,A,A-far,green,False,pass into box,15.7,False,,-21.6,15.3,607
-1:07:07.22,1:07:07.32,A,A-far,green,False,kick,9.4,False,red,-31.0,14.1,607
-1:07:07.92,1:07:08.42,A,A-far,red,True,kick,17.1,False,green,-32.9,12.0,379
-1:07:16.03,1:07:16.13,A,A-far,green,False,kick,21.5,False,,-34.4,22.0,997
-1:07:32.45,1:07:33.55,A,A-far,red,True,pass,15.0,False,red,-5.1,21.5,1750
-1:07:43.76,1:07:43.86,A,A-far,red,True,pass into box,14.1,False,red,13.4,23.2,2143
-1:07:45.46,1:07:47.46,A,A-near,red,True,kick,45.9,True,,6.2,21.4,1787
-1:07:50.47,1:07:50.57,A,A-near,red,True,pass into box,27.1,False,green,-10.9,11.7,1787
-1:07:52.47,1:07:53.87,A,A-far,green,False,kick,13.0,False,,-26.0,23.9,2493
-1:07:56.77,1:07:56.97,A,A-far,green,False,pass,28.5,False,green,-14.2,39.3,2493
-1:08:09.99,1:08:11.19,A,A-far,green,False,pass,18.1,False,green,7.5,23.5,1932
-1:08:47.72,1:08:47.92,A,A-near,green,False,shot,8.0,False,green,10.4,10.6,4
-1:08:48.82,1:08:49.02,A,A-near,red,True,lost,8.0,False,green,14.1,11.5,466
-1:08:49.23,1:08:49.33,A,A-near,green,False,pass into box,9.4,False,red,15.2,11.7,574
-1:08:49.43,1:08:49.53,A,A-near,red,True,pass into box,14.3,False,green,15.8,12.5,466
-1:08:50.43,1:08:50.53,A,A-near,red,True,pass into box,8.4,False,green,17.6,14.5,466
-1:08:50.63,1:08:51.33,A,A-near,green,False,pass,7.7,False,green,22.9,10.3,553
-1:08:51.43,1:08:51.53,A,A-near,green,False,pass into box,11.6,False,green,27.6,11.5,437
-1:08:53.43,1:08:53.63,A,A-near,green,False,pass,1.8,False,green,17.5,13.4,4
-1:08:53.73,1:08:54.23,A,A-near,green,False,pass into box,9.7,False,green,18.0,13.1,574
-1:08:54.33,1:08:54.53,A,A-near,green,False,pass into box,14.0,False,green,18.7,12.6,874
-1:08:54.63,1:08:54.83,A,A-near,green,False,pass,6.2,False,green,18.8,12.6,833
-1:08:54.93,1:08:56.43,A,A-near,green,False,pass,0.0,False,green,17.7,10.8,874
-1:08:56.63,1:08:57.53,A,A-near,green,False,cross,31.6,True,green,21.6,11.2,874
-1:08:58.43,1:08:59.24,A,A-near,green,False,pass,14.0,False,green,24.3,10.1,874
-1:08:59.34,1:08:59.54,A,A-near,green,False,pass,17.4,False,green,24.2,10.1,833
-1:08:59.84,1:09:01.34,A,A-near,green,False,pass into box,26.4,False,green,29.9,15.9,874
-1:09:01.54,1:09:01.64,A,A-near,green,False,pass into box,28.4,False,green,29.3,15.5,574
-1:09:03.94,1:09:04.14,A,A-near,red,True,lost,5.1,False,green,29.3,13.3,704
-1:09:04.24,1:09:04.54,A,A-near,green,False,kick,11.4,False,red,28.1,11.5,874
-1:09:04.64,1:09:04.74,A,A-near,red,True,kept,7.0,False,green,28.1,11.5,704
+1:06:22.88,1:06:22.98,B,B-near,green,True,pass,21.2,False,green,33.1,4.8,1494
+1:06:23.28,1:06:23.38,B,B-near,green,True,pass,25.6,False,green,33.1,3.8,2224
+1:06:23.68,1:06:23.98,B,B-near,green,True,pass into box,29.9,False,green,15.4,10.2,1494
+1:06:26.08,1:06:26.28,B,B-near,green,True,pass into box,25.8,False,red,9.4,11.1,1494
+1:06:26.48,1:06:26.68,B,B-near,red,False,lost,7.1,False,green,9.4,11.1,2285
+1:06:26.78,1:06:26.98,B,B-near,red,False,pass into box,10.8,False,green,9.4,11.1,828
+1:06:27.38,1:06:27.48,B,B-near,green,True,pass into box,21.1,False,red,2.3,10.3,1494
+1:06:28.08,1:06:28.28,B,B-near,green,True,lost,8.0,False,red,5.3,11.3,1494
+1:06:42.90,1:06:44.20,B,B-near,green,True,pass into box,28.6,False,green,1.1,15.6,3523
+1:07:01.22,1:07:02.02,A,A-far,red,True,pass,4.8,False,red,-19.4,20.1,23
+1:07:02.32,1:07:04.02,A,A-far,red,True,lost,4.2,False,green,-17.8,18.3,379
+1:07:07.82,1:07:08.42,A,A-far,red,True,pass,24.4,False,red,-33.8,15.9,379
+1:07:32.45,1:07:33.25,A,A-far,red,True,pass into box,12.5,False,red,-8.4,20.5,1750
+1:07:33.45,1:07:33.55,A,A-far,red,True,pass,17.2,False,red,-6.4,21.2,1750
+1:07:52.47,1:07:53.97,A,A-far,green,False,kick,17.2,False,,-26.1,23.9,2493
+1:08:09.99,1:08:11.19,A,A-far,green,False,pass,18.0,False,green,7.4,23.4,1932
+1:08:47.72,1:08:48.12,A,A-near,green,False,shot,42.5,True,green,10.3,10.2,4
+1:08:49.43,1:08:49.53,A,A-near,green,False,pass into box,15.5,False,red,15.3,11.8,553
+1:08:50.43,1:08:50.53,A,A-near,red,True,pass into box,8.1,False,green,17.7,14.5,466
+1:08:50.63,1:08:51.33,A,A-near,green,False,pass,7.6,False,green,20.8,9.9,553
+1:08:51.43,1:08:51.53,A,A-near,green,False,pass into box,11.7,False,,25.1,10.7,437
 1:09:05.44,1:09:05.74,A,A-near,red,True,lost,3.9,False,green,29.9,10.6,704
-1:09:05.84,1:09:05.94,A,A-near,green,False,lost,2.9,False,red,30.2,10.1,1294
-1:09:06.04,1:09:08.14,A,A-near,red,True,kick,17.4,False,green,27.5,10.3,704
-1:09:08.54,1:09:08.94,A,A-near,green,False,kick,11.8,False,red,30.8,7.7,1000
-1:09:09.25,1:09:09.35,A,A-near,green,False,kick,14.2,False,red,30.9,7.9,1294
-1:09:09.65,1:09:09.75,A,A-near,green,False,pass,6.6,False,green,31.3,8.4,1000
-1:09:14.05,1:09:14.15,A,A-near,green,False,kick,9.1,False,red,29.0,3.8,833
-1:09:14.25,1:09:14.55,A,A-near,red,True,lost,4.7,False,green,29.0,3.7,1460
-1:09:15.75,1:09:18.35,A,A-near,red,True,cross,40.8,True,green,6.9,9.5,1544
-1:09:21.86,1:09:21.96,A,A-near,red,True,pass into box,11.8,False,green,17.2,2.0,1544
-1:09:22.16,1:09:22.46,A,A-near,green,False,pass into box,29.4,False,green,18.3,1.5,1645
-1:09:22.76,1:09:24.36,A,A-near,green,False,kick,12.0,False,red,23.5,2.9,574
-1:09:24.66,1:09:24.86,A,A-near,green,False,kick,23.6,False,red,23.5,2.9,1645
-1:09:25.16,1:09:25.26,A,A-near,red,True,kick,32.5,True,green,23.5,3.1,1544
-1:09:25.46,1:09:26.76,A,A-near,green,False,pass,28.6,False,green,20.7,19.3,1630
-1:09:26.86,1:09:26.96,A,A-near,green,False,pass,37.4,True,green,20.7,19.3,574
-1:09:27.26,1:09:27.46,A,A-near,green,False,kick,13.5,False,red,20.9,20.4,1645
-1:09:27.66,1:09:29.37,A,A-near,red,True,pass,0.0,False,red,-36.0,4.9,1544
-1:09:29.57,1:09:30.27,A,A-near,red,True,kept,0.0,False,green,22.9,8.4,5
-1:09:31.77,1:09:31.87,A,A-near,green,False,kept,3.7,False,,10.3,15.7,574
-1:09:37.57,1:09:37.67,A,A-near,green,False,kick,10.6,False,,23.7,5.0,574
-1:10:37.03,1:10:37.33,B,B-near,red,False,pass,9.1,False,red,23.0,20.7,4
-1:10:38.43,1:10:39.84,B,B-near,red,False,lost,0.0,False,green,27.4,38.8,4
-1:10:54.75,1:10:54.85,B,B-near,red,False,kick,15.5,False,green,23.1,30.7,363
-1:10:58.75,1:10:58.85,B,B-near,red,False,pass into box,25.6,False,green,32.6,29.2,4
-1:11:02.16,1:11:02.26,B,B-near,red,False,kick,23.8,False,green,29.8,22.8,363
-1:11:42.80,1:11:43.70,B,B-far,red,False,pass,39.3,True,red,4.9,43.9,1637
-1:11:53.51,1:11:54.11,B,B-far,green,True,pass,37.4,True,green,-33.0,20.1,2398
-1:11:56.41,1:11:56.51,B,B-far,red,False,pass,6.0,False,red,-24.3,18.3,2105
-1:12:14.23,1:12:15.23,B,B-far,green,True,pass into box,10.3,False,green,-19.5,14.9,1789
-1:12:16.73,1:12:17.03,B,B-far,green,True,pass into box,21.2,False,green,-10.2,21.0,3116
-1:12:17.13,1:12:17.23,B,B-far,green,True,cross,33.6,True,green,-5.5,15.3,3399
-1:12:17.33,1:12:17.43,B,B-far,green,True,pass into box,8.6,False,green,-5.0,15.5,1458
-1:12:17.63,1:12:17.83,B,B-far,green,True,pass into box,9.6,False,green,-5.0,15.5,2768
-1:12:18.43,1:12:18.93,B,B-far,green,True,pass into box,25.1,False,green,-9.0,23.8,3172
-1:12:31.25,1:12:31.65,B,B-far,red,False,kick,20.5,False,green,-10.5,24.5,3659
-1:12:31.95,1:12:32.95,B,B-far,green,True,pass,32.0,True,green,-2.0,28.6,3116
-1:12:39.05,1:12:39.15,B,B-far,red,False,cross,31.0,True,,-19.0,8.2,3822
-1:13:03.08,1:13:04.68,B,B-near,green,True,kick,8.7,False,red,18.4,23.9,4097
-1:13:05.18,1:13:05.28,B,B-near,red,False,kick,21.9,False,green,8.5,19.9,3794
-1:13:05.48,1:13:06.78,B,B-near,green,True,pass,36.2,True,green,9.3,18.7,4097
-1:13:07.08,1:13:08.38,B,B-near,green,True,pass,40.0,True,green,8.4,16.6,4591
-1:13:09.69,1:13:10.79,B,B-near,green,True,pass into box,23.3,False,,9.2,17.9,4591
-1:13:12.29,1:13:13.79,B,B-near,green,True,kick,34.1,True,,14.5,23.1,4591
-1:13:14.49,1:13:16.79,B,B-near,green,True,kept,7.4,False,,3.6,3.4,4591
-1:13:17.89,1:13:17.99,B,B-near,green,True,shot,45.6,True,,5.2,3.7,4591
-1:13:20.00,1:13:21.60,B,B-near,red,False,cross,37.2,True,,15.7,25.9,4573
-1:14:17.55,1:14:17.95,A,A-far,green,False,pass into box,19.6,False,green,-36.0,4.9,501
-1:14:20.26,1:14:21.56,A,A-far,green,False,pass into box,10.7,False,,-19.6,2.4,680
-1:14:23.96,1:14:24.06,A,A-far,green,False,pass into box,24.1,False,green,-2.1,7.5,501
-1:14:27.86,1:14:29.16,A,A-near,green,False,pass into box,19.1,False,green,-7.5,5.7,6
-1:14:31.27,1:14:32.87,A,A-far,green,False,cross,31.2,True,green,-26.3,6.4,962
-1:14:34.17,1:14:34.27,A,A-far,green,False,lost,6.5,False,red,-31.5,5.5,1222
-1:14:34.67,1:14:35.47,A,A-far,red,True,cross,38.7,True,green,-19.4,11.7,1283
-1:14:37.17,1:14:38.27,A,A-far,red,True,kick,28.3,False,green,-35.2,25.4,1119
-1:14:42.08,1:14:43.18,A,A-far,red,True,kick,32.5,True,,0.9,30.7,1119
-1:15:13.61,1:15:14.11,A,A-far,green,False,pass into box,14.7,False,red,-15.2,4.4,835
-1:15:26.42,1:15:26.52,A,A-far,green,False,cross,32.0,True,green,-4.8,13.7,1386
-1:15:58.95,1:15:59.56,A,A-far,green,False,cross,44.7,True,green,-3.1,16.2,1941
-1:16:23.68,1:16:23.78,A,A-near,red,True,pass into box,25.5,False,green,10.7,14.0,2489
-1:16:24.88,1:16:25.08,A,A-near,red,True,lost,0.7,False,green,10.6,13.6,2893
-1:16:25.48,1:16:26.18,A,A-near,red,True,cross,42.2,True,red,-33.8,6.3,3132
-1:16:26.58,1:16:26.88,A,A-near,red,True,cross,45.2,True,red,-32.0,8.5,3132
-1:16:31.39,1:16:31.89,A,A-far,red,True,pass into box,23.1,False,green,-2.0,8.7,2494
-1:16:37.49,1:16:37.89,A,A-far,green,False,cross,39.3,True,red,-2.7,13.6,3498
-1:16:40.50,1:16:41.00,A,A-far,green,False,cross,41.8,True,green,7.0,6.3,3498
-1:16:45.70,1:16:46.10,A,A-near,green,False,cross,42.3,True,green,1.1,11.6,3289
-1:16:47.00,1:16:47.50,A,A-far,green,False,cross,45.7,True,,2.3,1.5,3498
-1:16:48.20,1:16:48.40,A,A-near,red,True,pass into box,22.5,False,,-3.6,10.5,3876
-1:16:51.41,1:16:53.11,A,A-far,green,False,cross,30.9,True,,-35.9,4.9,3498
-1:17:01.92,1:17:02.62,A,A-far,green,False,cross,39.9,True,green,-10.4,-0.3,5171
-1:17:07.52,1:17:07.72,A,A-far,green,False,pass into box,8.1,False,red,-7.9,0.8,5195
-1:17:08.72,1:17:09.32,A,A-far,green,False,pass into box,28.1,False,,-34.6,10.8,5171
-1:17:12.03,1:17:12.23,A,A-near,red,True,pass into box,29.9,False,green,-9.2,2.5,4684
-1:17:13.73,1:17:14.13,A,A-far,green,False,pass into box,16.2,False,,-9.1,4.6,5171
-1:17:15.03,1:17:16.63,A,A-far,green,False,kick,17.6,False,,-35.0,16.8,5171
-1:17:34.25,1:17:34.45,A,A-far,green,False,pass,15.3,False,green,-32.5,23.6,6
-1:17:37.25,1:17:37.35,A,A-far,red,True,pass into box,24.2,False,green,-10.7,3.3,727
-1:17:38.95,1:17:39.05,A,A-far,green,False,pass into box,19.1,False,green,-3.0,19.6,838
-1:17:41.96,1:17:42.06,A,A-far,red,True,kick,17.3,False,green,-3.6,23.3,992
-1:17:47.56,1:17:48.46,A,A-far,green,False,lost,6.9,False,red,-15.8,29.0,8
-1:18:03.08,1:18:03.48,A,A-far,green,False,pass,25.1,False,green,-33.6,15.6,2058
-1:19:22.16,1:19:23.16,A,A-near,green,False,pass into box,25.2,False,,31.7,3.0,7
-1:19:26.86,1:19:27.06,A,A-near,red,True,kept,7.8,False,,14.1,1.3,553
-1:19:30.77,1:19:30.87,A,A-near,red,True,lost,7.9,False,green,12.6,9.9,599
-1:19:31.17,1:19:31.37,A,A-near,green,False,lost,7.6,False,red,11.5,10.5,863
-1:19:31.47,1:19:31.57,A,A-near,green,False,lost,3.8,False,red,10.8,9.9,860
-1:19:31.67,1:19:31.97,A,A-near,red,True,kept,7.6,False,green,9.4,10.0,867
-1:19:32.17,1:19:32.57,A,A-near,red,True,pass into box,19.5,False,green,22.7,15.5,867
-1:19:33.17,1:19:33.37,A,A-near,red,True,pass into box,14.6,False,green,21.5,11.4,867
-1:19:33.47,1:19:33.77,A,A-near,green,False,pass into box,28.8,False,red,28.4,1.6,744
-1:19:33.87,1:19:33.97,A,A-near,red,True,cross,36.4,True,red,28.4,1.6,867
-1:19:34.27,1:19:34.47,A,A-near,red,True,pass into box,15.1,False,green,10.5,10.9,727
-1:19:34.67,1:19:34.77,A,A-near,green,False,shot,17.1,False,red,0.7,2.0,863
-1:19:35.97,1:19:36.27,A,A-near,red,True,shot,44.2,True,,1.1,1.9,867
-1:19:39.17,1:19:40.58,A,A-near,green,False,kick,40.6,True,,23.4,5.7,860
-1:19:43.68,1:19:44.58,A,A-near,green,False,cross,41.3,True,red,1.1,11.6,862
-1:20:34.43,1:20:36.03,A,A-near,red,True,lost,5.2,False,green,17.8,14.7,146
-1:20:36.53,1:20:36.63,A,A-near,green,False,pass into box,26.4,False,red,0.0,13.2,435
-1:20:36.83,1:20:37.03,A,A-near,green,False,cross,38.3,True,green,1.2,11.7,435
-1:20:37.23,1:20:37.33,A,A-near,green,False,cross,44.7,True,red,1.0,7.9,629
-1:20:41.24,1:20:42.64,A,A-near,green,False,pass into box,21.7,False,red,11.9,24.1,629
-1:20:43.74,1:20:44.44,A,A-near,red,True,pass into box,24.2,False,green,-6.1,1.3,689
-1:20:45.24,1:20:45.44,A,A-near,green,False,cross,37.6,True,green,-2.6,16.6,629
-1:21:35.39,1:21:36.89,B,B-near,red,False,pass,0.0,False,red,23.0,19.0,1380
-1:21:38.59,1:21:39.19,B,B-near,red,False,kick,18.2,False,green,13.8,23.9,1332
-1:22:30.95,1:22:34.45,B,B-far,red,False,kick,34.5,True,green,-24.7,22.7,8
-1:22:34.55,1:22:35.05,B,B-far,green,True,kick,9.4,False,red,-25.8,23.2,3
-1:22:35.15,1:22:35.25,B,B-far,red,False,pass,7.8,False,red,-26.3,23.4,8
-1:23:36.71,1:23:36.91,A,A-near,green,False,kick,14.0,False,,22.6,10.7,495
-1:23:38.01,1:23:38.11,A,A-near,green,False,kept,4.6,False,,19.7,9.0,495
-1:23:38.71,1:23:39.41,A,A-near,green,False,kick,31.1,True,,13.3,26.2,495
-1:23:53.83,1:23:54.53,A,A-near,green,False,pass into box,15.8,False,red,5.4,10.8,2855
-1:24:07.44,1:24:08.44,A,A-near,green,False,pass,0.0,False,green,17.4,28.6,2855
-1:24:15.35,1:24:15.45,A,A-near,green,False,pass,13.3,False,green,19.7,22.8,4171
-1:24:15.75,1:24:15.85,A,A-near,green,False,pass,18.1,False,green,20.3,22.6,4020
-1:24:16.05,1:24:16.15,A,A-near,green,False,pass,5.8,False,green,20.3,22.6,4171
-1:24:16.25,1:24:17.35,A,A-near,green,False,kick,10.4,False,,27.5,17.1,4303
-1:24:19.85,1:24:19.95,A,A-near,green,False,pass into box,28.8,False,green,26.6,13.3,4452
-1:24:20.06,1:24:20.16,A,A-near,red,True,pass into box,26.9,False,green,26.6,13.3,2073
-1:24:20.66,1:24:20.96,A,A-near,red,True,pass,3.4,False,red,23.4,12.5,4604
-1:24:21.06,1:24:21.26,A,A-near,red,True,pass,7.2,False,red,24.6,11.7,4610
-1:24:21.36,1:24:21.96,A,A-near,red,True,lost,5.2,False,green,9.4,9.5,4604
-1:24:22.06,1:24:22.46,A,A-near,green,False,pass into box,9.6,False,red,9.3,9.4,4020
-1:24:22.56,1:24:23.16,A,A-near,red,True,cross,30.7,True,green,9.4,9.5,4604
-1:24:25.36,1:24:25.86,A,A-near,red,True,pass into box,13.4,False,green,0.3,13.3,4416
-1:24:26.16,1:24:26.26,A,A-near,red,True,pass into box,10.3,False,green,0.2,13.3,4610
-1:24:26.36,1:24:26.66,A,A-near,green,False,pass into box,23.8,False,red,0.2,13.3,4020
-1:24:33.57,1:24:34.27,A,A-far,green,False,pass,22.3,False,green,-10.8,33.9,4344
-1:25:31.53,1:25:32.43,B,B-near,green,True,pass,2.4,False,green,33.5,24.4,1562
-1:28:12.99,1:28:16.59,B,B-near,green,True,lost,3.0,False,red,34.3,3.8,2
-1:28:18.99,1:28:20.60,B,B-near,red,False,pass,0.0,False,red,31.4,9.3,5
-1:28:23.80,1:28:24.70,B,B-near,red,False,kick,12.0,False,,30.9,6.3,5
-1:28:27.60,1:28:27.70,B,B-near,green,True,kick,16.4,False,red,31.3,19.7,381
-1:28:30.91,1:28:31.01,B,B-near,red,False,kick,18.5,False,,28.2,2.5,462
-1:28:31.61,1:28:32.21,B,B-near,red,False,kick,16.9,False,,26.4,1.6,462
-1:28:33.81,1:28:34.01,B,B-near,red,False,kick,23.0,False,,22.8,20.7,462
-1:28:43.62,1:28:43.82,A,A-near,green,False,pass into box,18.0,False,,0.1,13.2,28
-1:28:45.42,1:28:45.62,A,A-near,green,False,pass into box,21.3,False,,1.3,11.7,28
-1:28:55.63,1:28:56.73,A,A-far,green,False,cross,45.0,True,green,-8.2,14.3,285
-1:29:32.57,1:29:32.67,B,B-near,red,False,kick,27.9,False,green,24.1,21.1,15
-1:29:36.47,1:29:36.67,B,B-near,red,False,lost,7.7,False,green,16.2,13.8,7
-1:29:38.67,1:29:39.07,B,B-near,red,False,pass,8.0,False,red,16.6,19.2,15
-1:29:40.58,1:29:40.68,B,B-near,green,True,kick,10.0,False,red,22.5,21.5,16
-1:29:40.78,1:29:40.88,B,B-near,red,False,pass,12.7,False,red,22.6,20.6,7
-1:29:41.08,1:29:41.78,B,B-near,red,False,pass,26.3,False,red,20.0,27.8,15
-1:29:42.38,1:29:42.68,B,B-near,red,False,pass,29.1,False,red,20.1,27.8,2
-1:29:45.18,1:29:45.28,B,B-near,red,False,kick,8.9,False,green,16.0,21.8,15
-1:29:45.78,1:29:45.98,B,B-near,green,True,pass,32.1,True,green,15.7,22.8,337
-1:29:46.08,1:29:46.18,B,B-near,red,False,kick,11.1,False,green,15.7,22.8,15
-1:29:47.28,1:29:47.68,B,B-near,green,True,pass,8.2,False,green,27.6,38.9,337
-1:29:47.78,1:29:48.18,B,B-near,green,True,kick,11.2,False,red,27.6,38.9,10
-1:29:53.39,1:29:53.49,B,B-near,red,False,pass,41.1,True,red,14.1,21.0,2
-1:29:53.79,1:29:54.09,B,B-near,red,False,lost,0.5,False,green,14.1,20.8,15
-1:29:54.29,1:29:54.49,B,B-near,green,True,lost,4.4,False,red,22.3,21.8,337
-1:29:54.59,1:29:55.09,B,B-near,red,False,kick,14.5,False,green,30.2,33.9,15
-1:29:55.39,1:29:55.79,B,B-near,green,True,pass,22.9,False,green,30.4,34.1,337
-1:29:56.29,1:29:56.39,B,B-near,red,False,kick,36.5,True,,30.6,34.1,2
-1:30:01.90,1:30:03.20,B,B-near,red,False,kick,32.3,True,,6.2,25.7,582
-1:30:15.11,1:30:15.21,B,B-far,red,False,cross,45.2,True,green,-35.6,34.2,1109
-1:30:47.54,1:30:47.64,A,A-far,green,False,pass into box,15.2,False,,-2.1,8.9,369
-1:30:54.25,1:30:55.05,A,A-near,green,False,pass into box,24.0,False,green,3.9,11.8,344
-1:30:58.15,1:31:00.45,A,A-near,green,False,pass,8.9,False,green,29.2,13.4,762
-1:31:00.96,1:31:02.26,A,A-near,green,False,cross,34.8,True,green,-9.6,12.2,344
-1:31:02.36,1:31:02.96,A,A-near,green,False,cross,43.2,True,,-18.9,6.2,931
-1:31:33.99,1:31:34.49,A,A-far,red,True,pass into box,25.0,False,green,0.5,26.0,6
-1:31:53.71,1:31:54.21,A,A-far,green,False,kept,3.0,False,,-12.4,11.8,570
-1:31:55.11,1:31:55.41,A,A-far,green,False,pass into box,15.5,False,green,-12.3,6.3,570
-1:31:56.41,1:31:56.51,A,A-far,green,False,pass into box,14.1,False,,-34.4,10.9,1006
-1:31:56.61,1:31:56.91,A,A-far,green,False,kick,27.9,False,,-34.4,10.9,594
-1:32:00.11,1:32:00.31,A,A-near,green,False,pass into box,28.2,False,green,-5.4,5.7,838
-1:32:04.02,1:32:04.92,A,A-far,green,False,kick,17.9,False,,-32.9,22.6,570
-1:32:42.76,1:32:42.96,A,A-far,green,False,pass into box,11.3,False,,-14.4,8.5,667
-1:32:43.56,1:32:43.66,A,A-far,green,False,pass into box,14.7,False,green,-12.2,10.2,726
-1:32:44.66,1:32:45.06,A,A-far,green,False,cross,31.4,True,green,7.9,27.9,667
-1:32:51.47,1:32:51.97,A,A-near,green,False,cross,33.2,True,green,1.1,11.6,1097
-1:33:04.08,1:33:04.18,A,A-near,red,True,cross,37.3,True,,0.5,13.2,1319
-1:33:06.18,1:33:06.68,A,A-near,red,True,cross,42.0,True,green,10.7,12.6,1548
-1:33:08.38,1:33:08.48,A,A-near,red,True,pass into box,10.4,False,,1.2,11.7,1500
-1:33:11.99,1:33:12.09,A,A-near,red,True,pass,4.3,False,red,-12.9,22.1,1495
-1:33:12.19,1:33:12.49,A,A-near,red,True,pass,24.5,False,red,-12.8,22.1,1599
-1:33:12.79,1:33:12.89,A,A-near,red,True,cross,39.1,True,,0.5,13.2,1495
-1:35:14.21,1:35:16.41,A,A-far,green,False,kick,37.7,True,,-19.7,23.0,10
-1:35:23.92,1:35:24.22,A,A-near,green,False,pass,9.2,False,green,11.2,22.2,2
-1:35:31.23,1:35:32.23,A,A-near,green,False,kick,29.5,False,,27.5,18.8,1520
-1:35:38.43,1:35:38.53,A,A-near,green,False,shot,35.8,True,red,1.5,3.3,1493
-1:35:39.73,1:35:40.03,A,A-near,red,True,pass into box,25.3,False,green,0.2,13.3,1564
-1:35:46.14,1:35:46.54,A,A-far,green,False,cross,39.5,True,,-3.4,7.2,1520
-1:35:51.15,1:35:52.25,A,A-near,green,False,pass,14.7,False,green,31.1,20.3,1493
-1:37:00.11,1:37:00.41,A,A-near,green,False,kick,35.0,True,red,20.5,36.4,1453
-1:38:05.98,1:38:09.58,A,A-far,green,False,pass into box,16.3,False,,-10.6,15.6,407
-1:39:37.67,1:39:39.07,A,A-near,green,False,pass into box,26.8,False,,8.5,7.3,474
-1:39:40.87,1:39:41.98,A,A-near,green,False,pass,5.1,False,green,16.4,11.4,474
-1:39:43.28,1:39:43.98,A,A-near,green,False,pass into box,21.9,False,,7.5,32.8,663
-1:40:46.64,1:40:47.54,A,A-near,green,False,pass,3.7,False,green,18.7,26.1,127
-1:40:47.64,1:40:49.44,A,A-near,green,False,lost,5.0,False,red,17.8,26.0,994
-1:40:59.25,1:40:59.35,B,B-far,red,False,pass,8.2,False,red,-22.8,14.6,111
-1:40:59.85,1:41:00.95,B,B-far,red,False,kept,7.1,False,,-20.9,4.8,11
-1:41:01.06,1:41:01.16,B,B-far,green,True,kept,7.7,False,,-20.9,4.8,172
-1:41:12.67,1:41:12.97,B,B-near,green,True,cross,42.8,True,red,-2.5,23.3,13
-1:41:17.07,1:41:17.17,B,B-near,red,False,kick,29.9,False,green,8.4,17.7,15
-1:41:17.47,1:41:18.97,B,B-near,green,True,kick,36.8,True,,7.2,18.0,4
-1:41:23.98,1:41:24.38,B,B-near,green,True,pass,38.3,True,green,-23.3,6.5,4
-1:42:14.33,1:42:16.33,A,A-near,green,False,kick,12.6,False,,23.3,30.1,4
-1:44:07.24,1:44:08.84,B,B-near,red,False,kick,16.2,False,,-11.8,29.1,6
-1:45:55.75,1:45:56.65,A,A-near,green,False,shot,17.9,False,green,9.7,9.5,1718
-1:45:56.75,1:45:57.15,A,A-near,green,False,cross,39.5,True,green,13.6,10.3,2193
-1:45:58.05,1:45:58.65,A,A-near,green,False,pass into box,23.5,False,red,9.6,9.4,1896
-1:45:59.85,1:45:59.95,A,A-near,green,False,pass into box,23.9,False,red,5.1,14.8,1896
-1:46:07.26,1:46:07.56,A,A-far,green,False,pass into box,17.8,False,,-6.8,8.3,2586
-1:46:08.26,1:46:08.86,A,A-far,green,False,pass into box,10.0,False,,-1.5,7.4,2586
-1:46:12.67,1:46:13.17,A,A-near,green,False,pass,17.6,False,green,30.3,15.0,2587
-1:46:16.27,1:46:16.57,A,A-near,red,True,shot,26.1,False,red,10.5,6.8,2919
-1:46:16.77,1:46:16.87,A,A-near,red,True,cross,41.7,True,green,15.4,14.4,2909
-1:46:21.58,1:46:22.08,A,A-near,red,True,cross,45.6,True,green,-35.8,5.0,3063
-1:46:22.18,1:46:22.28,A,A-near,red,True,pass into box,10.8,False,green,15.7,9.5,2925
-1:46:31.08,1:46:31.59,A,A-far,red,True,pass into box,16.3,False,green,1.2,11.7,3438
-1:46:39.39,1:46:39.49,A,A-near,green,False,shot,19.3,False,green,5.6,3.1,4050
-1:46:48.50,1:46:48.80,A,A-near,green,False,pass into box,21.6,False,,5.0,5.0,4078
-1:46:51.20,1:46:53.71,A,A-near,green,False,pass into box,29.9,False,,14.8,26.7,4078
-1:47:19.33,1:47:19.53,A,A-near,green,False,kick,16.4,False,red,12.4,26.3,312
-1:47:27.94,1:47:30.64,A,A-near,green,False,pass,15.8,False,green,31.1,26.8,479
-1:47:36.75,1:47:37.75,A,A-near,green,False,kick,20.3,False,,24.2,20.3,479
-1:47:38.45,1:47:39.85,A,A-near,green,False,pass into box,16.6,False,green,6.3,16.3,479
-1:48:21.49,1:48:22.00,B,B-near,green,True,shot,14.5,False,red,6.4,5.3,8
-1:48:22.10,1:48:22.20,B,B-near,red,False,shot,11.5,False,red,6.4,5.3,5
-1:48:22.80,1:48:22.90,B,B-near,green,True,pass into box,8.9,False,red,16.2,13.6,19
-1:48:24.00,1:48:24.10,B,B-near,green,True,shot,16.0,False,red,-2.7,-0.6,19
-1:49:08.04,1:49:08.34,A,A-far,green,False,pass into box,9.3,False,,-17.0,1.7,353
-1:49:15.25,1:49:15.95,A,A-near,green,False,pass,4.7,False,green,17.3,13.2,321
+1:09:05.84,1:09:05.94,A,A-near,green,False,lost,3.1,False,red,30.2,10.0,1294
+1:09:06.04,1:09:08.14,A,A-near,red,True,kick,46.1,True,green,25.4,16.1,704
+1:09:08.64,1:09:08.74,A,A-near,green,False,pass,31.5,True,green,30.7,7.6,3
+1:09:09.85,1:09:09.95,A,A-near,red,True,pass,17.9,False,red,31.5,8.7,5
+1:09:12.25,1:09:13.15,A,A-near,green,False,pass into box,23.6,False,red,29.3,5.0,833
+1:09:15.15,1:09:15.55,A,A-near,green,False,kept,2.5,False,red,28.5,2.2,1474
+1:09:16.65,1:09:18.75,A,A-near,red,True,cross,34.3,True,red,3.4,12.8,1544
+1:09:18.85,1:09:18.95,A,A-near,green,False,cross,34.6,True,red,5.5,9.3,833
+1:09:23.06,1:09:23.26,A,A-near,green,False,pass,0.0,False,green,19.7,13.4,1630
+1:09:25.36,1:09:26.66,A,A-near,green,False,pass,6.5,False,green,22.7,3.7,1630
+1:09:26.76,1:09:27.06,A,A-near,green,False,pass,18.2,False,green,26.2,9.3,574
+1:09:28.56,1:09:28.66,A,A-near,green,False,pass,27.9,False,green,27.6,13.3,574
+1:09:29.47,1:09:29.77,A,A-near,green,False,pass,22.3,False,green,28.0,14.7,1645
+1:09:30.37,1:09:30.57,A,A-near,green,False,pass,0.6,False,green,22.8,9.1,1630
+1:09:31.17,1:09:31.37,A,A-near,green,False,shot,19.8,False,green,1.0,0.6,1630
+1:09:31.77,1:09:31.87,A,A-near,green,False,pass into box,21.0,False,,-34.3,10.8,574
+1:10:38.93,1:10:39.23,B,B-near,red,False,lost,0.0,False,green,-35.6,1.2,336
+1:10:44.34,1:10:46.14,B,B-near,green,True,kick,30.4,True,red,27.9,32.6,327
+1:10:46.24,1:10:46.34,B,B-near,red,False,kick,42.2,True,green,27.9,32.6,336
+1:10:48.74,1:10:48.94,B,B-near,green,True,pass,47.5,True,green,27.5,30.7,327
+1:10:53.95,1:10:54.15,B,B-near,green,True,kept,0.4,False,,29.3,28.1,653
+1:10:54.65,1:10:55.45,B,B-near,green,True,cross,39.8,True,,15.1,15.3,653
+1:10:57.25,1:10:59.46,B,B-near,green,True,pass into box,21.3,False,red,28.8,26.6,653
+1:10:59.56,1:10:59.66,B,B-near,red,False,pass into box,27.3,False,green,28.8,26.6,4
+1:10:59.86,1:10:59.96,B,B-near,red,False,kick,38.4,True,green,28.8,25.8,4
+1:11:02.16,1:11:02.26,B,B-near,red,False,kick,24.0,False,green,29.8,22.8,363
+1:11:21.08,1:11:21.28,B,B-far,red,False,shot,17.9,False,red,-12.5,11.8,12
+1:11:21.48,1:11:21.78,B,B-far,red,False,cross,32.9,True,red,-27.3,42.9,9
+1:11:22.78,1:11:23.18,B,B-far,green,True,pass,0.0,False,green,-21.7,11.3,255
+1:11:24.98,1:11:25.08,B,B-far,red,False,pass,5.9,False,red,-30.7,0.0,299
+1:11:28.78,1:11:28.88,B,B-far,red,False,pass into box,11.8,False,red,-4.2,3.8,594
+1:11:30.99,1:11:31.19,B,B-far,red,False,pass,0.0,False,red,-18.4,30.5,341
+1:11:43.30,1:11:44.70,B,B-far,green,True,kick,36.1,True,red,-34.8,-0.7,1645
+1:11:44.80,1:11:44.90,B,B-far,red,False,pass,0.0,False,red,-16.1,16.8,1740
+1:11:56.41,1:11:56.71,B,B-far,red,False,pass,7.2,False,red,-23.2,16.0,2105
+1:11:57.71,1:11:57.91,B,B-far,red,False,kick,8.1,False,,-22.0,10.3,2770
+1:12:14.33,1:12:15.23,B,B-far,green,True,pass into box,10.3,False,green,-19.7,14.2,1789
+1:12:16.73,1:12:17.83,B,B-far,green,True,pass into box,29.5,False,green,6.0,10.1,3116
+1:12:27.04,1:12:27.24,B,B-near,green,True,pass into box,16.3,False,green,9.7,11.9,3576
+1:12:28.04,1:12:28.94,B,B-near,green,True,pass into box,8.2,False,green,5.1,10.9,3576
+1:12:30.95,1:12:31.05,B,B-near,green,True,pass into box,14.8,False,green,-0.3,13.3,3576
+1:12:35.85,1:12:36.95,B,B-near,green,True,cross,44.5,True,red,-20.0,9.0,3174
+1:12:39.36,1:12:39.76,B,B-near,green,True,dribble into box,0.0,False,green,8.8,12.4,3174
+1:12:49.26,1:12:49.57,B,B-near,green,True,shot,30.2,True,green,7.2,4.5,4042
+1:13:06.78,1:13:16.79,B,B-near,green,True,shot,45.2,True,,3.8,3.6,4591
+1:13:20.00,1:13:21.60,B,B-near,red,False,cross,36.2,True,,19.7,2.7,4573
+1:14:20.56,1:14:21.56,A,A-far,green,False,pass into box,10.2,False,,-19.9,2.2,680
+1:14:24.16,1:14:25.86,A,A-near,green,False,kept,0.0,False,,-13.6,0.6,6
+1:14:31.27,1:14:32.47,A,A-far,green,False,pass into box,14.3,False,green,-24.6,5.9,962
+1:14:34.17,1:14:34.27,A,A-far,green,False,lost,4.5,False,red,-31.6,5.4,1222
+1:14:34.67,1:14:35.27,A,A-far,red,True,kick,36.8,True,green,-36.0,4.9,1283
+1:14:37.27,1:14:37.77,A,A-far,red,True,kick,42.0,True,green,-19.6,43.7,1119
+1:15:16.51,1:15:16.71,A,A-far,red,True,kick,32.0,True,green,-32.3,22.7,1230
+1:15:56.25,1:15:56.35,A,A-near,red,True,pass,45.4,True,red,-20.4,4.5,1283
+1:15:56.55,1:15:56.65,A,A-near,green,False,cross,46.0,True,red,-18.7,4.8,2279
+1:15:58.95,1:15:59.96,A,A-far,green,False,pass,3.3,False,green,-33.7,24.7,1941
+1:16:00.46,1:16:00.56,A,A-far,green,False,pass into box,25.6,False,red,-33.5,24.7,2271
+1:16:00.76,1:16:00.86,A,A-far,red,True,cross,37.8,True,green,-3.5,3.0,2443
+1:16:01.06,1:16:01.26,A,A-far,green,False,pass,0.0,False,green,0.3,0.8,2440
+1:16:44.60,1:16:45.00,A,A-near,green,False,cross,32.0,True,green,11.5,3.2,3289
+1:16:46.10,1:16:48.90,A,A-near,green,False,cross,31.9,True,,-3.5,2.0,3289
+1:16:51.41,1:16:53.01,A,A-far,green,False,pass,34.4,True,green,-30.7,38.7,3498
+1:17:01.32,1:17:01.42,A,A-far,green,False,pass,3.8,False,green,-14.7,0.1,5056
+1:17:01.92,1:17:03.02,A,A-far,green,False,pass into box,9.4,False,green,-9.5,-0.1,5171
+1:17:06.92,1:17:07.42,A,A-far,green,False,cross,34.2,True,green,-8.4,0.3,4448
+1:17:08.02,1:17:08.22,A,A-far,green,False,kept,6.4,False,,-8.2,0.6,5171
+1:17:10.43,1:17:12.03,A,A-near,green,False,pass,43.2,True,green,-32.5,22.6,4859
+1:17:14.93,1:17:16.73,A,A-far,green,False,kick,34.7,True,,-21.2,29.0,5171
+1:17:38.95,1:17:39.05,A,A-far,green,False,pass into box,10.8,False,,-29.5,25.7,838
+1:17:57.87,1:17:58.07,A,A-far,green,False,kick,13.1,False,red,-32.5,22.6,1569
+1:17:58.27,1:17:58.47,A,A-far,red,True,kick,14.8,False,green,-34.0,9.1,1008
+1:17:58.67,1:17:58.77,A,A-far,green,False,pass,10.0,False,green,-34.1,7.2,1569
+1:18:06.58,1:18:06.68,A,A-far,red,True,kick,34.1,True,green,-24.6,36.3,1971
+1:19:22.16,1:19:24.16,A,A-near,green,False,pass into box,21.6,False,red,19.6,4.1,7
+1:19:25.86,1:19:25.96,A,A-near,red,True,cross,33.1,True,green,19.0,18.7,553
+1:19:26.36,1:19:26.46,A,A-near,green,False,shot,41.1,True,green,1.4,1.9,643
+1:19:28.96,1:19:29.06,A,A-near,green,False,shot,11.7,False,green,14.7,9.1,716
+1:19:29.77,1:19:30.17,A,A-near,green,False,pass into box,10.4,False,red,33.0,19.8,744
+1:19:30.27,1:19:30.77,A,A-near,red,True,pass into box,23.0,False,green,18.8,12.3,553
+1:19:32.17,1:19:32.87,A,A-near,green,False,pass,6.4,False,green,22.4,15.1,863
+1:19:33.77,1:19:34.27,A,A-near,green,False,kick,18.1,False,red,31.5,7.2,860
+1:19:34.77,1:19:35.37,A,A-near,red,True,kick,15.1,False,,23.3,12.8,727
+1:19:35.47,1:19:35.67,A,A-near,green,False,kick,24.1,False,red,23.3,12.8,899
+1:19:36.67,1:19:37.57,A,A-near,red,True,kick,35.7,True,green,22.7,9.9,727
+1:19:38.47,1:19:38.77,A,A-near,red,True,kick,13.0,False,,31.6,5.6,727
+1:19:38.87,1:19:39.07,A,A-near,green,False,kick,18.3,False,,31.1,5.2,863
+1:19:43.08,1:19:43.18,A,A-near,red,True,lost,3.0,False,green,14.6,3.7,727
+1:19:43.28,1:19:43.38,A,A-near,green,False,pass,1.9,False,green,8.0,2.6,962
+1:19:43.58,1:19:44.58,A,A-near,green,False,pass into box,21.2,False,red,4.9,15.3,862
+1:20:34.43,1:20:36.43,A,A-near,red,True,lost,6.0,False,green,18.4,13.4,146
+1:20:36.53,1:20:36.63,A,A-near,green,False,lost,5.2,False,red,6.1,4.0,435
+1:20:36.83,1:20:37.03,A,A-near,green,False,shot,19.4,False,green,4.0,1.1,435
+1:20:37.23,1:20:37.43,A,A-near,green,False,shot,35.4,True,,4.0,1.1,629
+1:21:36.99,1:21:37.59,B,B-near,green,True,kick,32.8,True,,32.7,24.8,483
+1:22:31.25,1:22:35.55,B,B-far,red,False,pass,7.8,False,red,-27.0,23.6,8
+1:23:38.71,1:23:39.21,A,A-near,green,False,pass into box,17.6,False,,18.4,35.0,495
+1:23:53.83,1:23:54.53,A,A-near,green,False,pass into box,16.6,False,red,5.2,10.7,2855
+1:24:15.85,1:24:17.35,A,A-near,green,False,kick,10.3,False,red,27.4,17.1,4303
+1:24:18.45,1:24:19.35,A,A-near,red,True,shot,40.3,True,red,1.5,2.3,2325
+1:24:22.86,1:24:23.26,A,A-near,green,False,cross,43.3,True,,-12.7,0.4,4020
+1:24:26.06,1:24:27.36,A,A-near,green,False,pass into box,10.5,False,green,-9.2,4.4,4303
+1:24:33.67,1:24:34.27,A,A-far,green,False,kick,19.3,False,,-11.8,31.9,4344
+1:28:12.99,1:28:16.99,B,B-near,green,True,lost,3.7,False,red,34.6,3.6,2
+1:28:22.20,1:28:22.30,B,B-near,red,False,pass,28.6,False,red,31.6,11.8,462
+1:28:24.40,1:28:24.60,B,B-near,red,False,pass,39.8,True,red,30.9,6.3,475
+1:28:27.70,1:28:27.80,B,B-near,red,False,kick,21.5,False,green,32.0,9.4,475
+1:28:28.00,1:28:28.10,B,B-near,green,True,pass,30.2,True,green,31.3,7.8,485
+1:28:33.81,1:28:34.01,B,B-near,red,False,kept,4.6,False,green,27.7,6.6,462
+1:28:43.62,1:28:43.92,A,A-near,green,False,kept,6.3,False,,7.4,26.6,28
+1:28:55.53,1:28:56.83,A,A-far,green,False,dribble into box,3.9,False,,-11.7,16.1,285
+1:29:30.16,1:29:30.26,B,B-near,green,True,kick,28.1,False,,24.5,-0.1,10
+1:29:34.27,1:29:34.37,B,B-near,red,False,kept,3.6,False,,1.8,3.0,7
+1:29:34.47,1:29:34.57,B,B-near,red,False,pass,2.3,False,red,17.4,22.8,15
+1:29:34.67,1:29:35.47,B,B-near,red,False,cross,43.1,True,green,17.5,22.8,7
+1:29:38.87,1:29:39.07,B,B-near,red,False,kick,10.3,False,green,11.5,19.1,15
+1:29:39.37,1:29:39.97,B,B-near,green,True,pass,13.4,False,green,15.3,22.9,10
+1:29:40.07,1:29:40.27,B,B-near,green,True,kick,9.3,False,red,11.4,19.0,16
+1:29:40.38,1:29:41.08,B,B-near,red,False,kick,17.7,False,green,17.7,19.3,15
+1:29:41.18,1:29:41.28,B,B-near,green,True,kick,9.2,False,red,20.0,27.8,16
+1:29:41.48,1:29:41.78,B,B-near,red,False,kick,15.3,False,green,16.3,22.2,15
+1:29:41.88,1:29:41.98,B,B-near,green,True,pass,9.9,False,green,16.3,22.2,16
+1:29:42.18,1:29:42.28,B,B-near,green,True,kick,9.8,False,red,17.5,19.3,337
+1:29:43.68,1:29:43.78,B,B-near,green,True,pass,10.9,False,green,27.2,41.7,10
+1:29:43.88,1:29:44.48,B,B-near,green,True,kick,24.8,False,red,16.2,22.0,337
+1:29:45.78,1:29:46.68,B,B-near,green,True,kick,9.6,False,red,34.3,39.1,10
+1:29:47.58,1:29:47.88,B,B-near,green,True,pass,35.5,True,green,34.4,38.3,10
+1:29:57.99,1:29:58.49,B,B-near,green,True,kick,40.0,True,,28.8,29.8,10
+1:30:01.90,1:30:03.20,B,B-near,red,False,cross,34.9,True,,6.2,25.7,582
+1:30:14.11,1:30:14.41,B,B-far,green,True,lost,4.1,False,red,-13.7,12.0,1823
+1:30:15.11,1:30:15.21,B,B-far,red,False,pass into box,22.3,False,green,-24.8,13.1,1109
+1:30:16.41,1:30:16.61,B,B-far,green,True,kick,15.9,False,,-31.6,17.3,2009
+1:30:22.12,1:30:22.72,B,B-far,red,False,pass into box,14.0,False,red,-36.0,28.7,2114
+1:30:22.82,1:30:22.92,B,B-far,green,True,kept,0.0,False,,-35.5,28.2,2024
+1:30:23.02,1:30:23.22,B,B-far,red,False,kick,24.3,False,,-35.8,27.4,1949
+1:30:23.32,1:30:23.92,B,B-far,green,True,kick,39.5,True,red,-20.4,18.4,2024
+1:30:36.33,1:30:36.63,B,B-far,red,False,kick,10.7,False,,-21.3,15.9,2602
+1:30:47.44,1:30:47.54,A,A-far,green,False,pass into box,15.0,False,,-4.5,12.8,55
+1:30:54.15,1:30:54.75,A,A-near,green,False,kick,28.9,False,,9.3,27.0,344
+1:30:58.15,1:31:00.45,A,A-near,green,False,pass,8.9,False,green,29.3,13.5,762
+1:31:00.96,1:31:02.26,A,A-near,green,False,pass into box,27.7,False,,-20.2,2.7,344
+1:31:10.47,1:31:10.97,A,A-far,green,False,lost,5.8,False,red,-28.7,28.8,1222
+1:31:33.49,1:31:34.49,A,A-far,red,True,pass into box,26.3,False,green,-0.2,14.6,6
+1:31:42.20,1:31:42.30,A,A-far,red,True,kick,30.2,True,,-32.2,23.7,646
+1:31:53.81,1:31:54.21,A,A-far,green,False,kept,3.2,False,,-12.5,8.5,570
+1:31:56.41,1:31:56.51,A,A-far,green,False,pass into box,8.1,False,green,-15.2,2.3,1006
+1:31:56.61,1:31:56.71,A,A-far,green,False,pass into box,11.9,False,,-14.3,2.3,594
+1:32:03.92,1:32:05.02,A,A-far,green,False,kick,19.5,False,,-29.6,21.9,570
+1:32:34.05,1:32:34.25,A,A-far,green,False,shot,36.5,True,green,-8.4,16.5,462
+1:32:35.55,1:32:35.65,A,A-far,green,False,lost,5.5,False,red,-2.1,17.5,628
+1:32:41.56,1:32:45.06,A,A-far,green,False,pass,7.8,False,green,-6.3,12.6,667
+1:32:45.16,1:32:45.26,A,A-far,green,False,pass into box,8.3,False,green,2.9,14.0,997
+1:32:45.66,1:32:45.96,A,A-far,green,False,pass into box,16.2,False,red,-7.1,-0.6,1014
+1:32:57.97,1:32:58.37,A,A-far,green,False,pass,11.0,False,green,-2.3,28.2,1298
+1:35:18.71,1:35:18.81,A,A-far,green,False,shot,13.3,False,,-10.7,13.2,582
+1:35:23.92,1:35:24.22,A,A-near,green,False,pass into box,10.1,False,green,12.4,23.9,2
+1:35:31.23,1:35:35.13,A,A-near,green,False,pass into box,9.9,False,red,-14.2,7.5,1520
+1:35:35.23,1:35:36.43,A,A-near,red,True,kept,0.0,False,,9.7,4.7,1564
+1:35:46.14,1:35:47.44,A,A-far,green,False,pass into box,13.8,False,,-0.9,6.4,1520
+1:35:51.15,1:35:52.25,A,A-near,green,False,pass,14.9,False,green,29.7,18.2,1493
+1:35:59.75,1:36:00.76,A,A-near,green,False,kept,0.0,False,,24.0,15.4,1493
+1:38:05.98,1:38:09.58,A,A-far,green,False,pass into box,16.2,False,,-9.8,15.2,407
+1:38:45.22,1:38:45.32,A,A-far,red,True,kick,37.0,True,,-20.3,20.1,4
+1:39:40.87,1:39:42.08,A,A-near,green,False,pass,5.4,False,green,16.7,11.6,474
+1:39:43.28,1:39:43.98,A,A-near,green,False,pass into box,21.9,False,,10.0,35.6,663
+1:40:46.64,1:40:47.54,A,A-near,green,False,pass,3.7,False,green,18.7,25.9,127
+1:40:47.64,1:40:49.34,A,A-near,green,False,lost,4.9,False,red,16.1,34.2,994
+1:40:59.95,1:41:00.95,B,B-far,red,False,lost,7.9,False,green,-21.4,5.0,11
+1:41:01.06,1:41:01.16,B,B-far,green,True,kick,9.1,False,,-21.1,4.7,172
+1:41:03.96,1:41:04.06,B,B-far,green,True,shot,44.6,True,,-5.3,1.1,149
+1:41:08.46,1:41:09.06,B,B-far,green,True,kept,0.0,False,,-18.3,3.4,329
+1:41:24.28,1:41:24.38,B,B-near,red,False,cross,34.5,True,red,-0.9,6.3,15
+1:41:24.78,1:41:24.98,B,B-near,red,False,cross,35.6,True,,-0.5,6.6,208
+1:42:14.73,1:42:16.33,A,A-near,green,False,kick,12.6,False,,23.3,30.1,4
+1:44:07.24,1:44:08.84,B,B-near,red,False,kick,17.1,False,,2.6,32.6,6
+1:45:54.95,1:45:56.65,A,A-near,green,False,pass,3.1,False,green,5.5,5.9,1718
+1:45:56.75,1:45:57.35,A,A-near,green,False,shot,18.3,False,,3.0,2.6,2193
+1:45:57.65,1:45:57.75,A,A-near,green,False,shot,20.0,False,,3.0,2.6,1896
+1:46:07.26,1:46:08.86,A,A-far,green,False,pass into box,9.7,False,,-2.6,7.6,2586
+1:46:12.67,1:46:13.17,A,A-near,green,False,pass,17.1,False,green,30.3,15.0,2587
+1:46:17.67,1:46:18.07,A,A-near,green,False,cross,45.7,True,green,1.3,7.1,2937
+1:46:21.27,1:46:21.38,A,A-near,red,True,dribble into box,5.8,False,green,13.0,9.5,3063
+1:46:21.58,1:46:22.08,A,A-near,red,True,pass into box,11.4,False,green,22.1,9.5,3063
+1:46:22.88,1:46:23.18,A,A-near,green,False,lost,5.5,False,red,5.7,18.1,3033
+1:46:23.58,1:46:24.28,A,A-near,red,True,pass into box,20.2,False,green,6.2,27.9,3069
+1:46:24.38,1:46:24.48,A,A-near,green,False,pass into box,24.9,False,,4.4,28.4,3102
+1:46:31.08,1:46:31.59,A,A-far,red,True,pass into box,19.9,False,red,-10.0,19.2,3438
+1:46:32.99,1:46:33.79,A,A-far,red,True,kept,0.0,False,green,4.7,10.3,3592
+1:46:33.89,1:46:33.99,A,A-far,red,True,kept,0.0,False,green,4.7,10.3,3742
+1:46:43.50,1:46:43.80,A,A-near,green,False,cross,42.2,True,,-4.4,4.2,4078
+1:46:48.50,1:46:49.20,A,A-near,green,False,cross,46.6,True,,6.5,5.4,4078
+1:46:51.20,1:46:53.71,A,A-near,green,False,pass into box,22.3,False,,7.0,15.7,4078
+1:47:19.33,1:47:19.53,A,A-near,green,False,kick,16.2,False,red,12.3,26.2,312
+1:47:27.94,1:47:30.64,A,A-near,green,False,pass,15.3,False,green,31.1,26.8,479
+1:47:34.65,1:47:35.25,A,A-near,green,False,kept,0.0,False,,23.3,21.9,479
+1:47:38.45,1:47:39.85,A,A-near,green,False,pass,16.1,False,green,9.4,17.4,479
+1:48:21.49,1:48:22.00,B,B-near,green,True,shot,22.7,False,red,2.2,0.2,8
+1:48:22.10,1:48:22.20,B,B-near,red,False,pass into box,24.6,False,green,-1.6,12.0,5
+1:49:08.04,1:49:08.34,A,A-far,green,False,pass into box,9.2,False,,-18.0,1.4,353
+1:49:15.25,1:49:15.95,A,A-near,green,False,pass,4.6,False,green,17.4,13.3,321
 1:49:16.15,1:49:18.85,A,A-near,green,False,kick,16.6,False,red,10.3,24.4,466
-1:49:31.77,1:49:33.77,A,A-near,red,True,lost,0.5,False,green,23.7,22.3,247
-1:49:34.07,1:49:34.87,A,A-near,green,False,pass into box,20.9,False,red,19.0,21.1,321
-1:49:36.57,1:49:36.77,A,A-near,green,False,lost,4.7,False,red,24.7,20.0,17
-1:49:36.87,1:49:37.57,A,A-near,red,True,shot,16.1,False,red,9.8,9.5,293
-1:49:39.07,1:49:39.47,A,A-near,red,True,pass,5.2,False,red,24.5,22.6,322
-1:49:40.17,1:49:42.18,A,A-near,red,True,kick,11.8,False,green,25.0,27.8,338
-1:49:59.29,1:49:59.69,A,A-far,green,False,pass into box,17.1,False,,-15.3,3.5,178
-1:50:03.50,1:50:05.00,A,A-near,red,True,dribble into box,0.0,False,,-5.7,-0.5,1
-1:50:23.12,1:50:23.72,A,A-far,green,False,pass,3.4,False,green,-19.9,10.2,1038
-1:50:23.92,1:50:24.82,A,A-far,green,False,kept,0.0,False,,-16.1,11.9,1128
-1:50:26.02,1:50:26.32,A,A-far,green,False,pass into box,12.9,False,,-11.9,10.0,1128
-1:50:41.03,1:50:42.24,B,B-far,green,True,kick,28.9,False,,-17.6,26.6,58
-1:50:44.64,1:50:45.14,B,B-far,red,False,pass,6.9,False,red,-24.6,5.8,311
-1:50:45.34,1:50:45.74,B,B-far,red,False,kept,4.9,False,,-26.4,6.3,336
-1:50:46.44,1:50:48.14,B,B-far,red,False,kick,11.7,False,green,-24.4,21.4,336
-1:50:48.34,1:50:48.54,B,B-far,green,True,kick,15.6,False,red,-23.9,21.9,341
-1:50:50.04,1:50:50.14,B,B-far,red,False,lost,3.5,False,green,-22.7,23.3,475
-1:50:50.84,1:50:51.95,B,B-far,green,True,kick,24.1,False,red,-12.8,24.0,476
-1:51:08.86,1:51:08.96,B,B-near,green,True,kick,8.1,False,,11.7,22.7,737
-1:51:13.57,1:51:13.77,B,B-near,green,True,pass,14.3,False,green,15.9,25.9,12
-1:51:46.10,1:51:46.20,B,B-near,red,False,cross,36.5,True,,13.2,1.9,203
-1:51:51.10,1:51:51.70,B,B-near,green,True,kept,3.6,False,,12.1,10.9,377
+1:49:31.77,1:49:33.77,A,A-near,red,True,lost,0.5,False,green,23.6,22.3,247
+1:49:34.47,1:49:34.87,A,A-near,green,False,pass,2.9,False,green,18.9,21.1,321
+1:49:35.87,1:49:36.07,A,A-near,green,False,lost,3.1,False,red,23.6,20.3,17
+1:49:36.17,1:49:37.57,A,A-near,red,True,pass,11.9,False,red,27.9,18.8,293
+1:49:38.07,1:49:39.47,A,A-near,red,True,pass,5.2,False,red,24.5,22.6,322
+1:49:40.17,1:49:42.28,A,A-near,red,True,lost,2.4,False,green,25.0,27.8,338
+1:49:59.29,1:49:59.69,A,A-far,green,False,shot,17.2,False,,-10.2,4.8,178
+1:50:05.20,1:50:05.50,A,A-far,green,False,pass into box,15.8,False,red,-7.7,10.2,480
+1:50:23.12,1:50:23.72,A,A-far,green,False,pass,3.4,False,green,-11.9,15.9,1038
+1:50:23.92,1:50:24.22,A,A-far,green,False,pass into box,11.0,False,red,-20.9,14.3,1128
+1:50:24.92,1:50:25.52,A,A-far,red,True,pass into box,20.2,False,green,-17.0,12.5,1024
+1:50:25.82,1:50:26.32,A,A-far,green,False,pass into box,13.5,False,,-12.0,9.9,1128
+1:50:41.03,1:50:42.84,B,B-far,green,True,cross,43.5,True,red,-20.0,6.9,58
+1:50:44.34,1:50:45.14,B,B-far,red,False,pass,6.1,False,red,-24.7,5.7,311
+1:50:45.34,1:50:45.74,B,B-far,red,False,kept,4.6,False,,-26.4,6.3,336
+1:50:46.44,1:50:48.24,B,B-far,red,False,kick,14.6,False,green,-35.8,10.6,336
+1:50:50.04,1:50:50.14,B,B-far,red,False,lost,3.3,False,green,-16.8,20.8,475
+1:50:50.84,1:50:51.34,B,B-far,green,True,kick,11.7,False,red,-22.4,24.2,476
+1:50:53.65,1:50:54.05,B,B-far,red,False,pass into box,25.8,False,green,5.0,14.4,512
+1:51:47.50,1:51:50.40,B,B-near,green,True,dribble into box,4.1,False,green,15.7,11.2,353
+1:51:50.60,1:51:52.31,B,B-near,green,True,pass into box,12.5,False,,11.1,14.0,377
