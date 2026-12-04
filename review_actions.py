@@ -14,7 +14,7 @@ on the labelled game ball.  The ball is tracked with the human labels as anchors
 turns that off.  --team red keeps only plays where red attacks; file names then start from the --out folder name:
   python review_actions.py game.mp4 results/full_match/detections_ballA.pkl.gz --team red --speed 2 --out review/red_assist_zone_actions
 """
-import argparse, bisect, csv, os, subprocess
+import argparse, bisect, csv, math, os, subprocess
 import cv2, numpy as np
 import analyze_events as ae
 from assist_zone_events import fmt_t
@@ -22,7 +22,9 @@ from review_stage import draw_frame, put
 from ball_truth import load_truth
 
 KEEP = ('shot', 'cross', 'pass into box', 'pass')      # 'kick' (no clear result) and 'dribble' are left out
-PRE_S, POST_S = 3.0, 2.0
+PRE_S, POST_S = 3.0, 1.5
+MAX_AFTER_S = 10.0       # a clip follows the attack after its last action for at most this long
+CLEARED_M = 40.0         # ball further than this from the goal line = attack over
 W, H = 1920, 1080        # full video resolution (was 854x480)
 K = H / 480              # text and box sizes were laid out for 480 lines
 CRF = 20
@@ -70,9 +72,42 @@ def main():
         bad = [tsec(r['start']) for r in csv.DictReader(open(rej))]
         moms = [m for m in moms if not any(abs(m['start'] - b) < 0.5 for b in bad)]
 
+    built = {}
+    for st in ae.stretches(frames):
+        g = ae.stretch_goal(st)
+        if g:
+            for f, b in zip(st, ae.build(st, g)):
+                if b:
+                    built[f['t']] = (f, b, g)
+    keys = sorted(built)
+
+    def attack_end(m):
+        """The attack goes on after the last action until the other team holds the ball (0.5 s), the ball is
+        cleared far from the goal, or the goal leaves the picture - at most MAX_AFTER_S."""
+        t = end = m['end']; lost = None; j = bisect.bisect_left(keys, t)
+        while j < len(keys) and keys[j] <= m['end'] + MAX_AFTER_S:
+            t = keys[j]; f, b, g = built[t]; j += 1
+            if g != m['goal'] or t - end > 1.0:
+                break
+            ball = b['ball']
+            if ball is None:
+                continue
+            if ball[1] > CLEARED_M:
+                break
+            near = [(math.hypot(p[2] - ball[0], p[3] - ball[1]), p) for p in b['players'] if p[1] != 'other']
+            dm, p = min(near, key=lambda x: x[0]) if near else (99, None)
+            if p is not None and dm <= ae.POSSESS_M and p[1] != m['team']:
+                lost = lost or t
+                if t - lost >= 0.5:
+                    return lost
+            else:
+                lost = None
+            end = t
+        return end
+
     clips = []                                   # merge plays whose clips overlap
     for m in moms:
-        s, e = m['start'] - PRE_S, m['end'] + POST_S
+        s, e = m['start'] - PRE_S, attack_end(m) + POST_S
         if clips and s <= clips[-1]['end']:
             c = clips[-1]; c['end'] = max(c['end'], e); c['moms'].append(m)
         else:
@@ -89,11 +124,11 @@ def main():
         os.makedirs(os.path.dirname(idx), exist_ok=True)
         with open(idx, 'w', newline='', encoding='utf-8') as f:
             w = csv.writer(f)
-            w.writerow(['n', 'clip_file', 'start', 'end', 'start_frame', 'end_frame', 'action', 'goal', 'team',
+            w.writerow(['n', 'clip_file', 'clip_start', 'clip_end', 'start', 'end', 'start_frame', 'end_frame', 'action', 'goal', 'team',
                         'actions_in_play', 'correct', 'note'])
             for c in clips:
                 m0 = c['moms'][0]
-                w.writerow([c['n'], c['name'] + '.mp4', fmt_t(m0['start']), fmt_t(c['moms'][-1]['end']),
+                w.writerow([c['n'], c['name'] + '.mp4', fmt_t(c['start']), fmt_t(c['end']), fmt_t(m0['start']), fmt_t(c['moms'][-1]['end']),
                             round(m0['start'] * vfps), round(c['moms'][-1]['end'] * vfps), c['action'],
                             m0['goal'], m0['team'], c['plays'], '', ''])
     from collections import Counter
@@ -102,14 +137,6 @@ def main():
     if a.index_only:
         return
 
-    built = {}
-    for st in ae.stretches(frames):
-        g = ae.stretch_goal(st)
-        if g:
-            for f, b in zip(st, ae.build(st, g)):
-                if b:
-                    built[f['t']] = (f, b, g)
-    keys = sorted(built)
     cap = cv2.VideoCapture(a.video); vfps = cap.get(5)
     step = max(1, round(a.speed / 2)); ofps = vfps * a.speed / step
     allp = os.path.join(a.out, base + '_all')

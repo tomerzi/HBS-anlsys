@@ -57,10 +57,11 @@ def main():
     want = {}                                   # analysed frame time -> (clip, why)
     if a.clips:
         for r in csv.DictReader(open(a.clips)):
-            t = tsec(r['start']) - 1.0
-            while t <= tsec(r['end']) + 1.0:
+            t0, t1 = (tsec(r['clip_start']), tsec(r['clip_end'])) if r.get('clip_start') else (tsec(r['start']) - 1, tsec(r['end']) + 1)
+            t = t0
+            while t <= t1:
                 k = snap(t); t += a.every
-                if k is None or any(abs(x - k) < 0.1 for x in tk[bisect.bisect_left(tk, k - 0.1):][:2]):
+                if k is None or any(abs(x - k) < 0.2 for x in tk[bisect.bisect_left(tk, k - 0.2):][:3]):
                     continue
                 f, b = built[k]; ball = b['ball']
                 sure = ball and ball[4] and len(f['balls']) == 1
