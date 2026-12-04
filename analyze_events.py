@@ -25,7 +25,8 @@ ACQ_CONF, ACQ_NEAR_CONF = 0.25, 0.10   # to start tracking: confident, or less c
 MIN_PLAYER_FRAMES = 3    # stage 2: frames inside to count
 MIN_POSS_FRAMES = 2      # stage 3: frames with the ball to count as possession
 BODY_CONF = 0.5         # a 'ball' on a player's body below this confidence is a shirt/knee/head
-PITCH_MARGIN = 0.0       # m beyond the pitch where a ball candidate is still kept
+PITCH_MARGIN = 15.0      # (tuned on the human labels) m beyond the pitch where a ball candidate is still kept
+OFF_PITCH_COST = 0.5     # reward taken off a candidate beyond the pitch lines
 STATIC_S, STATIC_FRAC = 2.0, 1.01  # 1.01 = off: tuned on the human labels (it dropped the real ball); was 0.4.
 # 'ball' at the same spot (+-1 m) in 40% of frames over +-2 s = object, not the ball
 MAX_APPARENT = 45.0     # m/s: fastest apparent (ground-projected) ball movement
@@ -126,9 +127,10 @@ def build(st, goal, pitch=(-36.0, 34.8, -0.8, 60.0), anchors=None):
                 cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
                 on_body = any(p[0] <= cx <= p[2] and p[1] <= cy <= p[1] + 0.75 * (p[3] - p[1]) for p in f['persons'])
                 spot = math.hypot(u, d - 11.0) <= 0.8 and b[4] < BODY_CONF           # the penalty spot
-                m = PITCH_MARGIN                       # a ball in the air projects beyond the lines
+                m = PITCH_MARGIN                       # a ball in the air projects beyond the lines: kept, but
+                inside = pitch[0] <= u <= pitch[1] and pitch[2] <= d <= pitch[3]   # it costs OFF_PITCH_COST
                 if pitch[0] - m <= u <= pitch[1] + m and pitch[2] - m <= d <= pitch[3] + m and not (on_body and b[4] < BODY_CONF) and not spot:
-                    cs.append((float(u), float(d), b[4], cx, cy))
+                    cs.append((float(u), float(d), b[4], cx, cy, 0.0 if inside else -OFF_PITCH_COST))
         all_cands.append(cs)
     ts = [f['t'] for f in st]
 
@@ -152,7 +154,7 @@ def build(st, goal, pitch=(-36.0, 34.8, -0.8, 60.0), anchors=None):
     near = lambda c, pl: min([math.hypot(c[0] - p[2], c[1] - p[3]) for p in pl] or [99])
     cands = [[c for c in all_cands[k] if not is_static(k, c)] if st[k]['views'].get(goal) is not None else []
              for k in range(len(st))]
-    cands = [[(*c[:5], near(c, pls[k])) for c in cs] for k, cs in enumerate(cands)]
+    cands = [[(*c[:5], near(c, pls[k]), c[5]) for c in cs] for k, cs in enumerate(cands)]
     no_ball = set()
     if anchors:                     # labelled frames: the real ball (even one the filters above dropped) or nothing
         akeys = sorted(anchors)
