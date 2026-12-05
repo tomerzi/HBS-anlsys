@@ -1,0 +1,274 @@
+<title>Ball sequences</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Sequence labelling tool, used on a phone with one thumb (also works on a laptop: arrows, Enter, 1/2/3).
+   One frame at a time, inside a short run of consecutive frames (10 per second).  The ball is suggested on every
+   frame; the labeller approves it with one tap or taps the real ball.  Ball height (ground / air / unsure) is kept
+   from frame to frame until changed.  At the end of each run a physics check flags frames worth a second look.
+   Colours: green = tracker detection, amber = tracker filled in, violet = suggested from your own marks,
+   blue = your answer.  Fixed dark theme (a pitch-side monitor). */
+:root{color-scheme:dark;--bg:#0d1a12;--panel:#14261b;--line:#26422f;--ink:#eef5ef;--mute:#9fb8a7;--ok:#2fd06b;--fill:#ffc233;--sug:#c58cff;--you:#4aa8ff;--bad:#ff5a4f}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;overflow-x:clip}
+.app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;gap:9px;padding-block:10px 16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{display:flex;align-items:center;gap:10px}
+h1{font-size:20px;font-weight:700;margin:0}
+.prog{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--ok);width:0}
+.count{font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px;white-space:nowrap}
+.meta{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}
+.meta b{color:var(--ink);font-weight:600}
+.strip{display:flex;gap:3px;direction:ltr}
+.strip button{flex:1;height:22px;border:0;border-radius:3px;background:var(--line);padding:0}
+.strip button.cur{outline:2px solid var(--ink);outline-offset:1px}
+.strip .s-ok{background:var(--ok)}.strip .s-point{background:var(--you)}.strip .s-none,.strip .s-out{background:#c9d6cd}.strip .s-skip{background:var(--fill)}.strip .s-flag{background:var(--bad)}
+.zoom{position:relative;background:#000;border-radius:10px;overflow:hidden;height:min(66vw,380px);touch-action:manipulation}
+.zoom canvas,.over canvas{display:block;width:100%;height:100%}
+.zbtn{position:absolute;bottom:8px;left:8px;display:flex;gap:6px}
+.zbtn button{width:44px;height:44px;border-radius:22px;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:22px}
+.hint{position:absolute;top:8px;right:8px;left:8px;font-size:13px;background:rgba(0,0,0,.6);padding:4px 8px;border-radius:6px;text-align:center}
+.over{border-radius:8px;overflow:hidden;height:min(42vw,140px);background:#000;width:min(100%,249px);align-self:center}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;border:2px solid currentColor;margin-inline-end:4px;vertical-align:-1px}
+.lg-ok{color:var(--ok)}.lg-fill{color:var(--fill)}.lg-sug{color:var(--sug)}.lg-you{color:var(--you)}
+.hgt{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:6px;align-items:center}
+.hgt span{font-size:14px;color:var(--mute)}
+.hgt button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:500 15px system-ui,sans-serif}
+.hgt button.on{background:var(--you);border-color:var(--you);color:#04121f;font-weight:700}
+.hgt.need button{border-color:var(--bad)}
+.btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.btns button{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:500 15px system-ui,sans-serif}
+.btns .yes{grid-column:1/-1;min-height:54px;background:var(--ok);border-color:var(--ok);color:#06210f;font-weight:700;font-size:18px}
+.btns button:disabled{opacity:.35}
+.nav{display:flex;gap:8px;align-items:center}
+.nav button{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:15px system-ui,sans-serif}
+.status{font-size:13px;color:var(--mute);min-height:18px}
+.saved{color:var(--you)}.warn{color:var(--bad)}
+.check{border:1px solid var(--bad);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.check h2{font-size:16px;margin:0}
+.check ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.check li{display:flex;gap:8px;align-items:center;font-size:14px}
+.check li span{flex:1}
+.check li button,.check>button{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:14px system-ui,sans-serif;padding:0 10px}
+.send{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.send>button,.dump button{min-height:46px;border-radius:10px;border:1px solid var(--you);background:transparent;color:var(--you);font:500 15px system-ui,sans-serif}
+.dump{display:flex;flex-direction:column;gap:6px}
+.dump textarea{width:100%;height:110px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:12px ui-monospace,monospace;direction:ltr}
+.diag{font-size:11px;color:var(--mute);direction:ltr;text-align:left;overflow-wrap:anywhere}
+</style>
+<div class="app" dir="rtl">
+  <div class="top"><h1>רצפים · סבב __ROUND__ · דף __PAGE__/__PAGES__</h1><div class="prog"><i id="bar"></i></div><span class="count" id="count">טוען…</span></div>
+  <div class="meta"><span id="m-name">—</span><b id="m-what"></b></div>
+  <div class="strip" id="strip"></div>
+  <div class="zoom" id="zoom"><canvas id="zc"></canvas><div class="hint" id="hint"></div>
+    <div class="zbtn"><button id="zin" aria-label="הגדל">+</button><button id="zout" aria-label="הקטן">−</button></div></div>
+  <div class="legend"><span class="lg-ok">tracker</span><span class="lg-fill">tracker השלים</span><span class="lg-sug">הצעה מהסימונים שלך</span><span class="lg-you">התשובה שלך</span></div>
+  <div class="hgt" id="hgt"><span>גובה:</span><button data-h="ground">קרקע</button><button data-h="air">אוויר</button><button data-h="unsure">לא בטוח</button></div>
+  <div class="btns">
+    <button class="yes" id="b-ok">✓ ההצעה נכונה</button>
+    <button id="b-none">לא רואים כדור</button>
+    <button id="b-out">מחוץ למשחק</button>
+    <button id="b-skip">לא בטוח</button>
+  </div>
+  <div class="nav"><button id="prev">→ הקודם</button><button id="next">הבא ←</button><span style="flex:1"></span><button id="pseq">רצף קודם</button><button id="nseq">רצף הבא</button></div>
+  <div class="status" id="status"></div>
+  <div class="check" id="check" hidden><h2 id="check-h"></h2><ul id="check-l"></ul><button id="check-done">הכול נבדק · לרצף הבא</button></div>
+  <div class="over" id="over"><canvas id="oc"></canvas></div>
+  <div class="send"><button id="b-send">שלח את התיוגים (<span id="nloc">0</span> שמורים בטלפון)</button>
+    <div class="status" id="send-msg"></div>
+    <div class="dump" id="dump" hidden><span style="font-size:13px;color:var(--mute)">אם השליחה לא הצליחה: העתק את הטקסט ושלח אותו</span>
+      <textarea id="dump-t" readonly></textarea><button id="b-copy">העתק</button></div></div>
+  <div class="diag" id="diag"></div>
+</div>
+<script id="frames" type="application/json">__FRAMES__</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'bs-r__ROUND__-p__PAGE__';
+let F = [], A = {}, i = 0, img = null, zw = 300, cx = 0, cy = 0, db = null, me = null, dbState = 'db …', flash = null, moved = false;
+let H = {};                       // current height per sequence (kept from frame to frame until changed)
+const cache = {};
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const load = k => { const f = F[k]; if (!f) return null; if (!cache[f.id]) { const m = new Image(); m.src = f.src; cache[f.id] = m; } return cache[f.id]; };
+const lsGet = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } };
+const lsSet = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(lsGet(), A))); } catch (e) {} $('nloc').textContent = Object.keys(lsGet()).length; };
+const seqIdx = s => F.map((f, n) => f.seq === s ? n : -1).filter(n => n >= 0);
+const pos = a => a && a.x != null ? [a.x, a.y] : null;
+
+// Suggested ball for frame n: between two of your own corrections -> straight line between them; right after a
+// correction -> continue its motion; otherwise the tracker.  src says where it came from (colour of the ring).
+function suggest(n) {
+  const f = F[n], S = seqIdx(f.seq), tr = f.tracked;
+  const fixed = m => { const a = A[F[m].id]; return a && a.x != null && a.verdict === 'point' ? a : null; };
+  let b = -1, c = -1;
+  for (const m of S) { if (m < n && fixed(m)) b = m; if (m > n && fixed(m) && c < 0) c = m; }
+  const near = (a, p) => p && Math.hypot(a.x - p[0], a.y - p[1]) < 25;
+  if (b >= 0 && c >= 0 && c - b <= 12) {
+    const p = fixed(b), q = fixed(c), u = (n - b) / (c - b);
+    return { x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u, src: 'sug' };
+  }
+  if (b >= 0 && n - b <= 3 && !near(fixed(b), F[b].tracked)) {          // the tracker was wrong just before
+    const p = fixed(b), prev = b - 1 >= S[0] ? A[F[b - 1].id] : null;
+    const v = prev && prev.x != null ? [(p.x - prev.x), (p.y - prev.y)] : [0, 0];
+    const sp = { x: p.x + v[0] * (n - b), y: p.y + v[1] * (n - b), src: 'sug' };
+    if (tr && Math.hypot(tr[0] - sp.x, tr[1] - sp.y) < 25) return { x: tr[0], y: tr[1], src: tr[2] ? 'ok' : 'fill' };
+    return sp;
+  }
+  return tr ? { x: tr[0], y: tr[1], src: tr[2] ? 'ok' : 'fill' } : null;
+}
+
+function fit(c) { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1; c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); return d; }
+function ring(ctx, x, y, r, col, w, dash) { ctx.beginPath(); ctx.setLineDash(dash || []); ctx.arc(x, y, r, 0, 7); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); ctx.setLineDash([]); }
+function view() { const f = F[i], zc = $('zc'), zh = zw * zc.clientHeight / zc.clientWidth;
+  return { sx: Math.max(0, Math.min(f.w - zw, cx - zw / 2)), sy: Math.max(0, Math.min(f.h - zh, cy - zh / 2)), zh, k: zc.clientWidth / zw }; }
+function diag(m) { $('diag').textContent = m + ' | frames ' + F.length + ' | ' + dbState; }
+
+function draw() {
+  const f = F[i]; if (!f || !img || !img.complete || !img.naturalWidth) return;
+  const zc = $('zc'), d = fit(zc), ctx = zc.getContext('2d'), v = view();
+  ctx.setTransform(d, 0, 0, d, 0, 0); ctx.imageSmoothingEnabled = v.k < 3;
+  ctx.drawImage(img, v.sx, v.sy, zw, v.zh, 0, 0, zc.clientWidth, zc.clientHeight);
+  const P = (x, y) => [(x - v.sx) * v.k, (y - v.sy) * v.k];
+  f.cands.forEach(c => { const [x, y] = P(c[0], c[1]); ring(ctx, x, y, Math.max(11, c[2] * v.k * .6), '#c9d6cd', 1.5, [4, 3]); });
+  // trail: your answers on the previous frames of this run (the ball's path so far)
+  const S = seqIdx(f.seq).filter(m => m < i && A[F[m].id] && A[F[m].id].x != null).slice(-8);
+  ctx.strokeStyle = 'rgba(74,168,255,.7)'; ctx.lineWidth = 2; ctx.beginPath();
+  S.forEach((m, j) => { const [x, y] = P(A[F[m].id].x, A[F[m].id].y); j ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
+  S.forEach(m => { const a = A[F[m].id], [x, y] = P(a.x, a.y); ctx.fillStyle = a.h === 'air' ? '#fff' : css('--you'); ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill(); });
+  const a = A[f.id], s = suggest(i);
+  if (s) { const [x, y] = P(s.x, s.y); ring(ctx, x, y, 17, css(s.src === 'ok' ? '--ok' : s.src === 'fill' ? '--fill' : '--sug'), 3, s.src === 'sug' ? [6, 4] : null); }
+  if (a && a.x != null) { const [x, y] = P(a.x, a.y); ring(ctx, x, y, 23, css('--you'), 3); }
+  if (flash) { ctx.fillStyle = flash; ctx.globalAlpha = .22; ctx.fillRect(0, 0, zc.clientWidth, zc.clientHeight); ctx.globalAlpha = 1; }
+  const oc = $('oc'), d2 = fit(oc), o = oc.getContext('2d'), k = oc.clientWidth / f.w;
+  o.setTransform(d2, 0, 0, d2, 0, 0); o.drawImage(img, 0, 0, oc.clientWidth, oc.clientHeight);
+  if (s) ring(o, s.x * k, s.y * k, 5, css('--sug'), 2);
+  o.strokeStyle = '#fff'; o.lineWidth = 1.5; o.strokeRect(v.sx * k, v.sy * k, zw * k, v.zh * k);
+}
+
+function strip() {
+  const f = F[i], S = seqIdx(f.seq), flags = new Set(physics(f.seq).map(x => x.n));
+  $('strip').replaceChildren(...S.map(m => { const b = document.createElement('button'), a = A[F[m].id];
+    b.className = (a ? 's-' + a.verdict : '') + (flags.has(m) && !(a && a.checked) ? ' s-flag' : '') + (m === i ? ' cur' : '');
+    b.setAttribute('aria-label', 'פריים ' + (F[m].k + 1)); b.onclick = () => { moved = true; show(m); }; return b; }));
+}
+function heightUI() { const f = F[i], a = A[f.id], h = a && a.h || H[f.seq];
+  document.querySelectorAll('#hgt button').forEach(b => b.classList.toggle('on', b.dataset.h === h)); $('hgt').classList.remove('need'); }
+
+function show(n, keepView) {
+  i = Math.max(0, Math.min(F.length - 1, n)); const f = F[i], s = suggest(i), a = A[f.id];
+  if (!keepView) { const p = pos(a) || (s ? [s.x, s.y] : null); cx = p ? p[0] : f.w / 2; cy = p ? p[1] : f.h / 2; }
+  const S = seqIdx(f.seq), nseq = new Set(F.map(x => x.seq)).size;
+  $('m-name').textContent = 'רצף ' + f.seq + '/' + nseq + ' · פריים ' + (f.k + 1) + '/' + S.length + ' · ' + f.time;
+  $('m-what').textContent = 'קטע ' + f.clip + ' · ' + f.action;
+  $('b-ok').disabled = !s;
+  $('hint').textContent = !s ? 'אין הצעה. לחץ על הכדור, או "לא רואים כדור"' : s.src === 'sug' ? 'הסגול = המשך המסלול מהסימונים שלך. ✓ או לחץ על הכדור' : 'לחץ על הכדור האמיתי, או ✓ אם ההצעה נכונה';
+  $('status').className = 'status' + (a ? ' saved' : '');
+  $('status').textContent = a ? 'כבר סומן: ' + ({ ok: 'ההצעה נכונה', point: 'סימנת מיקום', none: 'אין כדור', out: 'מחוץ למשחק', skip: 'לא בטוח' })[a.verdict] + (a.h ? ' · ' + ({ ground: 'קרקע', air: 'אוויר', unsure: 'גובה לא בטוח' })[a.h] : '') : '';
+  img = load(i); if (img) img.addEventListener('load', draw, { once: true }); load(i + 1); load(i + 2);
+  heightUI(); strip(); draw(); progress(); lsSet();
+}
+function progress() { const done = F.filter(f => A[f.id]).length; $('bar').style.width = (100 * done / F.length) + '%'; $('count').textContent = done + ' / ' + F.length; }
+
+// Physics check of one run (soft: it only asks for a second look, a kick or a header can explain it).
+// Positions in full-video pixels (1920 wide), frames 0.1 s apart.
+function physics(seq) {
+  const S = seqIdx(seq), out = [], P = S.map(m => { const a = A[F[m].id]; return a && a.x != null ? [a.x * F[m].s, a.y * F[m].s] : null; });
+  for (let j = 1; j < S.length; j++) {
+    const p = P[j - 1], q = P[j], r = P[j + 1];
+    if (p && q && Math.hypot(q[0] - p[0], q[1] - p[1]) > 170) out.push({ n: S[j], why: 'קפיצה גדולה מהפריים הקודם' });
+    else if (p && q && r) {
+      const mid = [(p[0] + r[0]) / 2, (p[1] + r[1]) / 2], dev = Math.hypot(q[0] - mid[0], q[1] - mid[1]);
+      if (dev > 35 && Math.hypot(r[0] - p[0], r[1] - p[1]) < Math.hypot(q[0] - p[0], q[1] - p[1])) out.push({ n: S[j], why: 'הכדור יוצא מהמסלול וחוזר' });
+    }
+    const ha = A[F[S[j - 1]].id], hb = A[F[S[j]].id], hc = S[j + 1] != null ? A[F[S[j + 1]].id] : null;
+    if (ha && hb && hc && ha.h && hb.h && hc.h && ha.h === hc.h && hb.h !== ha.h && hb.h !== 'unsure' && ha.h !== 'unsure') out.push({ n: S[j], why: 'גובה מתחלף לפריים אחד' });
+  }
+  return out;
+}
+function showCheck(seq) {
+  const fl = physics(seq).filter(x => !(A[F[x.n].id] || {}).checked);
+  if (!fl.length) { $('check').hidden = true; return false; }
+  $('check-h').textContent = 'בדיקת פיזיקה: ' + fl.length + ' פריימים לבדיקה חוזרת ברצף ' + seq;
+  $('check-l').replaceChildren(...fl.map(x => { const li = document.createElement('li'), s = document.createElement('span'), g = document.createElement('button'), k = document.createElement('button');
+    s.textContent = 'פריים ' + (F[x.n].k + 1) + ': ' + x.why; g.textContent = 'הצג'; g.onclick = () => { moved = true; show(x.n); };
+    k.textContent = 'זה נכון'; k.onclick = () => { const a = A[F[x.n].id]; if (a) { a.checked = true; save(a); } showCheck(seq); strip(); };
+    li.append(s, g, k); return li; }));
+  $('check').hidden = false; $('check-done').onclick = () => { fl.forEach(x => { const a = A[F[x.n].id]; if (a) { a.checked = true; save(a); } }); $('check').hidden = true; nextOpen(seq); };
+  return true;
+}
+function nextOpen(afterSeq) { const n = F.findIndex(f => f.seq > afterSeq && !A[f.id]); show(n >= 0 ? n : F.findIndex(f => !A[f.id]) >= 0 ? F.findIndex(f => !A[f.id]) : i); }
+
+async function save(a) { A[a.id] = a; lsSet(); try { if (db) await db.collection('seq').doc(a.id).set(a); } catch (e) { dbState = 'write error ' + (e.code || e.message); $('status').className = 'status warn'; $('status').textContent = 'לא נשמר בשרת – נשמר במכשיר'; } }
+function answer(o) {
+  const f = F[i], ball = o.x != null, h = ball ? H[f.seq] : null;
+  if (ball && !h) { $('hgt').classList.add('need'); $('status').className = 'status warn'; $('status').textContent = 'בחר גובה: קרקע / אוויר / לא בטוח'; return; }
+  const a = Object.assign({ id: f.id, seq: f.seq, k: f.k, clip: f.clip, t: f.t, frame: f.frame, at: Date.now(), h, round: '__ROUND__' }, me ? { by: me } : {}, o);
+  if (ball) { a.X = Math.round(a.x * f.s * 10) / 10; a.Y = Math.round(a.y * f.s * 10) / 10; }
+  save(a); flash = css(a.verdict === 'ok' ? '--ok' : '--you'); draw();
+  setTimeout(() => { flash = null; if (F[i] !== f) return; const S = seqIdx(f.seq), last = i === S[S.length - 1];
+    if (last && S.every(m => A[F[m].id])) { if (!showCheck(f.seq)) nextOpen(f.seq); else show(i, true); }
+    else show(i + 1); }, 200);
+}
+
+$('zoom').addEventListener('click', e => {
+  if (e.target.closest('button')) return;
+  const f = F[i], r = $('zc').getBoundingClientRect(), v = view();
+  let x = v.sx + (e.clientX - r.left) / v.k, y = v.sy + (e.clientY - r.top) / v.k, bd = 20 / v.k;
+  f.cands.forEach(c => { const d = Math.hypot(c[0] - x, c[1] - y); if (d < bd) { bd = d; x = c[0]; y = c[1]; } });   // snap to a detection
+  const tr = f.tracked, same = tr && Math.hypot(tr[0] - x, tr[1] - y) < 2;
+  answer({ verdict: same && tr[2] ? 'ok' : 'point', x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, how: 'tap' });
+});
+$('b-ok').onclick = () => { const s = suggest(i); if (s) answer({ verdict: s.src === 'ok' ? 'ok' : 'point', x: Math.round(s.x * 10) / 10, y: Math.round(s.y * 10) / 10, how: 'accept-' + s.src }); };
+$('b-none').onclick = () => answer({ verdict: 'none' });
+$('b-out').onclick = () => answer({ verdict: 'out' });
+$('b-skip').onclick = () => answer({ verdict: 'skip' });
+document.querySelectorAll('#hgt button').forEach(b => b.onclick = () => {
+  const f = F[i]; H[f.seq] = b.dataset.h; const a = A[f.id];
+  if (a && a.x != null && a.h !== b.dataset.h) { a.h = b.dataset.h; a.at = Date.now(); save(a); }
+  heightUI(); $('status').textContent = '';
+});
+$('over').addEventListener('click', e => { const f = F[i], r = $('oc').getBoundingClientRect(); cx = (e.clientX - r.left) / r.width * f.w; cy = (e.clientY - r.top) / r.height * f.h; draw(); });
+$('zin').onclick = () => { zw = Math.max(100, zw / 1.5); draw(); };
+$('zout').onclick = () => { zw = Math.min(F[i].w, zw * 1.5); draw(); };
+$('prev').onclick = () => { moved = true; show(i - 1); };
+$('next').onclick = () => { moved = true; show(i + 1); };
+$('pseq').onclick = () => { moved = true; const s = F[i].seq - 1; const n = F.findIndex(f => f.seq === s); if (n >= 0) show(n); };
+$('nseq').onclick = () => { moved = true; const n = F.findIndex(f => f.seq > F[i].seq); if (n >= 0) show(n); };
+addEventListener('keydown', e => { if (e.key === 'ArrowLeft') show(i + 1); if (e.key === 'ArrowRight') show(i - 1); if (e.key === 'Enter') $('b-ok').click();
+  if ('123'.includes(e.key) && e.key.length === 1) document.querySelectorAll('#hgt button')[+e.key - 1].click(); });
+new ResizeObserver(draw).observe($('zoom'));
+
+const r1 = v => v == null ? '' : Math.round(v * 10) / 10;
+$('b-send').onclick = async () => {
+  const L = lsGet(), n = Object.keys(L).length, m = $('send-msg');
+  $('dump-t').value = 'BS1\n' + Object.values(L).sort((a, b) => a.id < b.id ? -1 : 1).map(a => [a.id, a.verdict, r1(a.x), r1(a.y), a.h || '', a.checked ? 1 : ''].join(',')).join('\n');
+  $('dump').hidden = false;
+  if (!db) { m.className = 'status warn'; m.textContent = 'השמירה בשרת לא זמינה כאן. העתק את הטקסט למטה ושלח אותו.'; return; }
+  let ok = 0, err = null; for (const a of Object.values(L)) { try { await db.collection('seq').doc(a.id).set(a); ok++; } catch (e) { err = e.code || e.message; break; } }
+  m.className = 'status ' + (err ? 'warn' : 'saved'); m.textContent = err ? 'נשלחו ' + ok + ' מתוך ' + n + ' (' + err + '). העתק את הטקסט ושלח.' : '✓ נשלחו כל ' + n + ' התיוגים';
+};
+$('b-copy').onclick = async () => { const t = $('dump-t'); let ok = false; try { await navigator.clipboard.writeText(t.value); ok = true; } catch (e) {}
+  if (!ok) { try { t.focus(); t.select(); ok = document.execCommand('copy'); } catch (e) {} } $('b-copy').textContent = ok ? '✓ הועתק' : 'סמן את הטקסט והעתק ידנית'; };
+
+function restoreHeights() { F.forEach(f => { const a = A[f.id]; if (a && a.h) H[f.seq] = a.h; }); }
+async function start() {
+  F = JSON.parse($('frames').textContent); A = lsGet(); restoreHeights();
+  const firstOpen = () => Math.max(0, F.findIndex(f => !A[f.id]));
+  show(firstOpen());
+  db = window.claude ? await window.claude.use('db').catch(() => null) : null; dbState = db ? 'db ok' : 'no db'; diag('start');
+  if (!db) { $('status').className = 'status warn'; $('status').textContent = 'שמירה בשרת לא זמינה – התשובות נשמרות במכשיר; בסוף לחץ "שלח"'; return; }
+  window.claude.use('user').then(u => u && u.id()).then(id => { me = id || null; }).catch(() => {});
+  const timer = setTimeout(() => { $('status').textContent = 'טעינת התשובות השמורות מתעכבת…'; }, 10000);
+  let first = true;
+  db.collection('seq').onSnapshot(snap => {
+    clearTimeout(timer); const inDb = new Set();
+    snap.docs.forEach(d => { const v = d.data(); if (v && v.id && F.some(f => f.id === v.id)) { A[v.id] = v; inDb.add(v.id); } });
+    if (first) { first = false; restoreHeights(); const L = lsGet(); Object.values(L).filter(a => a && a.id && !inDb.has(a.id)).forEach(a => db.collection('seq').doc(a.id).set(a).catch(() => {})); if (!moved) show(firstOpen()); else { strip(); progress(); } }
+    else { strip(); progress(); }
+  }, e => { clearTimeout(timer); dbState = 'read error ' + (e.code || e.message); diag('read'); });
+}
+start().catch(e => { $('count').textContent = 'שגיאה בטעינה'; $('diag').textContent = 'start error: ' + (e.message || e); });
+}
+</script>

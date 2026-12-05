@@ -15,6 +15,7 @@ import csv, os, random
 import cv2
 import numpy as np
 import torch
+from periods import in_play
 
 FPS = 30000 / 1001
 W, H = 960, 544                       # network input size (both divisible by 8); video is 1920x1080
@@ -22,6 +23,7 @@ SX, SY = 1920 / W, 1080 / H
 OFFS = (-2, 0, 2)                     # frames t-2, t, t+2
 SIGMA = 2.5                           # Gaussian radius of the target, in input pixels
 HIT_PX = 18                           # a prediction "hits" when within 18 px of the label in the 1920x1080 video
+SEQ_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'results', 'ball_models', 'ball_seq_labels.csv')
 
 
 def is_val(t):
@@ -48,7 +50,14 @@ def load_samples(labels_csv, pseudo_csv=None):
             if f not in hf:
                 out.append(dict(frame=f, t=float(r['t']), x=float(r['x']), y=float(r['y']), src='pseudo',
                                 tracker=(float(r['x']), float(r['y'])), rnd='', name=''))
-    return out
+    for r in csv.DictReader(open(SEQ_CSV)) if os.path.exists(SEQ_CSV) else []:      # sequence labels (round 4+)
+        if r['verdict'] in ('ok', 'point') and r['x'] and int(r['frame']) not in hf:
+            out.append(dict(frame=int(r['frame']), t=float(r['t']), x=float(r['x']), y=float(r['y']), src='human',
+                            tracker=None, rnd=r['round'], name=r['id']))
+        elif r['verdict'] in ('none', 'out') and int(r['frame']) not in hf:
+            out.append(dict(frame=int(r['frame']), t=float(r['t']), x=None, y=None, src='human',
+                            tracker=None, rnd=r['round'], name=r['id']))
+    return [s for s in out if in_play(s['t'])]      # no warm-up, half time or after the final whistle
 
 
 def read_frames(video, frames, quality=92, log=print):
