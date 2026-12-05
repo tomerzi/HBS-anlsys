@@ -1,0 +1,99 @@
+start,end,zone,confidence,what_happens,in_18_list,auto_actions_overlapping
+0:03:44,0:03:56,near,medium,"red attack down near flank, ball out by touchline",no,-
+0:03:58,0:04:08,near,medium,"red throw-in, 3-5 reds in near zone attacking",no,-
+0:07:21,0:07:27,far,low,reds pressing in far zone,yes,kick / pass
+0:07:35,0:07:47,near,medium,"red carries ball through near zone (ball 0:07:38), challenge",yes,pass into box / shot
+0:07:53,0:08:00,near,low,red in near zone,no,-
+0:08:02,0:08:14,near,low-medium,3-4 reds in near zone,no,-
+0:08:15,0:08:23,near,low-medium,red with ball in zone ~0:08:20,no,-
+0:08:27,0:08:35,far,low,reds crowd far zone/box edge,no,-
+0:14:26,0:14:35,near->far,medium,red in near zone maybe on ball 0:14:26,yes,shot
+0:14:48,0:14:55,far,low,reds in far zone,no,-
+0:15:30,0:15:39,near->far,medium,red at near zone with ball; reds fill far zone,yes,pass / shot
+0:15:40,0:16:19,far+near,medium,long red pressure; red on ball near zone ~0:16:13 to box,yes,cross / pass into box
+0:16:21,0:16:27,far,medium,"many reds far zone/box, set piece or cross",no,-
+0:19:46,0:19:59,near,medium-high,red dribbles through near zone,yes,lost / pass into box
+0:20:01,0:20:26,far,medium,"long attack, reds work far zone, crowd box",no,lost
+0:20:28,0:20:53,far,low-medium,possible far corner/free kick,no,-
+0:20:55,0:21:20,near,medium,"goalmouth action, ball in near zone 0:20:56",no,-
+0:21:22,0:21:34,near,low-medium,"red by near corner flag, possible corner",no,kept
+0:21:35,0:21:55,far,medium,"large red group in far zone, set piece?",no,kick / pass into box
+0:21:58,0:22:05,near,medium,"red corner near side, goalmouth crowd",no,shot
+0:23:29,0:23:45,near,medium-high,"build-up near flank, ball in zone 0:23:36, attack to box edge",no,kept / kick / lost
+0:23:48,0:23:53,far,low,switch to far zone,no,-
+0:25:40,0:25:50,far,low-medium,ball near far zone edge,no,-
+0:26:15,0:26:38,near,medium,"red on ball at near zone edge 0:26:22, reds in zone",no,kick
+0:26:40,0:26:52,near+far,low-medium,sustained pressure,no,kick
+0:26:53,0:27:05,far->near,medium,"ball into goal area ~0:27:04, cross/shot?",no,-
+0:27:07,0:27:24,near,low,reds in/at near zone challenging near box,no,-
+0:30:30,0:30:41,near,medium,"red carries ball down near touchline toward corner, turns/passes back",no,-
+0:31:21,0:31:28,near,medium,"attack reaches box, 2-3 reds in near zone",yes,cross / pass / pass into box
+0:31:28,0:31:52,far,medium,"sustained pressure, reds in far zone, goalmouth ~0:31:36",yes,cross / pass
+0:35:07,0:35:15,near,high,red dribbles into near zone toward goal line/box,yes,pass / pass into box
+0:35:16,0:35:28,far,medium,"same attack, reds recycling in far zone",yes,kept / pass / shot
+0:35:28,0:35:37,near,medium,reds in near zone with ball beside box,yes,shot
+0:36:41,0:36:56,far,low,set piece setup near far zone,no,-
+0:37:33,0:37:42,far,low-medium,"goalmouth scramble, reds in far zone",no,-
+0:37:50,0:38:00,near,medium-high,red dribbles into near zone to goal line,no,shot
+0:38:00,0:38:14,far,low,"reds in far zone, ball unclear",no,-
+0:39:16,0:39:18,near,low,reds enter near zone,no,-
+0:39:24,0:39:36,far,medium,red with ball in far zone 0:39:25,no,-
+0:39:45,0:40:05,far,medium,"attack through far zone, crowd",yes,pass into box / shot
+0:40:06,0:40:29,near,low-medium,"switch to near side, ball near near zone",no,-
+0:40:46,0:40:53,near,medium-high,red carries ball into near zone toward box,yes,pass into box
+0:40:55,0:41:44,far,low-medium,"long pressure, set piece/scramble 0:41:13-38",yes,kept / pass
+0:43:58,0:44:05,near,medium,"red dribbles into near zone to goal line, ball out",no,kept
+0:44:29,0:44:41,far,low,positional only (green throw-in),no,-
+0:46:06,0:46:12,near,medium,red drives ball into near zone,no,-
+0:47:52,0:47:52,near,low,red at near zone edge,no,-
+0:47:54,0:48:03,near,low-medium,"red attack near box, ball unclear",yes,shot
+0:48:13,0:48:28,near,low,"red bunched in near zone, maybe set-piece",no,pass
+1:07:02,1:07:38,far,medium,"long red possession in far zone, into box, possible shot",yes,kick / lost / pass
+1:07:43,1:07:52,near,low,"red at edge, mostly clearance",no,-
+1:08:46,1:09:21,near,medium,"red in near zone, deep to byline 1:09:10-16, dribble/cross attempt",no,kick / lost
+1:09:22,1:09:42,near,low,"red circulating, green clears",no,-
+1:14:14,1:14:34,far,medium-low,red in far zone beside box,no,-
+1:14:35,1:14:53,far,low,red pressing,no,-
+1:15:13,1:16:08,far,medium,"red through far zone into box, repeated crowded goalmouth (corners/crosses)",no,cross
+1:16:10,1:16:38,far,medium-low,red group in far zone 1:16:37,no,-
+1:16:52,1:17:16,far,medium,"red attacks via far zone, ball at keeper 1:17:10",no,-
+1:17:22,1:17:56,far,medium,"red build-up far zone, reaches box 1:17:38-40 possible shot",no,kick
+1:17:58,1:18:05,far,low,red pressing,no,kick
+1:19:19,1:19:22,near,high,"red carries ball into near zone, drives to byline",no,-
+1:19:24,1:19:45,near,medium,"red in near zone, throw-in 1:19:40",no,kick / lost
+1:19:46,1:19:49,near,low,"reds in near zone, play turns back",no,-
+1:20:33,1:20:40,near,high,attack into near zone toward box; keeper down 1:20:39-42; celebration 1:20:48-1:21:03 + kickoff => likely GOAL,no,lost
+1:22:02,1:22:20,far,medium,"reds pressing in far zone, maybe throw-in/set piece",no,-
+1:23:33,1:23:41,near,medium,"red attack into near zone, contest, player down 1:23:39",no,-
+1:23:51,1:23:57,near,low,red enters near zone toward box edge,no,-
+1:24:05,1:24:29,near,high,long attack through near zone; celebration 1:24:29-35 + kickoff 1:24:36 => likely GOAL,no,kept / pass
+1:28:41,1:28:44,near,low-medium,red runs at box along inner edge of near zone,no,-
+1:28:55,1:29:02,far,medium,"reds in far zone with ball, toward box",no,-
+1:30:46,1:30:50,far,medium,"attack enters far zone, dribble toward box",no,-
+1:30:52,1:31:05,near,medium,"red near goal line in near zone, cross/cut-back attempt",no,kept / kick
+1:31:07,1:31:23,far,medium,red pressure in far zone,no,-
+1:31:32,1:32:03,far,medium,"dribble into box from far zone 1:31:35-36, continued attack",yes,pass into box
+1:32:05,1:32:17,far,low-medium,red possession around far zone,no,-
+1:32:31,1:32:50,far,high,build-up through far zone; keeper down 1:32:49-50; celebration 1:32:52-1:33:23 => likely GOAL,no,kick / pass into box
+1:34:57,1:35:00,far,low,red to box edge,no,-
+1:35:16,1:35:21,far,medium,reds in far zone with ball toward goal,no,-
+1:35:22,1:35:39,near,medium,"red attack in near zone, action in front of goal 1:35:33-34",no,kick
+1:35:51,1:36:04,near,medium,red carries ball in near zone toward corner/goal line,no,-
+1:36:31,1:37:10,near,medium,"throw-ins near side, set-piece pressure",no,-
+1:38:04,1:38:13,far,low,reds into far zone near box edge,no,-
+1:38:46,1:39:00,far,medium,"build-up far flank, reds bunched in zone 1:38:54-57",no,-
+1:39:32,1:39:40,far,medium,several reds in far zone beside box,no,-
+1:39:43,1:39:46,near,low-medium,reds in near zone moving to box,no,-
+1:40:01,1:40:05,far+near,medium,"attack in box, player down at spot, cross/scramble",no,-
+1:40:33,1:40:48,near,medium-high,"sustained attack near zone; red with ball ~1:40:45, then into box",no,-
+1:43:34,1:43:40,far,low-medium,red in far zone at box edge,no,-
+1:45:02,1:45:40,far,medium,long red possession far flank near box edge,no,-
+1:45:50,1:46:10,near,medium,"attack into near zone, crowds box 1:45:56-1:46:02",no,shot
+1:46:13,1:46:34,near,high,"reds deep in near zone by corner/byline, cross; ball out ~1:46:34",yes,dribble into box / pass into box
+1:46:40,1:46:55,near,low,"reds in zone after ball out, set piece",no,-
+1:47:18,1:47:30,near,medium-low,red with ball at zone edge 1:47:30,no,-
+1:48:02,1:48:05,far,low,reds at far zone edge after challenge,no,-
+1:49:04,1:49:16,far,medium,"reds in far zone, ball in zone 1:49:06",no,-
+1:49:28,1:49:45,near,high,"strong attack through near zone, push to byline 1:49:39-40, dribble+cross",yes,lost / pass
+1:49:57,1:50:15,far,medium-high,"far zone attack, scramble 1:50:03-09",no,-
+1:50:17,1:50:35,far+near,medium,"continued pressure, ball in far zone 1:50:26-30",no,-
