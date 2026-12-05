@@ -35,6 +35,7 @@ AFTER_S = 2.0            # s after the release that are looked at
 BOX = (20.16, 16.5)      # penalty box half-width, depth
 GOAL_HALF = 3.66
 TRACKER = 'viterbi'       # ball: 'viterbi' (ball_track.py) or 'greedy' (old)
+HEIGHTS = None           # {video t: 'ground' | 'air' | 'unsure'}: labelled ball height (ball_truth.load_heights)
 ANCHORS = None            # {video t: (px, py) | None}: human-labelled game ball (ball_truth.load_truth); the track
 ANCHOR_BONUS = 50.0       # is forced through these (None = no ball in that frame)
 CORRIDOR_S, CORRIDOR_PX = 1.2, 60.0   # labels <= 1.2 s apart: only balls near the line between them (px, at least)
@@ -211,7 +212,56 @@ def build(st, goal, pitch=(-36.0, 34.8, -0.8, 60.0), anchors=None):
                        (f['t'] - last[5] <= BALL_HOLD_NEAR_S and near(last, pls[k]) <= POSSESS_M)):
             ball = (*last[:4], False)          # ball lost at a player's feet: keep it there a moment
         out.append(dict(t=f['t'], players=pls[k], ball=ball))
+    air_fix(out)
     return out
+
+
+AIR_GAP_S = 3.0          # an air run is bridged only between ground positions at most this far apart
+
+
+def air_fix(out, heights=None):
+    """Frames a person marked 'air': the pixel position is kept (it is the truth), but the pitch position from the
+    homography is wrong (it assumes the ball touches the grass, so a high ball lands metres away).  In flight the
+    horizontal speed is constant (gravity only pulls down), so the pitch position goes in a straight line, at an
+    even pace, from the last ground position before the flight to the first one after it."""
+    heights = HEIGHTS if heights is None else heights
+    if not heights:
+        return
+    hk = sorted(heights)
+
+    def h(t):
+        j = bisect.bisect_left(hk, t - 0.06)
+        return heights[hk[j]] if j < len(hk) and abs(hk[j] - t) <= 0.06 else None
+    marks = [h(b['t']) if b else None for b in out]
+    air = [m == 'air' for m in marks]
+    for k in range(len(out)):            # unlabelled frames inside a flight are in the air too
+        if not air[k] and marks[k] is None:
+            pa = next((air[j] for j in range(k - 1, max(-1, k - 4), -1) if marks[j]), False)
+            na = next((air[j] for j in range(k + 1, min(len(out), k + 4)) if marks[j]), False)
+            air[k] = pa and na
+    k = 0
+    while k < len(out):
+        if not (air[k] and out[k] and out[k]['ball']):
+            k += 1; continue
+        j = k
+        while j + 1 < len(out) and air[j + 1]:
+            j += 1
+        p = next((i for i in range(k - 1, -1, -1) if out[i] and out[i]['ball'] and not air[i]), None)
+        q = next((i for i in range(j + 1, len(out)) if out[i] and out[i]['ball'] and not air[i]), None)
+        if p is not None and q is not None and out[q]['t'] - out[p]['t'] <= AIR_GAP_S:
+            (u0, d0), (u1, d1) = out[p]['ball'][:2], out[q]['ball'][:2]
+            t0, t1 = out[p]['t'], out[q]['t']
+            for i in range(k, j + 1):
+                b = out[i]
+                if b and b['ball']:
+                    w = (b['t'] - t0) / (t1 - t0)
+                    b['ball'] = (u0 + w * (u1 - u0), d0 + w * (d1 - d0), *b['ball'][2:])
+                    b['air'] = True
+        else:
+            for i in range(k, j + 1):
+                if out[i]:
+                    out[i]['air'] = True
+        k = j + 1
 
 
 def greedy(st, cands, pls, near):

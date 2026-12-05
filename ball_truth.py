@@ -18,15 +18,29 @@ VIDEO_W, FPS = 1920, 30000 / 1001
 OUT = 'results/ball_models/ball_truth_labels.csv'
 
 
-def load_truth(path=OUT):
-    """{t: (x, y) in video pixels | None (no ball)} - skipped frames left out."""
+SEQ = 'results/ball_models/ball_seq_labels.csv'     # round 4+: sequence labels with ball height (make_ball_seq.py)
+
+
+def load_truth(path=OUT, seq=SEQ):
+    """{t: (x, y) in video pixels | None (no ball / out of play)} - skipped frames left out.
+    Single-frame rounds first, then the sequence labels (a frame labelled in both keeps the newer sequence label)."""
     out = {}
-    for r in csv.DictReader(open(path)):
-        if r['verdict'] == 'none':
-            out[float(r['t'])] = None
-        elif r['x']:
-            out[float(r['t'])] = (float(r['x']), float(r['y']))
+    for p in (path, seq):
+        if not p or not os.path.exists(p):
+            continue
+        for r in csv.DictReader(open(p)):
+            if r['verdict'] in ('none', 'out'):
+                out[float(r['t'])] = None
+            elif r['x']:
+                out[float(r['t'])] = (float(r['x']), float(r['y']))
     return out
+
+
+def load_heights(seq=SEQ):
+    """{t: 'ground' | 'air' | 'unsure'} from the sequence labels."""
+    if not os.path.exists(seq):
+        return {}
+    return {float(r['t']): r['height'] for r in csv.DictReader(open(seq)) if r['height']}
 
 
 def main():

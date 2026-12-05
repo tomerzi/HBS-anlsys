@@ -19,7 +19,7 @@ import cv2, numpy as np
 import analyze_events as ae
 from assist_zone_events import fmt_t
 from review_stage import draw_frame, put
-from ball_truth import load_truth
+from ball_truth import load_truth, load_heights
 
 KEEP = ('shot', 'cross', 'pass into box', 'pass')      # 'kick' (no clear result) and 'dribble' are left out
 PRE_S, POST_S = 3.0, 1.5
@@ -59,6 +59,7 @@ def main():
     base = 'assist_zone_actions' if not a.team else os.path.basename(os.path.normpath(a.out))
     truth = {} if a.no_truth else load_truth()
     ae.ANCHORS = truth or None
+    ae.HEIGHTS = {} if a.no_truth else load_heights()
     tkeys = sorted(truth)
     os.makedirs(a.out, exist_ok=True)
     data = ae.load(a.detections)
@@ -105,6 +106,18 @@ def main():
             end = t
         return end
 
+    hk = sorted(ae.HEIGHTS or {})
+
+    def height_of(c):
+        """Ball height in the play, from the person's sequence labels: from the first action to 1.5 s after the last.
+        air if the ball was marked in the air for at least 0.2 s, ground if labelled but never in the air."""
+        t0, t1 = c['moms'][0]['start'], c['moms'][-1]['end'] + 1.5
+        hs = [ae.HEIGHTS[t] for t in hk[bisect.bisect_left(hk, t0):bisect.bisect_right(hk, t1)]]
+        air = sum(h == 'air' for h in hs) * 0.1
+        if not hs:
+            return 'not labelled', '', 0
+        return ('air' if air >= 0.2 else 'ground'), round(air, 1), len(hs)
+
     clips = []                                   # merge plays whose clips overlap
     for m in moms:
         s, e = m['start'] - PRE_S, attack_end(m) + POST_S
@@ -114,6 +127,8 @@ def main():
             clips.append(dict(start=s, end=e, moms=[m]))
     for n, c in enumerate(clips, 1):
         best = min((m['action'] for m in c['moms']), key=ae.RANK.index)
+        if best == 'pass into box' and height_of(c)[0] == 'air':     # a ball lifted into the box is a cross
+            best = 'cross'
         m0 = c['moms'][0]
         c['n'] = n; c['action'] = best
         c['name'] = f"{n:03d}_{hms(m0['start'])}_{best.replace(' ', '-')}_goal{m0['goal']}_{m0['team']}"
@@ -125,12 +140,12 @@ def main():
         with open(idx, 'w', newline='', encoding='utf-8') as f:
             w = csv.writer(f)
             w.writerow(['n', 'clip_file', 'clip_start', 'clip_end', 'start', 'end', 'start_frame', 'end_frame', 'action', 'goal', 'team',
-                        'actions_in_play', 'correct', 'note'])
+                        'zone', 'ball_height', 'air_s', 'labelled_frames', 'actions_in_play', 'correct', 'note'])
             for c in clips:
                 m0 = c['moms'][0]
                 w.writerow([c['n'], c['name'] + '.mp4', fmt_t(c['start']), fmt_t(c['end']), fmt_t(m0['start']), fmt_t(c['moms'][-1]['end']),
                             round(m0['start'] * vfps), round(c['moms'][-1]['end'] * vfps), c['action'],
-                            m0['goal'], m0['team'], c['plays'], '', ''])
+                            m0['goal'], m0['team'], m0['zone'], *height_of(c), c['plays'], '', ''])
     from collections import Counter
     print(f"{len(moms)} plays with {'/'.join(KEEP)} -> {len(clips)} clips {dict(Counter(c['action'] for c in clips))}")
     print('->', idx, flush=True)
