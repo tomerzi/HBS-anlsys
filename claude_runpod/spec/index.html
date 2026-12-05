@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>אפיון ניתוח המשחק</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical spec a coach-analyst and an engineer both read
+   IDEA a tactics board: chalk lines on a pitch, red and green magnets
+   PICTURE the spatio-temporal graph: three stacked pitch frames, players as nodes, links in space and time
+   COLOUR pitch green field, white, red team #d7263d, green team #12a150, ball orange #ff8a00
+   TYPE Rubik 700 titles + Heebo text (both carry Hebrew)
+   LAYOUT laptop: title and answer over the full-width board picture; phone: title, picture, then sections */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1712);--ink:light-dark(#10231a,#e8f1ea);--mute:light-dark(#4d6157,#9db3a6);--line:light-dark(#d5e1d9,#2a3b31);--pitch:light-dark(#1e6b3c,#14432a);--panel:light-dark(#f3f7f4,#16231b);--red:#d7263d;--grn:#12a150;--ball:#ff8a00;--chalk:#f4fbf6}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Heebo,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rubik,Heebo,Arial,sans-serif;line-height:1.1;letter-spacing:-.01em;text-wrap:balance;margin:0 0 .5em}
+h1{font-size:clamp(32px,5vw,50px)}
+h2{font-size:clamp(24px,3vw,32px);margin-top:.2em}
+h3{font-size:19px;margin-top:1.2em}
+p{max-width:70ch;margin:.4em 0 .9em}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.hero{background:var(--pitch);color:var(--chalk)}
+.hero p{color:#d9eee0}
+.lead{font-size:18px;max-width:62ch}
+.status{display:inline-block;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:6px 12px;font-size:14px;margin:6px 0 0}
+.board{margin-top:20px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-top:10px}.leg i{display:inline-block;width:22px;height:4px;border-radius:2px;margin-inline-end:6px;vertical-align:middle}
+.board svg{width:100%;height:auto;display:block;direction:ltr}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:75ch}
+.hero figcaption{color:#cfe6d6}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);white-space:nowrap}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:999px;border:1px solid var(--line);font-size:14px}
+nav.scroll a:hover,nav.scroll a:focus-visible{border-color:var(--grn);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.scroll{overflow-x:auto}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;counter-reset:st}
+.st{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;position:relative}
+.st b{display:block;font-family:Rubik,Heebo,sans-serif;font-size:17px;margin-bottom:4px}
+.st .io{font-size:14px;color:var(--mute)}
+.st .m{display:inline-block;margin-top:8px;font-size:13px;border-radius:6px;padding:2px 8px;background:color-mix(in srgb,var(--grn) 16%,transparent)}
+.st .m.g{background:color-mix(in srgb,var(--ball) 22%,transparent)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;font-size:14px;color:var(--mute)}
+td.n,th.n{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
+.yes{color:var(--grn);font-weight:700}.no{color:var(--red);font-weight:700}.mid{color:var(--ball);font-weight:700}
+.fx{font-family:ui-monospace,Menlo,Consolas,monospace;direction:ltr;unicode-bidi:isolate;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow-x:auto;white-space:pre;font-size:14px;line-height:1.7}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+.fig svg{width:100%;height:auto;display:block;direction:ltr}
+.er{min-width:620px}
+.star{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch;max-width:720px}
+.star div{border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px;background:var(--bg)}
+.star .fact{grid-column:2;grid-row:2;background:var(--pitch);color:var(--chalk);border-color:var(--pitch)}
+.star b{display:block;font-size:15px}
+.copy{float:left;margin-bottom:6px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:14px Heebo,sans-serif;cursor:pointer}
+.copy:focus-visible{outline:2px solid var(--grn)}
+.note{border-inline-start:4px solid var(--ball);background:var(--panel);padding:10px 14px;border-radius:6px;max-width:80ch}
+ul{padding-inline-start:1.2em;max-width:75ch}li{margin:.25em 0}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-size:12px}.star{grid-template-columns:minmax(0,1fr)}.star .fact{grid-column:1;grid-row:auto}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+<div class="wrap">
+<h1>אפיון ניתוח המשחק: מפיקסלים לגרף אחד של כל המשחק</h1>
+<p class="lead"><b>השורה התחתונה:</b> כל פריים הופך לגרף קטן, שבו השחקנים, הכדור והשופט הם צמתים. קווי זמן מחברים את הגרפים, ולכן לכל משחק נוצר <b>גרף מרחב-זמן אחד</b>. ממנו נגזרים גרף מסירות, אירועים, וקטורים לחיפוש ודוחות BI. רשתות הנוירונים לומדות רק מה שקשה לכתוב ביד: לזהות דברים בתמונה (CNN) ולזהות אירועים לאורך הזמן (GNN ו-Transformer). הפיזיקה משלימה את מה שאפשר לחשב בלי ללמוד.</p>
+<p class="status">מצב ה-GPU: ה-smoke test על CPU עבר, כלומר הקוד מוכן. יצירת ה-Pod נחסמה במערכת ההרשאות וממתינה לאישור שלך.</p>
+<figure class="board">
+<svg id="hero" viewBox="40 0 820 440" role="img" aria-label="שלושה פריימים רצופים כגרפים: שחקנים וכדור כצמתים, קשתות מרחב בתוך פריים וקשתות זמן בין פריימים"></svg>
+<div class="leg"><span><i style="background:#ff8a00"></i>כדור לשחקן הקרוב</span><span><i style="background:#ff8f9c"></i>חברי קבוצה אדומה</span><span><i style="background:#7fe0a8"></i>חברי קבוצה ירוקה</span><span><i style="background:#fff"></i>שחקן ושומר (מקווקו)</span><span><i style="background:#ffd09a"></i>קשת זמן</span></div>
+<figcaption>שלושה פריימים רצופים, וכל אחד מהם גרף. קשתות המרחב בתוך פריים מחברות כדור לשחקן הקרוב, חברי קבוצה, ושחקן לשומר שלו. קשתות הזמן (מקווקוות) מחברות את אותו אובייקט מפריים לפריים. כשמחברים את כל הפריימים, מתקבל גרף אחד של כל המשחק.</figcaption>
+</figure>
+</div>
+</header>
+
+<nav class="scroll" aria-label="פרקים">
+<a href="#collect">איסוף</a><a href="#pipe">צינור</a><a href="#ball">הכדור</a><a href="#model">מודל נתונים</a><a href="#graph">הגרפים</a><a href="#nets">המודלים</a><a href="#func">הפונקציה</a><a href="#vec">חיפוש וקטורי</a><a href="#bi">BI</a><a href="#road">שלבים ועלות</a>
+</nav>
+
+<main>
+<section class="band" id="collect"><div class="wrap">
+<h2>1. איסוף המידע: מה כבר קיים ומה חסר</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>מקור</th><th>מה יש בו</th><th class="n">כמות</th><th>איכות</th><th>מה חסר</th></tr></thead>
+<tbody>
+<tr><td>וידאו <code>game.mp4</code></td><td>מצלמת Veo שזזה, 1920×1080, 29.97 פריימים לשנייה</td><td class="n">5,980 ש' משחק</td><td>טובה. הכדור קטן (5–15 פיקסלים)</td><td>משחקים נוספים, כדי שהמודל ילמד להכליל</td></tr>
+<tr><td>תיוגי כדור <code>ball_truth_labels.csv</code></td><td>פריימים בודדים: ok, cand, point, none, skip</td><td class="n">685</td><td><span class="yes">ידני, זו האמת</span></td><td>—</td></tr>
+<tr><td>רצפי כדור <code>ball_seq_labels.csv</code></td><td>רצפים של 10 פריימים לשנייה, עם גובה (קרקע, אוויר, לא בטוח)</td><td class="n">883</td><td><span class="yes">ידני</span>. הגובה הוא הערכה, תיוג "רך"</td><td>קטעים 3–12 של סבב 5</td></tr>
+<tr><td>זיהוי שחקנים</td><td>YOLO11m מ-COCO, עם ByteTrack וצבע חולצה</td><td class="n">כל המשחק</td><td><span class="mid">לא נמדד</span></td><td>סט בדיקה של 100 פריימים מתויגים</td></tr>
+<tr><td>Homography</td><td>מעבר מהתמונה למגרש, לכל פריים</td><td class="n">כל המשחק</td><td>נכון רק לנקודות על הקרקע</td><td>מודל מצלמה מלא (K, R, t) לגובה</td></tr>
+<tr><td>חלוקה לזמני משחק</td><td><code>periods.py</code></td><td class="n">2 מחציות</td><td>נבדק בעין</td><td>—</td></tr>
+<tr><td>אירועים</td><td>מסירה, בעיטה, נגיחה, חוץ, קרן</td><td class="n">0</td><td><span class="no">אין</span></td><td>כ-300 אירועים מתויגים, כדי ללמוד ולבדוק</td></tr>
+</tbody></table></div>
+<h3>מה עוד אוספים, ובאיזה סדר</h3>
+<ul>
+<li><b>כדור:</b> קטעים 3–12 בדף התיוג הקיים. זה כ-1,450 פריימים נוספים, בעיקר כדור באוויר, ושם נמצאות 40% מהטעויות.</li>
+<li><b>שחקנים:</b> 100 פריימים, עם תיבות שהמחשב מסמן מראש ואתה מתקן. זה ייתן את המספר הראשון של precision ו-recall לשחקנים.</li>
+<li><b>זהות שחקן:</b> מספר חולצה ושם לכל מסלול (track) ארוך. בלי זה אין "קשר ביחיד" בין מסלול לשחקן אמיתי.</li>
+<li><b>אירועים:</b> תיוג של זמן וסוג (מסירה, בעיטה, נגיחה, יציאה מהקווים) על 20 דקות משחק. לחיצה אחת לכל אירוע.</li>
+</ul>
+</div></section>
+
+<section class="band" id="pipe" style="background:var(--panel)"><div class="wrap">
+<h2>2. הצינור: כל שלב מקבל קלט ברור ומוציא פלט ברור</h2>
+<div class="flow" id="flow"></div>
+<p style="margin-top:14px">ירוק = רשת נוירונים שמאמנים. כתום = חישוב בלי למידה (גיאומטריה, פיזיקה, SQL). כל שלב נבדק מול תיוגים ידניים לפני שעוברים לשלב הבא.</p>
+</div></section>
+
+<section class="band" id="ball"><div class="wrap">
+<h2>3. הכדור: הנתונים הכי עשירים, ולכן הוא מתחיל ראשון</h2>
+<div class="cols">
+<div>
+<p>על הכדור יש יותר מ-1,500 פריימים שתייגת או אישרת ביד. הם משמשים לשלושה תפקידים, ואסור לערבב ביניהם:</p>
+<ul>
+<li><b>אימון</b> (1,089 פריימים): TrackNet לומדת מהם איפה הכדור בתמונה.</li>
+<li><b>בדיקה</b> (205 פריימים, כל בלוק חמישי של 10 דקות): הרשת לא רואה אותם באימון. כך יודעים אם היא באמת טובה יותר מה-tracker.</li>
+<li><b>בדיקת פיזיקה:</b> סימוני הקרקע והאוויר. הם לא נכנסים לאימון כאמת מוחלטת, ונבדקים בסובלנות: "קרקע" נחשב נכון אם הגובה המחושב קטן מבערך חצי מטר.</li>
+</ul>
+</div>
+<div>
+<table>
+<thead><tr><th>איפה הכדור</th><th class="n">tracker נכון היום</th></tr></thead>
+<tbody>
+<tr><td>על הקרקע</td><td class="n">94%</td></tr>
+<tr><td>באוויר (תיוגים ישנים)</td><td class="n"><span class="no">56%</span></td></tr>
+<tr><td>באוויר (קטעים 1–2 של סבב 5)</td><td class="n"><span class="no">60%</span></td></tr>
+<tr><td>הכול (983 פריימים)</td><td class="n">82.7%</td></tr>
+</tbody></table>
+<p class="note">המטרה הראשונה: TrackNet יחד עם פיזיקה צריכים לעבור את 82.7% על 205 פריימי הבדיקה, ובעיקר לשפר את הכדור באוויר.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="model" style="background:var(--panel)"><div class="wrap">
+<h2>4. מודל הנתונים: מי קשור למי, ביחיד או ברבים</h2>
+<p>"קשר ביחיד" (1:1) אומר שלכל צד יש בדיוק אחד בצד השני: לכל פריים יש מצב כדור אחד. "קשר ברבים" יכול להיות אחד-לרבים (1:N), כמו קבוצה ושחקניה, או רבים-לרבים (N:M), כמו אירועים ושחקנים: במסירה משתתפים שני שחקנים, ושחקן משתתף בהרבה מסירות.</p>
+<div class="scroll fig"><svg class="er" id="er" viewBox="0 0 770 310" role="img" aria-label="תרשים ישויות: משחק, מחצית, פריים, מצב כדור, תיוג, קבוצה, שחקן, מסלול, זיהוי, מהלך, החזקה, אירוע ומעוף כדור, עם סוג הקשר על כל קו"></svg></div>
+<figcaption>על כל קו כתוב סוג הקשר. מסלול (track) הוא רצף זיהויים של אותו אובייקט. שחקן אחד מקבל כמה מסלולים, כי ה-tracker מאבד אותו ומוצא אותו מחדש. מעוף כדור הוא קטע בין שתי נגיעות, ועליו מתאימים פרבולה.</figcaption>
+</div></section>
+
+<section class="band" id="graph"><div class="wrap">
+<h2>5. איזה גרף נוצר? לא אחד: שלוש רמות, וכולן נגזרות מגרף מרחב-זמן אחד</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>רמה</th><th>צמתים</th><th>קשתות</th><th class="n">כמה גרפים</th><th>בשביל מה</th></tr></thead>
+<tbody>
+<tr><td><b>גרף פריים</b> <code>G_t</code></td><td>כ-22 שחקנים, כדור, שופט. לכל צומת: מיקום, מהירות, קבוצה</td><td>מרחק קטן מ-15 מ', חברי קבוצה, שחקן ושומר, כדור לשחקן הקרוב</td><td class="n">כ-59,800 (10 לשנייה)</td><td>קלט ל-GNN: מי מחזיק בכדור, למי ימסור</td></tr>
+<tr><td><b>גרף מרחב-זמן</b></td><td>כל הצמתים של כל הפריימים</td><td>קשתות המרחב, ועוד קשתות זמן: אותו אובייקט מ-t ל-t+1</td><td class="n">1 לכל משחק</td><td>מסלולים, נגיעות, החזקות, מהלכים</td></tr>
+<tr><td><b>גרף מסירות</b></td><td>שחקן (כ-14 לכל קבוצה)</td><td>מסירה מוצלחת. משקל הקשת = מספר המסירות</td><td class="n">1 לכל קבוצה ומחצית</td><td>BI: מי הציר של הקבוצה, איפה המשחק נתקע</td></tr>
+</tbody></table></div>
+<div class="cols" style="margin-top:18px">
+<figure class="fig"><svg id="passnet" viewBox="0 0 520 330" role="img" aria-label="דוגמה לגרף מסירות של קבוצה אחת על מגרש: עובי הקו לפי מספר המסירות"></svg>
+<figcaption>דוגמה מומחשת, לא נתונים אמיתיים: גרף מסירות של הקבוצה האדומה. עובי הקו הוא מספר המסירות בין שני השחקנים, וגודל העיגול הוא מספר הנגיעות.</figcaption></figure>
+<div>
+<h3>למה גרף ולא טבלה?</h3>
+<p>כדורגל הוא יחסים: מי פנוי, מי שומר על מי, מה המרחק בין הקווים. טבלה של 22 מיקומים לא יודעת ששחקן 7 ושחקן 9 קרובים. בגרף זה כתוב במבנה עצמו.</p>
+<p>GNN (רשת נוירונים על גרפים) מעבירה "הודעות" על הקשתות: כל שחקן מעדכן את הייצוג שלו לפי השכנים שלו. כך היא לומדת מצבים כמו "שחקן פנוי מאחורי ההגנה" בלי שמגדירים אותם ביד.</p>
+<p>אותו גרף לא תלוי במספר השחקנים בפריים. אם 3 שחקנים מחוץ לתמונה, הגרף פשוט קטן יותר, ולא צריך למלא "חורים" בטבלה.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="nets" style="background:var(--panel)"><div class="wrap">
+<h2>6. המודלים: איפה כל אחד נכנס, ואיפה הוא לא נחוץ</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>מודל</th><th>מה הוא</th><th>אצלנו</th><th>קלט → פלט</th><th>החלטה</th></tr></thead>
+<tbody id="nettab"></tbody></table></div>
+</div></section>
+
+<section class="band" id="func"><div class="wrap">
+<h2>7. מה הפונקציה שנוצרת?</h2>
+<p>כל המערכת היא <b>הרכבה של פונקציות</b>. רק חלק מהן נלמדות מנתונים, כלומר יש להן פרמטרים <code>θ</code> שה-backpropagation מכוונן. השאר הן גיאומטריה ופיזיקה ידועות.</p>
+<div class="fx">F(video) = BI ∘ Events_ψ ∘ GNN_φ ∘ Graph ∘ Physics ∘ Camera ∘ CNN_θ (frames)</div>
+<h3>הפונקציה שהרשת של הכדור לומדת (TrackNet)</h3>
+<div class="fx">H_t = f_θ( I_{t-2}, I_t, I_{t+2} )        3 frames × RGB = 9 channels, 960×544  →  heatmap 960×544
+(x̂, ŷ) = argmax H_t ,  confidence = max H_t                 θ ≈ 1.95M weights
+loss  L(θ) = Focal( H_t , Gauss(x_label, y_label) )      only hand-approved labels
+backprop  θ ← θ − η · ∂L/∂θ                                 Adam, about 30 epochs</div>
+<p>במילים: הרשת מקבלת שלושה פריימים רצופים, כדי לראות תנועה, ומחזירה "מפת חום" שבה הנקודה הבהירה היא הכדור. בכל צעד אימון בודקים כמה המפה רחוקה מהנקודה שסימנת, ו-backpropagation מזיז כל אחד מ-1.95 מיליון המשקלים קצת בכיוון שמקטין את הטעות.</p>
+<h3>הפונקציה הפיזיקלית (לא נלמדת, רק מתאימים אותה)</h3>
+<div class="fx">p(t) = p₀ + v₀·t + ½·g·t² − drag            p = (X, Y, Z) in metres, g = (0, 0, −9.81)
+(u, v) = π( K · [R | T] · p(t) )                 3D → pixel through the camera of that frame
+fit p₀, v₀ per flight:  min Σ ‖ (u,v)_detected − π(p(t)) ‖²
+ground touch: Z = 0 and v_z flips sign     player touch: jump in v near a player</div>
+<p>ממצלמה אחת אי אפשר לדעת אם הכדור קרוב ונמוך או רחוק וגבוה. כוח המשיכה ידוע בדיוק, ולכן רק מסלול אחד מתאים לפיקסלים, וכך מקבלים את הגובה.</p>
+<h3>הפונקציה של האירועים</h3>
+<div class="fx">P(event = pass | shot | header | out | none  at t) = softmax( Transformer_ψ( GNN_φ(G_{t−20..t+20}) ) )</div>
+<p>חלון של 4 שניות של גרפי פריימים נכנס ל-GNN, שמסכמת כל פריים לווקטור. ה-Transformer מסתכל על הרצף ומחזיר הסתברות לכל סוג אירוע. כל האירועים ביחד בונים את טבלת העובדות ל-BI.</p>
+</div></section>
+
+<section class="band" id="vec" style="background:var(--panel)"><div class="wrap">
+<h2>8. חיפוש וקטורי: "תמצא לי מהלכים כמו זה"</h2>
+<div class="cols">
+<div>
+<p>כל מהלך, חלון של כ-4 שניות, מקבל <b>וקטור (embedding)</b> של 128 מספרים. מהלכים דומים מקבלים וקטורים קרובים. החיפוש הוא חישוב מרחק בין וקטורים, ולכן אפשר לשאול על מהלכים ולא רק על מילים.</p>
+<ul>
+<li><b>מאיפה הווקטור:</b> השכבה שלפני הסוף של ה-GNN וה-Transformer, ועוד תיאור של מסלול הכדור: גבהים, מהירות ואזורים במגרש.</li>
+<li><b>איפה נשמר:</b> LanceDB או FAISS כקבצים, ליד טבלאות ה-BI. אין צורך בשרת.</li>
+<li><b>שאילתות לדוגמה:</b> כדורים גבוהים לרחבה מצד ימין; כל המהלכים שהתחילו בחטיפה במרכז; מהלכים דומים לגול בדקה 34.</li>
+<li><b>תצוגה:</b> PCA או UMAP מורידים את 128 המספרים ל-2, וכל מהלך מוצג כנקודה במפה. קבוצות של נקודות הן סגנונות משחק.</li>
+</ul>
+</div>
+<div>
+<p style="margin-bottom:6px">רשומה אחת באינדקס:</p>
+<div class="fx">{ "play_id": "p0412", "t0": 2047.3, "t1": 2051.3,
+  "team": "red", "start_zone": "mid-right",
+  "end": "shot", "ball_max_z": 6.2,
+  "players": [7, 9, 11],
+  "vec": [0.12, -0.80, ..., 0.33] }   // 128 numbers</div>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="bi"><div class="wrap">
+<h2>9. BI: טבלאות עובדה ומימדים</h2>
+<p>הכול נשמר כקבצי Parquet ונשאל עם DuckDB, על המחשב, בלי שרת. המבנה הוא "כוכב": טבלת עובדה באמצע, ומסביבה טבלאות מימד שמתארות אותה.</p>
+<div class="star">
+<div><b>dim_player</b>מספר, שם, קבוצה, עמדה</div>
+<div><b>dim_time</b>מחצית, דקה, זמן משחק או עצירה</div>
+<div><b>dim_zone</b>18 אזורים במגרש</div>
+<div><b>dim_team</b>אדום / ירוק</div>
+<div class="fact"><b>fact_event</b>זמן, סוג, שחקן מבצע, שחקן מקבל, מאיזה אזור, לאיזה אזור, הצלחה, גובה הכדור</div>
+<div><b>dim_event_type</b>מסירה, בעיטה, נגיחה, חוץ</div>
+<div><b>fact_ball_frame</b>X, Y, Z, מהירות, מקור (מודל או פיזיקה)</div>
+<div><b>fact_player_frame</b>X, Y, מהירות, מרחק לכדור</div>
+<div><b>fact_possession</b>קבוצה, התחלה, סוף, מספר מסירות</div>
+</div>
+<h3>מדדים ראשונים</h3>
+<ul>
+<li>החזקת כדור באחוזים, לפי קבוצה ומחצית.</li>
+<li>מסירות: מוצלחות, לאיזה אזור, ורשת המסירות.</li>
+<li>אחוז הזמן שבו הכדור באוויר, וכמה כדורים ארוכים יש.</li>
+<li>מרחק ריצה ומהירות שיא לכל שחקן.</li>
+<li>מפות חום של שחקנים ושל הכדור.</li>
+</ul>
+<button class="copy" id="cp" type="button">העתק</button>
+<pre class="fx" id="sql">-- passes per player pair, red team, first half
+SELECT p1.name AS from_player, p2.name AS to_player, count(*) AS passes
+FROM fact_event e
+JOIN dim_player p1 ON e.player_id = p1.id
+JOIN dim_player p2 ON e.receiver_id = p2.id
+WHERE e.type = 'pass' AND e.success AND e.half = 1 AND p1.team = 'red'
+GROUP BY 1, 2 ORDER BY passes DESC LIMIT 20;</pre>
+</div></section>
+
+<section class="band" id="road" style="background:var(--panel)"><div class="wrap">
+<h2>10. שלבים, זמנים ועלות. כל שלב נפתח רק אם הקודם עבר את הבדיקה</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>#</th><th>שלב</th><th>איפה</th><th class="n">זמן</th><th class="n">עלות</th><th>עובר אם</th></tr></thead>
+<tbody id="roadtab"></tbody></table></div>
+<p class="note">ל-GPU: A100 SXM ב-Community עולה $1.39 לשעה, ויש לו 32 מעבדים, שמאיצים את קריאת הווידאו. הוא זמין עכשיו לפי הקטלוג. היתרה ב-Runpod היא $14.92. בכל שלב ה-Pod נעצר מיד בסוף, והתוצאות נשמרות ל-git.</p>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">ענף <code>claude-runpod-neural-net</code> ב-<code>tomerzi/HBS-anlsys</code>. המספרים מהתיוגים שלך נכונים ל-5.12.2026. הדוגמאות בגרף המסירות וברשומת הווקטור הן המחשה.</div></footer>
+
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* pipeline */
+const flow=[
+['1. פריימים','game.mp4 → 10 פריימים לשנייה בזמן משחק','OpenCV',1],
+['2. זיהוי כדור','3 פריימים → מפת חום ומיקום','CNN: TrackNet',0],
+['3. זיהוי שחקנים','פריים → תיבות ומסלולים','CNN: YOLO + ByteTrack',0],
+['4. מצלמה','קווי המגרש → K, R, t לכל פריים','גיאומטריה',1],
+['5. פיזיקה','מיקומי כדור → XYZ, נגיעות','התאמת פרבולה',1],
+['6. גרף','מיקומים → גרף פריים וקשתות זמן','בנייה בקוד',1],
+['7. אירועים','חלון גרפים → מסירה, בעיטה...','GNN + Transformer',0],
+['8. וקטורים','מהלך → 128 מספרים','embedding',0],
+['9. BI','אירועים → Parquet ו-DuckDB','SQL',1]];
+document.getElementById('flow').innerHTML=flow.map(f=>`<div class="st"><b>${esc(f[0])}</b><div class="io">${esc(f[1])}</div><span class="m${f[3]?' g':''}">${esc(f[2])}</span></div>`).join('');
+
+/* models */
+const nets=[
+['CNN','רשת קונבולוציה: מסננים קטנים שזזים על התמונה','TrackNet לכדור, YOLO לשחקנים','פיקסלים → מפת חום או תיבות','yes','בשימוש. הבסיס לכל השאר'],
+['ANN / MLP','השם הכללי לרשת נוירונים. MLP היא שכבות מלאות','הראש של כל מודל, למשל הסיווג בסוף','וקטור → הסתברויות','yes','חלק מכל רשת'],
+['Backpropagation','לא מודל אלא אלגוריתם האימון: גזירה אחורה דרך השכבות','מכוונן את המשקלים של כל רשת','שגיאה → עדכון משקלים','yes','בכל אימון של רשת'],
+['RNN','רשת עם זיכרון שעוברת על רצף צעד אחר צעד','כמעט לא. נחלשת ברצפים ארוכים','רצף → מצב','no','מוחלף ב-Transformer'],
+['LSTM','RNN עם "שערים" שזוכרים יותר זמן','קו בסיס להשלמת מסלול כדור. מהיר ופשוט','רצף מיקומים → מיקום הבא','mid','רק להשוואה'],
+['Transformer','attention: כל צעד בזמן מסתכל על כל השאר','זיהוי אירועים לאורך 4 שניות','רצף וקטורי פריים → אירוע','yes','מרכזי לאירועים'],
+['GNN','רשת על גרף: צמתים מעבירים הודעות לשכנים','גרף הפריים: החזקה, למי תהיה המסירה','גרף → וקטור לכל צומת ולכל פריים','yes','מרכזי לקשרים'],
+['XGBoost','עצי החלטה בחיזוק גרדיאנט. לא רשת ובלי backprop','סיווג אירועים מפיצ\'רים שנכתבו ביד. חזק עם מעט נתונים','טבלת פיצ\'רים → אירוע','yes','הקו הבסיסי שהרשת צריכה לנצח'],
+['PCA','הורדת מימד לינארית: הכיוונים עם הכי הרבה שונות','צבעי חולצה לפני חלוקה לקבוצות, ומפת המהלכים','128 מימדים → 2','yes','לתצוגה ולניקוי']];
+const cls={yes:'yes',no:'no',mid:'mid'};
+document.getElementById('nettab').innerHTML=nets.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td><span class="${cls[r[4]]}">${esc(r[5])}</span></td></tr>`).join('');
+
+/* roadmap */
+const road=[
+['0','תיוג קטעים 3–12, קליטה ובדיקת CPU','טלפון + CPU','—','$0','נעשה חלקית: קטעים 1–2'],
+['1','אימון TrackNet על כל תיוגי הכדור הידניים','GPU A100','~45 דק\'','~$1.05','עוקף את 82.7% של ה-tracker על 205 פריימי הבדיקה'],
+['2','מודל מצלמה ופיזיקה על 2 הסרטונים','CPU','יום עבודה','$0','גובה תואם לסימוני הקרקע והאוויר ב-80% לפחות'],
+['3','TrackNet ופיזיקה על כל המשחק','GPU','~40 דק\'','~$0.95','בדיקה על קטעי סבב 5 שלא נכנסו לאימון'],
+['4','סט בדיקה לשחקנים והשוואת גלאים','ידני + GPU','~30 דק\'','~$0.70','recall לשחקנים של 95% לפחות'],
+['5','גרף הפריים וגרף המסירות','CPU','—','$0','החזקה תואמת בדיקה בעין על 10 דקות'],
+['6','תיוג אירועים (20 דקות), XGBoost, ואז GNN + Transformer','ידני + GPU','~1 ש\'','~$1.40','GNN עוקף את XGBoost על אירועי הבדיקה'],
+['7','וקטורים, חיפוש, BI','CPU','—','$0','שאילתות המדדים רצות, ודף BI']];
+document.getElementById('roadtab').innerHTML=road.map(r=>`<tr>${r.map((c,i)=>`<td${i==3||i==4?' class="n"':''}>${esc(c)}</td>`).join('')}</tr>`).join('');
+
+/* hero: three stacked pitch frames */
+const hero=document.getElementById('hero');
+const L=[{y:20,lab:'פריים t+2'},{y:160,lab:'פריים t+1'},{y:300,lab:'פריים t'}];
+const P=(u,v,k)=>[150+u*520+v*140,L[k].y+v*110];
+const red=[[.18,.3],[.3,.65],[.42,.42],[.55,.2],[.62,.7],[.74,.45]];
+const grn=[[.25,.5],[.38,.22],[.5,.6],[.6,.38],[.7,.82],[.82,.3]];
+const ballP=[[.45,.45],[.53,.38],[.6,.33]];
+let s='<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#ffffff"/></marker></defs>';
+const mv=(p,k,d)=>[p[0]+d*k*.03,p[1]-d*k*.02];
+for(let k=0;k<3;k++){
+  const a=P(0,0,k),b=P(1,0,k),c=P(1,1,k),d=P(0,1,k);
+  s+=`<polygon points="${a} ${b} ${c} ${d}" fill="rgba(255,255,255,${.05+.03*k})" stroke="#e9f7ee" stroke-width="1.5"/>`;
+  const m1=P(.5,0,k),m2=P(.5,1,k);s+=`<line x1="${m1[0]}" y1="${m1[1]}" x2="${m2[0]}" y2="${m2[1]}" stroke="#e9f7ee" stroke-opacity=".5"/>`;
+  const t=2-k;
+  const R=red.map(p=>P(...mv(p,t,1),k)),G=grn.map(p=>P(...mv(p,t,1),k)),B=P(...ballP[t],k);
+  [[0,2],[2,3],[1,4],[3,5],[2,4]].forEach(([i,j])=>s+=`<line x1="${R[i][0]}" y1="${R[i][1]}" x2="${R[j][0]}" y2="${R[j][1]}" stroke="#ff8f9c" stroke-width="1.6" opacity=".9"/>`);
+  [[0,2],[1,3],[2,3],[3,5]].forEach(([i,j])=>s+=`<line x1="${G[i][0]}" y1="${G[i][1]}" x2="${G[j][0]}" y2="${G[j][1]}" stroke="#7fe0a8" stroke-width="1.6" opacity=".9"/>`);
+  [[2,2],[3,3],[4,4]].forEach(([i,j])=>s+=`<line x1="${R[i][0]}" y1="${R[i][1]}" x2="${G[j][0]}" y2="${G[j][1]}" stroke="#ffffff" stroke-dasharray="2 3" stroke-width="1.2" opacity=".8"/>`);
+  const near=R.reduce((q,p)=>Math.hypot(p[0]-B[0],p[1]-B[1])<Math.hypot(q[0]-B[0],q[1]-B[1])?p:q);
+  s+=`<line x1="${B[0]}" y1="${B[1]}" x2="${near[0]}" y2="${near[1]}" stroke="#ff8a00" stroke-width="3"/>`;
+  R.forEach(p=>s+=`<circle cx="${p[0]}" cy="${p[1]}" r="7" fill="#d7263d" stroke="#fff" stroke-width="1.5"/>`);
+  G.forEach(p=>s+=`<circle cx="${p[0]}" cy="${p[1]}" r="7" fill="#12a150" stroke="#fff" stroke-width="1.5"/>`);
+  s+=`<circle cx="${B[0]}" cy="${B[1]}" r="6" fill="#ff8a00" stroke="#fff" stroke-width="2"/>`;
+  s+=`<text x="${a[0]-14}" y="${a[1]+14}" text-anchor="end" fill="#ffffff" font-size="16" font-family="Rubik,Heebo,sans-serif">${esc(L[k].lab)}</text>`;
+}
+for(let k=0;k<2;k++){
+  const t=2-k,B1=P(...ballP[t],k),B2=P(...ballP[t-1],k+1);
+  s+=`<line x1="${B2[0]}" y1="${B2[1]}" x2="${B1[0]}" y2="${B1[1]+8}" stroke="#ffd09a" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#ah)"/>`;
+  const r1=P(...mv(red[3],t,1),k),r2=P(...mv(red[3],t-1,1),k+1);
+  s+=`<line x1="${r2[0]}" y1="${r2[1]}" x2="${r1[0]}" y2="${r1[1]+9}" stroke="#ffffff" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#ah)"/>`;
+}
+hero.innerHTML=s;
+
+/* ER diagram */
+const er=document.getElementById('er');
+const W=104,H=42,cx=[10,165,320,475,630],ry=[20,135,250];
+const E={match:[0,0,'משחק'],half:[1,0,'מחצית'],frame:[2,0,'פריים'],bstate:[3,0,'מצב כדור'],label:[4,1,'תיוג ידני'],team:[0,1,'קבוצה'],player:[1,1,'שחקן'],track:[2,1,'מסלול'],det:[3,1,'זיהוי'],play:[0,2,'מהלך'],poss:[1,2,'החזקה'],event:[2,2,'אירוע'],flight:[4,2,'מעוף כדור']};
+const C=k=>[cx[E[k][0]]+W/2,ry[E[k][1]]+H/2];
+const R=[['match','half','1:N'],['half','frame','1:N'],['frame','bstate','1:1'],['bstate','label','1:1?'],['match','team','1:2'],['team','player','1:N'],['player','track','1:N'],['track','det','1:N'],['frame','det','1:N'],['play','poss','1:N'],['poss','event','1:N'],['event','flight','1:1'],['flight','bstate','1:N'],['event','player','N:M'],['poss','team','N:1']];
+let e='';
+R.forEach(([a,b,t])=>{const p=C(a),q=C(b),mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;const many=t.includes('N')||t.includes('M');
+ e+=`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="currentColor" stroke-opacity=".55" stroke-width="${many?2:1.4}"/>`;
+ e+=`<text x="${mx}" y="${my+4}" text-anchor="middle" font-size="13" font-weight="700" fill="${t=='N:M'?'#d7263d':t=='1:1'?'#12a150':'currentColor'}" style="paint-order:stroke;stroke:var(--panel);stroke-width:5px">${t}</text>`;});
+Object.values(E).forEach(([c,r,n])=>{e+=`<rect x="${cx[c]}" y="${ry[r]}" width="${W}" height="${H}" rx="9" fill="var(--bg)" stroke="currentColor" stroke-width="1.5"/><text x="${cx[c]+W/2}" y="${ry[r]+H/2+5}" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor" font-family="Rubik,Heebo,sans-serif">${esc(n)}</text>`;});
+er.innerHTML=e;
+
+/* pass network example */
+const pn=document.getElementById('passnet');
+const pl=[[60,165,'1'],[150,70,'2'],[140,165,'4'],[150,260,'3'],[250,110,'6'],[250,220,'8'],[340,60,'7'],[340,165,'10'],[340,275,'11'],[440,165,'9']];
+const ed=[[0,2,4],[2,4,7],[2,5,5],[1,4,3],[3,5,4],[4,7,9],[5,7,6],[4,6,6],[5,8,5],[7,9,4],[6,9,2],[8,9,2],[1,6,3],[7,8,3]];
+const deg=pl.map((_,i)=>ed.reduce((s,x)=>s+(x[0]==i||x[1]==i?x[2]:0),0));
+let q=`<rect x="10" y="15" width="500" height="300" rx="8" fill="var(--pitch)"/><line x1="260" y1="15" x2="260" y2="315" stroke="#e9f7ee" stroke-opacity=".5"/><circle cx="260" cy="165" r="40" fill="none" stroke="#e9f7ee" stroke-opacity=".5"/>`;
+ed.forEach(([a,b,w])=>q+=`<line x1="${pl[a][0]}" y1="${pl[a][1]}" x2="${pl[b][0]}" y2="${pl[b][1]}" stroke="#ffffff" stroke-opacity=".85" stroke-width="${1+w*.8}" stroke-linecap="round"/>`);
+pl.forEach((p,i)=>q+=`<circle cx="${p[0]}" cy="${p[1]}" r="${9+deg[i]*.6}" fill="#d7263d" stroke="#fff" stroke-width="2"/><text x="${p[0]}" y="${p[1]+5}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff" font-family="Heebo,sans-serif">${p[2]}</text>`);
+pn.innerHTML=q;
+
+/* copy */
+document.getElementById('cp').addEventListener('click',async ev=>{try{await navigator.clipboard.writeText(document.getElementById('sql').textContent);ev.target.textContent='הועתק'}catch(_){ev.target.textContent='לא הועתק'}});
+}
+</script>
+</body>
+</html>
