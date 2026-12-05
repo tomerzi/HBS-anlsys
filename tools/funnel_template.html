@@ -1,0 +1,134 @@
+<title>Funnel check __PAGE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Funnel check: one card per segment the analysis said YES or NO to, a few frames each (zones, red players and
+   ball drawn as in the review clips).  The person flags only what is wrong; "the rest is correct" closes a page.
+   Fixed dark theme, one thumb on a phone. */
+:root{color-scheme:dark;--bg:#0d1a12;--panel:#14261b;--line:#26422f;--ink:#eef5ef;--mute:#9fb8a7;--ok:#2fd06b;--bad:#ff5a4f;--q:#ffc233;--you:#4aa8ff}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;overflow-x:clip}
+.app{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:12px;padding:12px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}
+header{position:sticky;top:0;z-index:2;background:var(--bg);padding-block:8px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0}
+.sub{font-size:14px;color:var(--mute)}
+.prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.prog i{display:block;height:100%;background:var(--ok);width:0}
+.tabs{display:flex;gap:6px}.tabs button{flex:1;min-height:40px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:500 14px system-ui,sans-serif}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.card.ok{border-color:#1f6b3d}.card.bad{border-color:var(--bad)}.card.unsure{border-color:var(--q)}
+.ch{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+.tag{font-weight:700;border-radius:6px;padding:1px 8px;font-size:13px}
+.tag.yes{background:var(--ok);color:#06210f}.tag.no{background:#c9d6cd;color:#0d1a12}
+.ch .t{font-variant-numeric:tabular-nums;color:var(--mute)}
+.note{font-size:13px;color:var(--q)}
+.q{font-size:15px;font-weight:600}
+.strip{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;direction:ltr}
+.strip img{width:82%;flex:none;border-radius:6px;scroll-snap-align:start;cursor:zoom-in;background:#000;aspect-ratio:16/9}
+.btns{display:grid;grid-template-columns:2fr 2fr 1fr;gap:6px}
+.btns button{min-height:44px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 15px system-ui,sans-serif}
+.btns .b-ok.on{background:var(--ok);border-color:var(--ok);color:#06210f}
+.btns .b-bad.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.btns .b-q.on{background:var(--q);border-color:var(--q);color:#231a00}
+.card input{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:15px system-ui;padding:0 10px}
+.end{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.end button{min-height:48px;border-radius:10px;border:1px solid var(--you);background:transparent;color:var(--you);font:500 16px system-ui,sans-serif}
+.end .main{background:var(--ok);border-color:var(--ok);color:#06210f;font-weight:700}
+.status{font-size:13px;color:var(--mute)}.warn{color:var(--bad)}
+textarea{width:100%;height:110px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:12px ui-monospace,monospace;direction:ltr}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:9;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:12px}
+.lb img{width:100%;max-height:78vh;object-fit:contain}
+.lb .row{display:flex;gap:8px;justify-content:center}
+.lb button{min-height:46px;min-width:90px;border-radius:10px;border:1px solid #444;background:#111;color:#fff;font:16px system-ui}
+.legend{font-size:13px;color:var(--mute)}
+</style>
+<div class="app" dir="rtl">
+  <header>
+    <h1>שלב __STAGE__: __TITLE__ · דף __PAGE__/__PAGES__</h1>
+    <div class="sub" id="sub"></div>
+    <div class="prog"><i id="bar"></i></div>
+    <div class="tabs"><button data-f="all" class="on">הכול</button><button data-f="open">לא נבדקו</button><button data-f="bad">סימנתי שגוי</button></div>
+  </header>
+  <div class="legend">כן = מה שהניתוח השאיר בשלב הזה · לא = מה שהניתוח זרק. צהוב = שחקן בתוך אזור, ירוק = הכדור, לבן = מחזיק בכדור. לחיצה על תמונה מגדילה.</div>
+  <div id="list" style="display:flex;flex-direction:column;gap:12px"></div>
+  <div class="end">
+    <button class="main" id="rest">כל השאר נכון ✓</button>
+    <div class="status" id="msg"></div>
+    <button id="send">שלח (<span id="nloc">0</span> שמורים בטלפון)</button>
+    <textarea id="dump" readonly hidden></textarea>
+  </div>
+</div>
+<div class="lb" id="lb" hidden><img id="lbimg" alt=""><div class="row"><button id="lbn">→</button><button id="lbx">סגור</button><button id="lbp">←</button></div></div>
+<script id="cards" type="application/json">__CARDS__</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'funnel-p__PAGE__';
+let C = [], A = {}, db = null, me = null, filter = 'all', lb = null; const els = {};
+const lsGet = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } };
+const lsSet = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(lsGet(), A))); } catch (e) {} $('nloc').textContent = Object.keys(lsGet()).length; };
+async function save(a) { A[a.id] = a; lsSet(); try { if (db) await db.collection('funnel').doc(a.id).set(a); } catch (e) { $('msg').className = 'status warn'; $('msg').textContent = 'לא נשמר בשרת – נשמר בטלפון (' + (e.code || e.message) + ')'; } }
+function mark(c, v, note) { const a = Object.assign({ id: c.id, stage: c.stage, verdict: c.verdict, s: c.s, e: c.e, answer: v, at: Date.now() }, me ? { by: me } : {}, note != null ? { note } : (A[c.id] && A[c.id].note ? { note: A[c.id].note } : {})); save(a); redraw(c); }
+function redraw(c) { const o = els[c.id]; if (o && o.isConnected) { const n = card(c); o.replaceWith(n); } head(); }
+
+function card(c) {
+  const el = document.createElement('div'), a = A[c.id]; els[c.id] = el;
+  el.className = 'card' + (a ? ' ' + a.answer : '');
+  const h = document.createElement('div'); h.className = 'ch';
+  const tag = document.createElement('span'); tag.className = 'tag ' + c.verdict; tag.textContent = c.verdict === 'yes' ? 'כן' : 'לא';
+  const n = document.createElement('b'); n.textContent = '#' + c.n;
+  const t = document.createElement('span'); t.className = 't'; t.dir = 'ltr'; t.textContent = c.time;
+  const du = document.createElement('span'); du.className = 't'; du.textContent = c.dur + ' שנ\'';
+  h.append(tag, n, t, du);
+  if (c.note) { const no = document.createElement('span'); no.className = 'note'; no.textContent = c.note; h.append(no); }
+  const q = document.createElement('div'); q.className = 'q'; q.textContent = c.q;
+  const s = document.createElement('div'); s.className = 'strip';
+  c.src.forEach((src, k) => { const im = document.createElement('img'); im.loading = 'lazy'; im.src = src; im.alt = 'פריים ' + (k + 1); im.onclick = () => open(c, k); s.append(im); });
+  const b = document.createElement('div'); b.className = 'btns';
+  [['ok', 'b-ok', '✓ נכון'], ['bad', 'b-bad', '✗ לא נכון'], ['unsure', 'b-q', '?']].forEach(([v, cls, txt]) => {
+    const x = document.createElement('button'); x.className = cls + (a && a.answer === v ? ' on' : ''); x.textContent = txt; x.onclick = () => mark(c, v); b.append(x); });
+  el.append(h, q, s, b);
+  if (a && a.answer === 'bad') {
+    const inp = document.createElement('input'); inp.placeholder = 'מה לא נכון? (לא חובה)'; inp.value = a.note || '';
+    inp.onchange = () => mark(c, 'bad', inp.value); el.append(inp);
+  }
+  return el;
+}
+function render() {
+  const keep = c => filter === 'all' || (filter === 'open' ? !A[c.id] : A[c.id] && A[c.id].answer === 'bad');
+  const y = window.scrollY; $('list').replaceChildren(...C.filter(keep).map(card)); window.scrollTo(0, y); head();
+}
+function head() {
+  const done = C.filter(c => A[c.id]).length, bad = C.filter(c => A[c.id] && A[c.id].answer === 'bad').length;
+  $('bar').style.width = 100 * done / C.length + '%';
+  $('sub').textContent = C.length + ' קטעים (' + C.filter(c => c.verdict === 'yes').length + ' כן, ' + C.filter(c => c.verdict === 'no').length + ' לא) · נבדקו ' + done + ' · סומנו שגוי ' + bad;
+}
+function open(c, k) { lb = { c, k }; $('lbimg').src = c.src[k]; $('lb').hidden = false; }
+$('lbx').onclick = () => { $('lb').hidden = true; };
+$('lbn').onclick = () => { if (lb && lb.k > 0) open(lb.c, lb.k - 1); };
+$('lbp').onclick = () => { if (lb && lb.k < lb.c.src.length - 1) open(lb.c, lb.k + 1); };
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { filter = b.dataset.f; document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); render(); });
+$('rest').onclick = () => { const open_ = C.filter(c => !A[c.id]); open_.forEach(c => save({ id: c.id, stage: c.stage, verdict: c.verdict, s: c.s, e: c.e, answer: 'ok', bulk: true, at: Date.now() })); $('msg').className = 'status'; $('msg').textContent = '✓ ' + open_.length + ' קטעים סומנו נכון'; render(); };
+$('send').onclick = async () => {
+  const L = lsGet(); $('dump').value = 'FN1\n' + Object.values(L).map(a => [a.id, a.answer, (a.note || '').replace(/[,\n]/g, ' ')].join(',')).join('\n'); $('dump').hidden = false;
+  if (!db) { $('msg').className = 'status warn'; $('msg').textContent = 'שמירה בשרת לא זמינה – העתק את הטקסט ושלח'; return; }
+  let ok = 0; for (const a of Object.values(L)) { try { await db.collection('funnel').doc(a.id).set(a); ok++; } catch (e) { break; } }
+  $('msg').className = 'status'; $('msg').textContent = 'נשלחו ' + ok + ' מתוך ' + Object.keys(L).length;
+};
+async function start() {
+  C = JSON.parse($('cards').textContent); A = lsGet(); render(); lsSet();
+  db = window.claude ? await window.claude.use('db').catch(() => null) : null;
+  if (!db) { $('msg').className = 'status warn'; $('msg').textContent = 'שמירה בשרת לא זמינה – התשובות נשמרות בטלפון; בסוף לחץ "שלח"'; return; }
+  window.claude.use('user').then(u => u && u.id()).then(id => { me = id || null; }).catch(() => {});
+  const timer = setTimeout(() => { $('msg').textContent = 'טעינת התשובות השמורות מתעכבת…'; }, 10000);
+  let first = true;
+  db.collection('funnel').onSnapshot(snap => {
+    clearTimeout(timer); const inDb = new Set();
+    const ch = []; snap.docs.forEach(d => { const v = d.data(); if (v && v.id) { if (JSON.stringify(A[v.id]) !== JSON.stringify(v)) ch.push(v.id); A[v.id] = v; inDb.add(v.id); } });
+    if (first) { first = false; Object.values(lsGet()).filter(a => a && a.id && !inDb.has(a.id)).forEach(a => db.collection('funnel').doc(a.id).set(a).catch(() => {})); render(); return; }
+    ch.forEach(id => { const c = C.find(x => x.id === id); if (c) redraw(c); }); head();
+  }, e => { clearTimeout(timer); $('msg').className = 'status warn'; $('msg').textContent = 'שגיאה בקריאה (' + (e.code || e.message) + ')'; });
+}
+start().catch(e => { $('msg').textContent = 'שגיאה: ' + (e.message || e); });
+}
+</script>
