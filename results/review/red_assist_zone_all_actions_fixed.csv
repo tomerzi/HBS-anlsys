@@ -1,0 +1,82 @@
+start,end,action,zone
+0:07:20,0:07:21,pass,B-far
+0:07:21,0:07:22,pass,B-far
+0:07:22,0:07:23,kick,B-far
+0:07:33,0:07:36,pass into box,B-near
+0:07:37,0:07:37,pass into box,B-near
+0:07:38,0:07:38,shot,B-near
+0:14:29,0:14:31,shot,B-near
+0:15:31,0:15:32,pass,B-near
+0:15:34,0:15:36,shot,B-far
+0:15:58,0:15:58,cross,B-near
+0:16:10,0:16:11,pass,B-near
+0:16:11,0:16:12,pass,B-near
+0:16:12,0:16:12,pass into box,B-near
+0:16:13,0:16:13,pass into box,B-near
+0:19:48,0:19:50,pass into box,B-near
+0:19:51,0:19:52,lost,B-near
+0:20:22,0:20:23,lost,B-far
+0:21:26,0:21:26,kept,B-near
+0:21:48,0:21:48,kick,B-near
+0:21:49,0:21:50,pass into box,B-near
+0:21:52,0:21:52,pass into box,B-near
+0:22:02,0:22:03,shot,B-near
+0:23:33,0:23:33,lost,B-near
+0:23:36,0:23:36,kept,B-near
+0:23:39,0:23:40,kick,B-near
+0:26:39,0:26:41,kick,B-near
+0:31:22,0:31:23,pass into box,B-near
+0:31:24,0:31:25,cross,B-near
+0:31:30,0:31:31,pass,B-far
+0:31:32,0:31:33,cross,B-far
+0:35:09,0:35:12,pass into box,B-near
+0:35:13,0:35:14,pass,B-near
+0:35:14,0:35:15,pass,B-near
+0:35:19,0:35:21,kept,B-far
+0:35:21,0:35:23,pass,B-far
+0:35:28,0:35:30,shot,B-near
+0:37:53,0:37:53,shot,B-near
+0:40:00,0:40:00,pass into box,B-far
+0:40:01,0:40:01,shot,B-far
+0:40:47,0:40:49,pass into box,B-near
+0:41:14,0:41:16,kept,B-far
+0:41:19,0:41:23,pass,B-far
+0:41:38,0:41:41,pass,B-far
+0:44:00,0:44:03,kept,B-near
+0:47:55,0:47:56,shot,B-near
+0:48:16,0:48:16,pass,B-far
+1:07:01,1:07:02,lost,A-far
+1:07:02,1:07:03,lost,A-far
+1:07:07,1:07:08,kick,A-far
+1:07:32,1:07:33,pass,A-far
+1:08:50,1:08:50,lost,A-near
+1:09:05,1:09:05,lost,A-near
+1:09:06,1:09:11,kick,A-near
+1:09:15,1:09:16,kick,A-near
+1:15:16,1:15:16,pass,A-far
+1:15:58,1:15:59,cross,A-far
+1:17:58,1:17:58,kick,A-far
+1:19:34,1:19:35,kick,A-near
+1:19:36,1:19:37,kick,A-near
+1:19:38,1:19:38,kick,A-near
+1:19:43,1:19:43,lost,A-near
+1:20:34,1:20:36,lost,A-near
+1:24:15,1:24:17,pass,A-near
+1:24:18,1:24:20,kept,A-near
+1:30:54,1:30:57,kick,A-near
+1:31:00,1:31:02,kept,A-near
+1:31:33,1:31:34,pass into box,A-far
+1:32:41,1:32:45,pass into box,A-far
+1:32:45,1:32:45,kick,A-far
+1:35:31,1:35:32,kick,A-near
+1:45:55,1:45:56,shot,A-near
+1:45:56,1:45:57,shot,A-near
+1:46:21,1:46:21,dribble into box,A-near
+1:46:21,1:46:22,pass into box,A-near
+1:46:31,1:46:31,pass into box,A-far
+1:49:31,1:49:33,lost,A-near
+1:49:35,1:49:35,lost,A-near
+1:49:36,1:49:37,pass,A-near
+1:49:38,1:49:39,pass,A-near
+1:49:40,1:49:42,lost,A-near
+1:50:31,1:50:31,lost,A-far
