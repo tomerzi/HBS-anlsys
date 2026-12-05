@@ -67,6 +67,8 @@ def main():
     ap.add_argument('--epochs', type=int, default=30); ap.add_argument('--bs', type=int, default=16)
     ap.add_argument('--lr', type=float, default=1e-3); ap.add_argument('--human-weight', type=int, default=3)
     ap.add_argument('--smoke', action='store_true', help='60 samples, 1 epoch: checks the whole path in minutes')
+    ap.add_argument('--resume', help='last.pt of an earlier run: continue from its next epoch')
+    ap.add_argument('--max-hours', type=float, default=11.0, help='stop cleanly (and still write the report) after this')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     random.seed(0); np.random.seed(0); torch.manual_seed(0)
@@ -110,8 +112,14 @@ def main():
     steps = a.epochs * max(1, len(dl)); warm = min(300, steps // 10)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda i: min(1, (i + 1) / max(1, warm)) * 0.5 * (1 + math.cos(math.pi * min(1, i / steps))))
     scaler = torch.amp.GradScaler(enabled=dev.type == 'cuda')
-    best, rows = -1, []
-    for ep in range(1, a.epochs + 1):
+    best, rows, first = -1, [], 1
+    if a.resume and os.path.exists(a.resume):
+        ck = torch.load(a.resume, map_location=dev)
+        model.load_state_dict(ck['model']); opt.load_state_dict(ck['opt']); sched.load_state_dict(ck['sched'])
+        scaler.load_state_dict(ck['scaler']); best, rows, first = ck['best'], ck['rows'], ck['epoch'] + 1
+        log(f'resumed from {a.resume}: epoch {ck["epoch"]}, best {best:.3f}')
+    t_start = time.time()
+    for ep in range(first, a.epochs + 1):
         model.train(); tl = tn = 0; t0 = time.time()
         for inp, hm, _ in dl:
             inp, hm = inp.to(dev, non_blocking=True), hm.to(dev, non_blocking=True)
@@ -129,7 +137,11 @@ def main():
         log(f'epoch {ep}/{a.epochs}  train {tl / max(tn, 1):.4f}  val {vloss:.4f}  human acc {acc:.3f}  '
             f'pseudo acc {pacc:.3f}  ({time.time() - t0:.0f} s)')
         if acc > best:
-            best = acc; torch.save(model.state_dict(), os.path.join(a.out, 'best.pt'))
+            best = float(acc); torch.save(model.state_dict(), os.path.join(a.out, 'best.pt'))
+        torch.save(dict(model=model.state_dict(), opt=opt.state_dict(), sched=sched.state_dict(), scaler=scaler.state_dict(),
+                        epoch=ep, best=best, rows=rows), os.path.join(a.out, 'last.pt'))
+        if (time.time() - t_start) / 3600 > a.max_hours:
+            log(f'time limit {a.max_hours} h reached after epoch {ep}: writing the report now'); break
     with open(os.path.join(a.out, 'log.csv'), 'w', newline='') as fh:
         w = csv.DictWriter(fh, rows[0].keys()); w.writeheader(); w.writerows(rows)
     try:
