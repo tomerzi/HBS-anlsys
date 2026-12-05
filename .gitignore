@@ -2,3 +2,4 @@ __pycache__/
 /review/
 tools/ball_seq_r*/page_*.html
 tools/funnel_check/page_*.html
+*.part
