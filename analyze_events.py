@@ -41,6 +41,9 @@ ANCHOR_BONUS = 50.0       # is forced through these (None = no ball in that fram
 CORRIDOR_S, CORRIDOR_PX = 1.2, 60.0   # labels <= 1.2 s apart: only balls near the line between them (px, at least)
 
 
+TEAM_WIN_S = 1.5      # seconds either side used to decide a player's team
+
+
 def team_of(fr):
     r, g = fr
     if max(r, g) < 0.12:
@@ -110,14 +113,18 @@ def build(st, goal, pitch=(-36.0, 34.8, -0.8, 60.0), anchors=None):
     """Per frame: players [(tid, team, u, d, box)], ball (u, d, px, py, detected) or None.
     anchors (default ANCHORS): human-labelled game ball per video time - that frame's only candidate."""
     anchors = ANCHORS if anchors is None else anchors
-    votes = collections.defaultdict(lambda: np.zeros(2))
+    # team per (frame, id) from that id's shirt colours within +-TEAM_WIN_S: ByteTrack ids switch between players,
+    # so a whole-stretch average mixes shirts and turned red attackers green
+    hist = collections.defaultdict(list)
     for f in st:
         for p in f['persons']:
-            votes[p[4]] += (p[6], p[7])
-    teams = {}
-    for tid, v in votes.items():
-        n = sum(1 for f in st for p in f['persons'] if p[4] == tid)
-        teams[tid] = team_of(v / max(n, 1))
+            hist[p[4]].append((f['t'], p[6], p[7]))
+    team_at = {}
+    for tid, h in hist.items():
+        tt = [x[0] for x in h]; cs = np.cumsum([[0.0, 0.0]] + [[x[1], x[2]] for x in h], axis=0)
+        for k, t in enumerate(tt):
+            j0 = bisect.bisect_left(tt, t - TEAM_WIN_S); j1 = bisect.bisect_right(tt, t + TEAM_WIN_S)
+            team_at[(t, tid)] = team_of((cs[j1] - cs[j0]) / (j1 - j0))
     # ball candidates on the pitch, minus low-confidence 'balls' on a player's body (shirt, knee, head)
     all_cands = []
     for f in st:
@@ -150,8 +157,8 @@ def build(st, goal, pitch=(-36.0, 34.8, -0.8, 60.0), anchors=None):
         if I2W is not None and f['persons']:
             w = project(I2W, [((p[0] + p[2]) / 2, p[3]) for p in f['persons']])
             for p, (u, d) in zip(f['persons'], w):
-                if p[4] >= 0 and pitch[0] <= u <= pitch[1] and pitch[2] <= d <= pitch[3]:
-                    pl.append((p[4], teams.get(p[4], 'other'), float(u), float(d), p[:4]))
+                if p[4] != -1 and pitch[0] <= u <= pitch[1] and pitch[2] <= d <= pitch[3]:   # -1: no track id
+                    pl.append((p[4], team_at.get((f['t'], p[4]), 'other'), float(u), float(d), p[:4]))
         pls.append(pl)
     near = lambda c, pl: min([math.hypot(c[0] - p[2], c[1] - p[3]) for p in pl] or [99])
     cands = [[c for c in all_cands[k] if not is_static(k, c)] if st[k]['views'].get(goal) is not None else []
