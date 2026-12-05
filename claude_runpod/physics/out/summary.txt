@@ -1,0 +1,28 @@
+seg 1 piece 0: flight 447.4-448.1s    8 frames  start speed  8.5 m/s  max Z  9.8 m  rms 6.8 px
+seg 1 piece 1: flight 448.2-449.0s    9 frames  start speed  9.9 m/s  max Z  8.6 m  rms 3.4 px
+seg 1 piece 2: flight 449.1-449.6s    6 frames  start speed 38.0 m/s  max Z  1.5 m  rms 3.7 px
+seg 1 piece 3: flight 449.7-450.2s    6 frames  start speed  2.1 m/s  max Z  0.9 m  rms 23.9 px
+seg 1 piece 4: flight 450.4-450.9s    6 frames  start speed 13.4 m/s  max Z  0.9 m  rms 1.3 px
+seg 1 piece 5: flight 451.0-451.5s    6 frames  start speed  2.7 m/s  max Z  0.8 m  rms 1.4 px
+seg 1 piece 6: roll   451.6-452.5s   10 frames  start speed  7.7 m/s  max Z  0.1 m  rms 6.8 px
+seg 1 piece 7: roll   452.6-454.1s   16 frames  start speed  5.4 m/s  max Z  0.1 m  rms 6.0 px
+seg 1 piece 8: roll   454.2-456.6s   24 frames  start speed  6.3 m/s  max Z  0.1 m  rms 2.7 px
+seg 1 piece 9: roll   456.7-457.7s   11 frames  start speed 12.2 m/s  max Z  0.1 m  rms 5.7 px
+seg 1 piece 10: roll   457.8-458.8s   11 frames  start speed 20.2 m/s  max Z  0.1 m  rms 14.7 px
+seg 1 piece 11: flight 458.9-459.4s    6 frames  start speed 19.1 m/s  max Z  0.4 m  rms 5.0 px
+seg 1 piece 12: roll   459.5-460.0s    6 frames  start speed 14.1 m/s  max Z  0.1 m  rms 11.1 px
+seg 1 piece 13: roll   460.1-462.2s   22 frames  start speed  2.2 m/s  max Z  0.1 m  rms 4.7 px
+seg 1: 14 pieces, 147 frames.  label vs physics (air = centre > 0.61 m): air->air 34, air->ground 27, ground->ground 86  | agree on ground/air labels: 120/147 = 82%
+seg 2 piece 0: roll   927.3-927.6s    4 frames  start speed 24.0 m/s  max Z  0.1 m  rms 3.3 px
+seg 2 piece 1: roll   927.7-929.0s   14 frames  start speed 11.0 m/s  max Z  0.1 m  rms 13.2 px
+seg 2 piece 2: flight 929.1-930.2s   12 frames  start speed 13.8 m/s  max Z  2.1 m  rms 12.7 px
+seg 2 piece 3: flight 930.3-931.0s    8 frames  start speed  6.1 m/s  max Z  1.6 m  rms 1.6 px
+seg 2 piece 4: flight 931.1-931.6s    6 frames  start speed  6.4 m/s  max Z  0.8 m  rms 2.1 px
+seg 2 piece 5: roll   931.7-932.1s    5 frames  start speed  2.4 m/s  max Z  0.1 m  rms 2.3 px
+seg 2 piece 6: roll   932.2-933.1s   10 frames  start speed  3.8 m/s  max Z  0.1 m  rms 4.6 px
+seg 2 piece 7: roll   933.2-934.6s   15 frames  start speed 13.7 m/s  max Z  0.1 m  rms 2.8 px
+seg 2 piece 8: roll   934.7-936.0s   14 frames  start speed  1.1 m/s  max Z  0.1 m  rms 2.6 px
+seg 2 piece 9: flight 936.1-937.1s   11 frames  start speed 19.8 m/s  max Z  2.6 m  rms 11.3 px
+seg 2 piece 10: flight 937.2-939.2s   21 frames  start speed 10.0 m/s  max Z  6.9 m  rms 8.1 px
+seg 2 piece 11: flight 939.3-940.4s   12 frames  start speed  8.3 m/s  max Z  2.5 m  rms 2.3 px
+seg 2: 12 pieces, 132 frames.  label vs physics (air = centre > 0.61 m): air->air 57, air->ground 21, ground->air 2, unsure->air 4, unsure->ground 48  | agree on ground/air labels: 57/80 = 71%
