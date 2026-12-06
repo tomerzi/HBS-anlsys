@@ -1,0 +1,10 @@
+one network, 3 videos; validation = split "val"; hit = within max(18 px, half the ball) of the label; threshold 0.10
+
+hbs_match          all             81.6%  (245 frames)
+hbs_match          human-clicked   81.6%  (245 frames)
+hbs_match          no-ball         58.3%  (12 frames)
+anlys_actions      all             43.9%  (777 frames)
+anlys_actions      human-clicked   34.4%  (241 frames)
+fotevolley_final   all             61.7%  (750 frames)
+fotevolley_final   human-clicked    0.0%  (22 frames)
+fotevolley_final   no-ball         72.2%  (18 frames)

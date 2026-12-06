@@ -127,3 +127,29 @@
 | 2 | 57/80 (71%) | שיא בגובה 6.9 מטר, ואחריו קפיצה מהדשא |
 
 הפיזיקה טועה בעיקר בכדורים נמוכים (פחות ממטר), כי ב-10 פריימים לשנייה יש מעט נקודות בכל מעוף. הצעד הבא הוא לעבוד בכל 30 הפריימים לשנייה.
+
+## Multi-video ball network: first GPU run (Runpod RTX 5090, 2026-12-06)
+
+Kaggle's free GPU queue never started the job (stuck "queued" >1 h, also for a CPU-only copy), so the run went to
+Runpod: 1x RTX 5090 community ($0.69/h), image runpod/pytorch cu128 torch 2.8; videos pulled straight from Drive
+(game.mp4, ANLYS_SELECTED_ACTIONS_LONG.mp4) and git LFS (fotevolley); pod deleted right after the results were
+copied (total about 1 h 05 min, $0.73).  Trained on all labels (human + reviewed); `python ballnet/train_multi.py
+--labels claude_runpod/multi/ball_labels_all.csv --videos /workspace/v --epochs 30` (110 s per epoch).
+
+Results in `claude_runpod/multi/runpod_run/` (best.pt, report.txt, log.csv, val_pred.csv, val_vis/, run.log).
+Held-out validation (frames / recordings / rallies the network never trained on), threshold 0.10:
+
+| video | hit rate | notes |
+|---|---|---|
+| hbs_match (hand labels) | 81.6 % (245) | old tracker 82.7 % on its own set; median error 2 px |
+| anlys_actions | 43.9 % (777) | human 34 %, reviewed 48 % |
+| fotevolley_final | 61.7 % (750) | reviewed 63 %, median error 3 px, 84 % within 60 px |
+
+What the error images show:
+* **Footvolley:** the "human" 0 % are 22 frames of one dead-ball moment (frames 4955-5018, ball held by a seated
+  player, same hand position every frame); most other misses are 20-60 px off along the ball's path or a low score.
+  The per-epoch numbers during training (15-19 %) used threshold 0.5 and so counted low-confidence hits as "no ball".
+* **Anlys:** the portrait video is a landscape picture with black bars; at 544x960 the field is a thin strip and the
+  ball is ~4 px.  Most misses point at **another real ball** (spare balls on the pitch) with high confidence.
+  Next fix: crop the black bars before resizing (~3.5x more pixels on the ball) and use the 41-frame action context.
+* `fotevolley_errors_ep28.jpg` / `fv_err.csv`: 12 random misses from 314 footvolley val frames (epoch-28 model).

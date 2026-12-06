@@ -1,0 +1,92 @@
+GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-48e47e07-93b0-13bf-1f69-9667350543aa)
+64
+               total        used        free      shared  buff/cache   available
+Mem:             251          26         114           0         112         224
+=== SMOKE ===
+07:58:58 device cuda
+07:58:58 hbs_match: train 12  val 12  -> (960, 544)
+07:58:58 anlys_actions: train 12  val 12  -> (544, 960)
+07:58:58 fotevolley_final: train 12  val 12  -> (960, 544)
+07:58:58   game.mp4: read 0/72
+07:58:59 hbs_match: 72 frames in 1 s, 0.01 GB
+07:58:59   ANLYS_SELECTED_ACTIONS_LONG.mp4: read 0/32
+07:59:00 anlys_actions: 32 frames in 1 s, 0.01 GB
+07:59:00   main_camera_clean_v2.mp4: read 0/32
+07:59:00 fotevolley_final: 32 frames in 0 s, 0.00 GB
+/usr/local/lib/python3.12/dist-packages/torch/optim/lr_scheduler.py:192: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate
+  warnings.warn(
+07:59:03 epoch 1/1 loss 152.7161  mean 0.028  hbs_match 0.083  anlys_actions 0.000  fotevolley_final 0.000  (2 s)
+07:59:04 
+one network, 3 videos; validation = split "val"; hit = within max(18 px, half the ball) of the label; threshold 0.10
+
+hbs_match          all              8.3%  (12 frames)
+hbs_match          human-clicked    8.3%  (12 frames)
+hbs_match          no-ball        100.0%  (1 frames)
+anlys_actions      all              0.0%  (12 frames)
+fotevolley_final   all              0.0%  (12 frames)
+07:59:05 done
+SMOKE_RC=0
+=== FULL ===
+07:59:06 device cuda
+07:59:06 hbs_match: train 1254  val 245  -> (960, 544)
+07:59:06 anlys_actions: train 7252  val 777  -> (544, 960)
+07:59:06 fotevolley_final: train 11174  val 750  -> (960, 544)
+07:59:07   game.mp4: read 0/3759
+07:59:20   game.mp4: read 3000/3759
+07:59:25 hbs_match: 3759 frames in 18 s, 0.34 GB
+07:59:25   ANLYS_SELECTED_ACTIONS_LONG.mp4: read 0/10367
+07:59:59   ANLYS_SELECTED_ACTIONS_LONG.mp4: read 3000/10367
+08:00:32   ANLYS_SELECTED_ACTIONS_LONG.mp4: read 6000/10367
+08:00:50   ANLYS_SELECTED_ACTIONS_LONG.mp4: read 9000/10367
+08:00:55 anlys_actions: 10367 frames in 90 s, 1.82 GB
+08:00:55   main_camera_clean_v2.mp4: read 0/13633
+08:01:07   main_camera_clean_v2.mp4: read 3000/13633
+08:01:18   main_camera_clean_v2.mp4: read 6000/13633
+08:01:31   main_camera_clean_v2.mp4: read 9000/13633
+08:01:43   main_camera_clean_v2.mp4: read 12000/13633
+08:01:49 fotevolley_final: 13633 frames in 54 s, 1.66 GB
+/usr/local/lib/python3.12/dist-packages/torch/optim/lr_scheduler.py:192: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate
+  warnings.warn(
+08:03:40 epoch 1/30 loss 4.6266  mean 0.046  hbs_match 0.114  anlys_actions 0.000  fotevolley_final 0.024  (110 s)
+08:05:30 epoch 2/30 loss 2.1216  mean 0.270  hbs_match 0.739  anlys_actions 0.046  fotevolley_final 0.024  (110 s)
+08:07:20 epoch 3/30 loss 1.6557  mean 0.272  hbs_match 0.767  anlys_actions 0.000  fotevolley_final 0.048  (110 s)
+08:09:10 epoch 4/30 loss 1.4704  mean 0.250  hbs_match 0.722  anlys_actions 0.000  fotevolley_final 0.027  (110 s)
+08:11:00 epoch 5/30 loss 1.3982  mean 0.200  hbs_match 0.547  anlys_actions 0.000  fotevolley_final 0.053  (110 s)
+08:12:50 epoch 6/30 loss 1.2598  mean 0.293  hbs_match 0.788  anlys_actions 0.054  fotevolley_final 0.037  (110 s)
+08:14:40 epoch 7/30 loss 1.1910  mean 0.291  hbs_match 0.751  anlys_actions 0.089  fotevolley_final 0.032  (109 s)
+08:16:29 epoch 8/30 loss 1.1225  mean 0.315  hbs_match 0.812  anlys_actions 0.089  fotevolley_final 0.045  (109 s)
+08:18:19 epoch 9/30 loss 1.0842  mean 0.288  hbs_match 0.718  anlys_actions 0.073  fotevolley_final 0.073  (110 s)
+08:20:10 epoch 10/30 loss 1.0562  mean 0.321  hbs_match 0.722  anlys_actions 0.129  fotevolley_final 0.113  (111 s)
+08:21:59 epoch 11/30 loss 1.0073  mean 0.282  hbs_match 0.804  anlys_actions 0.004  fotevolley_final 0.039  (110 s)
+08:23:49 epoch 12/30 loss 0.9830  mean 0.332  hbs_match 0.673  anlys_actions 0.220  fotevolley_final 0.101  (109 s)
+08:25:40 epoch 13/30 loss 0.9544  mean 0.358  hbs_match 0.763  anlys_actions 0.211  fotevolley_final 0.099  (111 s)
+08:27:30 epoch 14/30 loss 0.9021  mean 0.346  hbs_match 0.722  anlys_actions 0.247  fotevolley_final 0.069  (110 s)
+08:29:18 epoch 15/30 loss 0.8476  mean 0.370  hbs_match 0.776  anlys_actions 0.234  fotevolley_final 0.101  (109 s)
+08:31:09 epoch 16/30 loss 0.8692  mean 0.388  hbs_match 0.796  anlys_actions 0.291  fotevolley_final 0.077  (111 s)
+08:33:01 epoch 17/30 loss 0.8266  mean 0.312  hbs_match 0.751  anlys_actions 0.109  fotevolley_final 0.075  (112 s)
+08:34:52 epoch 18/30 loss 0.7848  mean 0.338  hbs_match 0.571  anlys_actions 0.257  fotevolley_final 0.184  (111 s)
+08:36:45 epoch 19/30 loss 0.7433  mean 0.373  hbs_match 0.690  anlys_actions 0.327  fotevolley_final 0.101  (112 s)
+08:38:36 epoch 20/30 loss 0.7131  mean 0.382  hbs_match 0.796  anlys_actions 0.234  fotevolley_final 0.115  (112 s)
+08:40:29 epoch 21/30 loss 0.6869  mean 0.395  hbs_match 0.763  anlys_actions 0.324  fotevolley_final 0.097  (112 s)
+08:42:19 epoch 22/30 loss 0.6666  mean 0.383  hbs_match 0.780  anlys_actions 0.250  fotevolley_final 0.120  (110 s)
+08:44:09 epoch 23/30 loss 0.6137  mean 0.431  hbs_match 0.820  anlys_actions 0.324  fotevolley_final 0.149  (110 s)
+08:46:00 epoch 24/30 loss 0.6050  mean 0.412  hbs_match 0.792  anlys_actions 0.317  fotevolley_final 0.128  (111 s)
+08:47:52 epoch 25/30 loss 0.5685  mean 0.431  hbs_match 0.784  anlys_actions 0.353  fotevolley_final 0.156  (111 s)
+08:49:42 epoch 26/30 loss 0.5557  mean 0.428  hbs_match 0.796  anlys_actions 0.351  fotevolley_final 0.137  (110 s)
+08:51:34 epoch 27/30 loss 0.5454  mean 0.426  hbs_match 0.792  anlys_actions 0.332  fotevolley_final 0.155  (112 s)
+08:53:24 epoch 28/30 loss 0.5230  mean 0.443  hbs_match 0.788  anlys_actions 0.354  fotevolley_final 0.187  (111 s)
+08:55:13 epoch 29/30 loss 0.5164  mean 0.437  hbs_match 0.788  anlys_actions 0.350  fotevolley_final 0.173  (108 s)
+08:57:03 epoch 30/30 loss 0.5056  mean 0.443  hbs_match 0.788  anlys_actions 0.351  fotevolley_final 0.191  (111 s)
+08:57:58 
+one network, 3 videos; validation = split "val"; hit = within max(18 px, half the ball) of the label; threshold 0.10
+
+hbs_match          all             81.6%  (245 frames)
+hbs_match          human-clicked   81.6%  (245 frames)
+hbs_match          no-ball         58.3%  (12 frames)
+anlys_actions      all             43.9%  (777 frames)
+anlys_actions      human-clicked   34.4%  (241 frames)
+fotevolley_final   all             61.7%  (750 frames)
+fotevolley_final   human-clicked    0.0%  (22 frames)
+fotevolley_final   no-ball         72.2%  (18 frames)
+08:57:58 done
+FULL_RC=0
