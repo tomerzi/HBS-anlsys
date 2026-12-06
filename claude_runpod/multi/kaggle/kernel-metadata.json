@@ -1,0 +1,3 @@
+{"id": "tomerzi331/ball-multi-train", "title": "ball-multi-train", "code_file": "kaggle_train_multi.py", "language": "python",
+ "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": true,
+ "dataset_sources": ["tomerzi331/ball-multi-video"], "competition_sources": [], "kernel_sources": []}

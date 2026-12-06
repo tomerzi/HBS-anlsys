@@ -1,0 +1,4 @@
+video_id,file,width,height,fps,frames,labels,human,reviewed,no_ball,val,what,source
+hbs_match,game.mp4,1920,1080,29.97,210774,1499,1499,0,84,245,"11-a-side match, Veo camera that pans, grass",1GVNkCZ9PcfULxjqt-6hXITte8V3lAChI
+anlys_actions,ANLYS_SELECTED_ACTIONS_LONG.mp4,1080,1920,30.0,10619,10619,2706,7907,11,2583,"259 passing-drill actions x 41 frames, phone camera A (portrait), synthetic turf; 163 actions also seen by camera B (audio-synchronised)",18uwBWlLLomzeGWIVkyRP-NSecDQpZxcq
+fotevolley_final,main_camera_clean_v2.mp4,1920,1080,25.0,15586,13423,93,13060,270,2249,"footvolley final Graz 2022, broadcast main camera, sand",(git LFS: tomerzi/fotevolley video/)
