@@ -162,7 +162,7 @@ def main():
     wts = [w / hw[s['vid']] for w, s in zip(wts, ds_tr.s)]                       # every video: same total weight
     n_ep = a.per_video * sum(1 for v in paths if nv[v])
     sampler = torch.utils.data.WeightedRandomSampler(wts, n_ep, replacement=True)
-    dl = torch.utils.data.DataLoader(ds_tr, batch_size=a.bs, sampler=sampler, num_workers=4, drop_last=n_ep > a.bs, persistent_workers=True)
+    dl = torch.utils.data.DataLoader(ds_tr, batch_size=a.bs, sampler=sampler, num_workers=min(12, os.cpu_count() or 4), drop_last=n_ep > a.bs, persistent_workers=True)
     model = TrackNetLite(cin=3 * len(OFFS)).to(dev); opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-4)
     steps = a.epochs * max(1, len(dl)); warm = min(300, steps // 10)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda i: min(1, (i + 1) / max(1, warm)) * 0.5 * (1 + math.cos(math.pi * min(1, i / steps))))
