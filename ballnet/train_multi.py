@@ -84,16 +84,17 @@ class Set(torch.utils.data.Dataset):
 
 
 def evaluate(model, ds, dev):
-    """Per sample (x, y in the video's own pixels, score).  Batch 1-4 per video (sizes differ between videos)."""
+    """Per sample (x, y in the video's own pixels, score).  Frames are decoded by DataLoader workers, batches of 4
+    from one video at a time (sizes differ between videos)."""
     model.eval(); res = [None] * len(ds); by = {}
     for i, s in enumerate(ds.s):
         by.setdefault(s['vid'], []).append(i)
+    batches = [idx[k:k + 4] for idx in by.values() for k in range(0, len(idx), 4)]
+    dl = torch.utils.data.DataLoader(ds, batch_sampler=batches, num_workers=min(12, os.cpu_count() or 4))
     with torch.no_grad(), torch.autocast(dev.type, enabled=dev.type == 'cuda'):
-        for vid, idx in by.items():
-            for k in range(0, len(idx), 4):
-                b = idx[k:k + 4]; inp = torch.stack([ds[i][0] for i in b]).to(dev)
-                for i, (x, y, sc) in zip(b, peak(model(inp)).tolist()):
-                    s = ds.s[i]; res[i] = (x / s['sx'], y / s['sy'], sc)
+        for inp, _, ii in dl:
+            for i, (x, y, sc) in zip(ii.tolist(), peak(model(inp.to(dev))).tolist()):
+                s = ds.s[i]; res[i] = (x / s['sx'], y / s['sy'], sc)
     return res
 
 
@@ -113,6 +114,7 @@ def main():
     ap.add_argument('--long', type=int, default=960, help='long side in px after resize; 0 = native size')
     ap.add_argument('--offs', default='-2,0,2', help='frame offsets stacked as input, e.g. -2,-1,0,1,2')
     ap.add_argument('--crop', default='512,384', help='training crop W,H')
+    ap.add_argument('--eval-every', type=int, default=1, help='score the validation set every N epochs (and the last)')
     ap.add_argument('--smoke', action='store_true'); ap.add_argument('--max-hours', type=float, default=8.0)
     a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
     global LONG, CROP, OFFS
@@ -175,7 +177,12 @@ def main():
                 out = model(inp)
             loss = focal_loss(out, hm); opt.zero_grad(set_to_none=True); scaler.scale(loss).backward(); scaler.step(opt); scaler.update(); sched.step()
             tl += loss.item() * len(inp); tn += len(inp)
-        P = evaluate(model, ds_va, dev); ok = ok_list(V, P, 0.5)
+        last = ep == a.epochs or (time.time() - t_start) / 3600 > a.max_hours
+        if ep % a.eval_every and not last:
+            log(f'epoch {ep}/{a.epochs} loss {tl / max(tn, 1):.4f}  ({time.time() - t0:.0f} s)')
+            torch.save(dict(model=model.state_dict(), epoch=ep, best=best, rows=rows), os.path.join(a.out, 'last.pt'))
+            continue
+        P = evaluate(model, ds_va, dev); ok = ok_list(V, P, 0.1)                 # 0.1: the per-epoch score counts low-confidence hits
         per = {v: float(np.mean([o for o, s in zip(ok, V) if s['vid'] == v] or [0])) for v in paths}
         mean = float(np.mean(list(per.values())))                                 # mean over videos, not over frames
         rows.append(dict(epoch=ep, train_loss=round(tl / max(tn, 1), 4), mean_acc=round(mean, 4), **{v: round(per[v], 4) for v in paths}))
