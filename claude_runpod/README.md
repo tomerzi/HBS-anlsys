@@ -164,3 +164,21 @@ What the error images show:
   continuity path 18.8 %, ball among the 5 candidates only 45.6 % -> the network mostly does not *see* the ball
   there (ball at the feet, partly hidden, ~8-10 px at network size), so choosing among candidates cannot fix it yet.
   Next: native-resolution crops (no 960 downscale), 5 input frames, more data from that camera.
+
+## v2 run (native resolution, 5 frames, crop 640x480) on Runpod L40 -- results LOST
+Pod q04er4a6tctrpo (L40 community $0.69/h), 2026-12-06 10:00-13:44 UTC, cost $2.93 (incl. a first 25-min attempt
+stopped because per-epoch validation took 11 min -> fixed: validation via DataLoader workers, --eval-every 5).
+Epoch time 3 min, validation 3.5 min.  Scores logged (threshold 0.1, held-out):
+
+| epoch | hbs_match | anlys_actions | fotevolley_final | mean |
+|---|---|---|---|---|
+| 5  | 80.8 | 31.0 | 53.6 | 55.1 |
+| 10 | 74.7 | 40.4 | 60.1 | 58.4 |
+| 15 | 76.7 | 52.5 | 59.3 | 62.9 |
+| 20 | 79.6 | 44.1 | 59.2 | 61.0 |
+(v1 final report, same threshold: 81.6 / 43.9 / 61.7, mean 62.4)
+
+The pod's own safety stop (40 min after the end) fired before the results were copied; a stopped pod's container
+disk is wiped, and /workspace was not a persistent volume, so best.pt and the final report are gone.
+**Next runs:** /workspace on a persistent volume (mounts.persistent), the safety action is `stop` (volume kept),
+and results are copied out right after each validation.
