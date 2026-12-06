@@ -11,7 +11,7 @@ drown the others; hand-clicked frames (trust = human) count 3 times.
 Validation = the rows with split = val (whole recordings / rallies / 10-minute blocks the network never trains on).
 Writes best.pt, last.pt, log.csv, report.txt (hit rate per video), val_pred.csv, val_vis/ (worst frames per video).
 """
-import argparse, csv, glob, math, os, random, sys, time
+import argparse, csv, glob, json, math, os, random, sys, time
 import cv2
 import numpy as np
 import torch
@@ -21,8 +21,9 @@ import data as D
 from model import TrackNetLite, focal_loss, peak
 from periods import in_play
 
-LONG = 960
+LONG = 960                          # long side after resize; --long 0 keeps the video's own size
 CROP = (512, 384)
+OFFS = D.OFFS                       # frame offsets fed to the network (--offs)
 
 
 def log(*a):
@@ -30,7 +31,7 @@ def log(*a):
 
 
 def size_for(w, h):
-    s = LONG / max(w, h)
+    s = LONG / max(w, h) if LONG else 1.0
     return (int(round(w * s / 8)) * 8 or 8, int(math.ceil(h * s / 8)) * 8), s      # (W, H) divisible by 8, scale
 
 
@@ -52,7 +53,7 @@ def read_frames(path, frames, wh, quality=90):
 
 class Set(torch.utils.data.Dataset):
     def __init__(self, samples, caches, train):
-        self.s = [s for s in samples if all(s['frame'] + o in caches[s['vid']] for o in D.OFFS)]
+        self.s = [s for s in samples if all(s['frame'] + o in caches[s['vid']] for o in OFFS)]
         self.c, self.train = caches, train
 
     def __len__(self):
@@ -60,7 +61,7 @@ class Set(torch.utils.data.Dataset):
 
     def __getitem__(self, i):
         s = self.s[i]; c = self.c[s['vid']]
-        imgs = [cv2.imdecode(np.frombuffer(c[s['frame'] + o], np.uint8), cv2.IMREAD_COLOR) for o in D.OFFS]
+        imgs = [cv2.imdecode(np.frombuffer(c[s['frame'] + o], np.uint8), cv2.IMREAD_COLOR) for o in OFFS]
         H, W = imgs[0].shape[:2]
         x = None if s['x'] is None else s['x'] * s['sx']
         y = None if s['y'] is None else s['y'] * s['sy']
@@ -109,8 +110,14 @@ def main():
     ap.add_argument('--epochs', type=int, default=30); ap.add_argument('--bs', type=int, default=16); ap.add_argument('--lr', type=float, default=1e-3)
     ap.add_argument('--per-video', type=int, default=2500, help='training samples drawn from each video per epoch')
     ap.add_argument('--trust', default='human,reviewed,none', help='which label kinds to train on (validation always uses all)')
+    ap.add_argument('--long', type=int, default=960, help='long side in px after resize; 0 = native size')
+    ap.add_argument('--offs', default='-2,0,2', help='frame offsets stacked as input, e.g. -2,-1,0,1,2')
+    ap.add_argument('--crop', default='512,384', help='training crop W,H')
     ap.add_argument('--smoke', action='store_true'); ap.add_argument('--max-hours', type=float, default=8.0)
     a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
+    global LONG, CROP, OFFS
+    LONG, CROP, OFFS = a.long, tuple(int(v) for v in a.crop.split(',')), tuple(int(v) for v in a.offs.split(','))
+    json.dump(dict(long=LONG, crop=CROP, offs=OFFS), open(os.path.join(a.out, 'config.json'), 'w'))
     random.seed(0); np.random.seed(0); torch.manual_seed(0)
     dev = torch.device('cuda' if torch.cuda.is_available() else 'cpu'); log('device', dev)
     meta = {r['video_id']: r for r in csv.DictReader(open(os.path.join(os.path.dirname(os.path.abspath(a.labels)), 'videos.csv')))}
@@ -127,7 +134,8 @@ def main():
         if vid not in paths or (vid == 'hbs_match' and not in_play(float(r['t']))):
             continue
         m = meta[vid]; (W, H), sc = size_for(int(m['width']), int(m['height'])); fr = int(r['frame'])
-        if vid == 'anlys_actions' and not 2 <= fr % 41 <= 38:          # t-2 / t+2 would be another action
+        mo = max(abs(o) for o in OFFS)
+        if vid == 'anlys_actions' and not mo <= fr % 41 <= 40 - mo:      # a neighbour frame would be another action
             continue
         has = r['ball'] == '1'
         hit = max(D.HIT_PX, 0.5 * max(float(r['w'] or 0), float(r['h'] or 0)))     # big ball: half its size
@@ -145,7 +153,7 @@ def main():
     caches = {}
     for v, p in paths.items():
         t0 = time.time(); L = [s for s in train + val if s['vid'] == v]
-        caches[v] = read_frames(p, [s['frame'] + o for s in L for o in D.OFFS], L[0]['wh']) if L else {}
+        caches[v] = read_frames(p, [s['frame'] + o for s in L for o in OFFS], L[0]['wh']) if L else {}
         log(f'{v}: {len(caches[v])} frames in {time.time() - t0:.0f} s, {sum(map(len, caches[v].values())) / 1e9:.2f} GB')
     ds_tr, ds_va = Set(train, caches, True), Set(val, caches, False); V = ds_va.s
     nv = {v: sum(s['vid'] == v for s in ds_tr.s) for v in paths}
@@ -155,7 +163,7 @@ def main():
     n_ep = a.per_video * sum(1 for v in paths if nv[v])
     sampler = torch.utils.data.WeightedRandomSampler(wts, n_ep, replacement=True)
     dl = torch.utils.data.DataLoader(ds_tr, batch_size=a.bs, sampler=sampler, num_workers=4, drop_last=n_ep > a.bs, persistent_workers=True)
-    model = TrackNetLite().to(dev); opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-4)
+    model = TrackNetLite(cin=3 * len(OFFS)).to(dev); opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-4)
     steps = a.epochs * max(1, len(dl)); warm = min(300, steps // 10)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda i: min(1, (i + 1) / max(1, warm)) * 0.5 * (1 + math.cos(math.pi * min(1, i / steps))))
     scaler = torch.amp.GradScaler(enabled=dev.type == 'cuda'); best, rows, t_start = -1, [], time.time()
