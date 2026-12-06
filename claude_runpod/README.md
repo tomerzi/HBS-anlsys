@@ -153,3 +153,14 @@ What the error images show:
   ball is ~4 px.  Most misses point at **another real ball** (spare balls on the pitch) with high confidence.
   Next fix: crop the black bars before resizing (~3.5x more pixels on the ball) and use the 41-frame action context.
 * `fotevolley_errors_ep28.jpg` / `fv_err.csv`: 12 random misses from 314 footvolley val frames (epoch-28 model).
+
+### Anlys follow-up (CPU, same day)
+* The original IMG_38xx.mp4 files (Drive, 17 files) are frame-identical to ANLYS_SELECTED_ACTIONS_LONG.mp4 (1080x1920,
+  no rescale) -> no resolution gain from them; they are useful later for the video around the 41-frame actions.
+  Correction: the ball in Anlys is ~35 px in the video (~18 px at network size), not "4 px" as first written.
+* Anlys validation by recording: IMG_3814 98 %, IMG_3818 99 %, IMG_3819 96 %, IMG_3822 96 %,
+  **VIDEO-2026-04-27-19-04-22 8 %** (the far, wide camera; whole recording held out).
+* `candidates_physics.py` (top-5 peaks + Viterbi continuity per action) on 19-04-22: strongest peak 24.0 %,
+  continuity path 18.8 %, ball among the 5 candidates only 45.6 % -> the network mostly does not *see* the ball
+  there (ball at the feet, partly hidden, ~8-10 px at network size), so choosing among candidates cannot fix it yet.
+  Next: native-resolution crops (no 960 downscale), 5 input frames, more data from that camera.
