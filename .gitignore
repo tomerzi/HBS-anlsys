@@ -1,0 +1,5 @@
+
+# ball_nn outputs / private labels
+labels_merged.csv
+ball_*_labels.csv
+check_*/
