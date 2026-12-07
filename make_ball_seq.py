@@ -32,6 +32,8 @@ def main():
     ap.add_argument('--before', type=float, default=0.6); ap.add_argument('--after', type=float, default=1.2)
     ap.add_argument('--max-len', type=float, default=3.5); ap.add_argument('--width', type=int, default=1280)
     ap.add_argument('--quality', type=int, default=72); ap.add_argument('--per-page', type=int, default=10)
+    ap.add_argument('--ballnet', nargs='*', default=[], help='ballnet/predict.py csv files: the network point (score >= 0.5) '
+                    'is added to each frame as one more candidate to tap')
     a = ap.parse_args()
     from ball_truth import load_truth
     truth = load_truth(); ae.ANCHORS = truth or None
@@ -44,6 +46,12 @@ def main():
             for f, b in zip(st, ae.build(st, g)):
                 built[f['t']] = (f, b)
     keys = sorted(built)
+
+    net = {}
+    for p in a.ballnet:
+        for r in csv.DictReader(open(p)):
+            if float(r['score']) >= 0.5:
+                net[int(r['frame'])] = (float(r['x']), float(r['y']), float(r['score']))
 
     seqs = []
     for r in csv.DictReader(open(a.clips)):
@@ -70,7 +78,9 @@ def main():
                                s=round(1920 / a.width, 4),
                                tracked=[round(ball[2] * s, 1), round(ball[3] * s, 1), bool(ball[4])] if ball else None,
                                cands=[[round((x1 + x2) / 2 * s, 1), round((y1 + y2) / 2 * s, 1), round((x2 - x1) * s, 1),
-                                       round(float(c), 2)] for x1, y1, x2, y2, c in f['balls']]))
+                                       round(float(c), 2)] for x1, y1, x2, y2, c in f['balls']]
+                               + ([[round(net[fr][0] * s, 1), round(net[fr][1] * s, 1), 14.0, round(net[fr][2], 2)]] if fr in net else []),
+                               net=[round(net[fr][0] * s, 1), round(net[fr][1] * s, 1)] if fr in net else None))
         print(f'sequence {sn}: clip {clip} {action}, {len(ts)} frames', flush=True)
     json.dump(frames, open(os.path.join(a.out, 'frames.json'), 'w'), separators=(',', ':'))
 

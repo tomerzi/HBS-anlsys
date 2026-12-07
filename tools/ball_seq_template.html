@@ -1,4 +1,4 @@
-<title>Ball sequences __PAGE__</title>
+<title>Ball seq R__ROUND__ p__PAGE__</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Sequence labelling tool, used on a phone with one thumb (also works on a laptop: arrows, Enter, 1/2/3).
@@ -132,6 +132,7 @@ function draw() {
   ctx.drawImage(img, v.sx, v.sy, zw, v.zh, 0, 0, zc.clientWidth, zc.clientHeight);
   const P = (x, y) => [(x - v.sx) * v.k, (y - v.sy) * v.k];
   f.cands.forEach(c => { const [x, y] = P(c[0], c[1]); ring(ctx, x, y, Math.max(11, c[2] * v.k * .6), '#c9d6cd', 1.5, [4, 3]); });
+  if (f.net) { const [x, y] = P(f.net[0], f.net[1]); ring(ctx, x, y, 15, '#ffd400', 2, []); }   // the ball network's point
   // trail: your answers on the previous frames of this run (the ball's path so far)
   const S = seqIdx(f.seq).filter(m => m < i && A[F[m].id] && A[F[m].id].x != null).slice(-8);
   ctx.strokeStyle = 'rgba(74,168,255,.7)'; ctx.lineWidth = 2; ctx.beginPath();
