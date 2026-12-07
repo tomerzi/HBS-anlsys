@@ -11,19 +11,27 @@
 # =====================================================================================
 
 # ---------------- הגדרות ----------------
-START   = "40:00"   # 40:00-42:00: הכי הרבה תיוגים, וזה בלוק שה-ballnet לא ראה באימון
-DUR     = 120       # שניות
-VIDEO   = None      # None = חיפוש game.mp4 ב-/kaggle/input
-YOLO_W  = None      # None = חיפוש ball_A_ours.pt
-BALLNET_W = None    # None = חיפוש run/best.pt
-YOLO_IMGSZ, YOLO_CONF, MAX_CANDS = 1536, 0.05, 10
-HIT_PX  = 18        # פגיעה = עד 18px מהתיוג (כמו באימון של ballnet)
+# כל הגדרה אפשר לדרוס מבחוץ: להגדיר משתנה באותו שם במחברת ולהריץ עם  %run -i
+def _cfg(name, default):
+    return globals().get(name, default)
+
+START   = _cfg("START", "40:00")   # 40:00-42:00: הכי הרבה תיוגים, וזה בלוק שה-ballnet לא ראה באימון
+DUR     = _cfg("DUR", 120)         # שניות
+VIDEO   = _cfg("VIDEO", None)      # None = חיפוש game.mp4 ב-SEARCH_ROOTS
+YOLO_W  = _cfg("YOLO_W", None)     # None = חיפוש ball_A_ours.pt
+BALLNET_W = _cfg("BALLNET_W", None)  # None = חיפוש run/best.pt
+TRUTH   = _cfg("TRUTH", None)      # None = חיפוש ball_truth_labels.csv
+SEQ     = _cfg("SEQ", None)        # None = חיפוש ball_seq_labels.csv
+SEARCH_ROOTS = _cfg("SEARCH_ROOTS", ["/kaggle/input"])
+YOLO_IMGSZ, YOLO_CONF, MAX_CANDS = _cfg("YOLO_IMGSZ", 1536), _cfg("YOLO_CONF", 0.05), _cfg("MAX_CANDS", 10)
+HIT_PX  = _cfg("HIT_PX", 18)       # פגיעה = עד 18px מהתיוג (כמו באימון של ballnet)
 # משקלות השילוב: ציון מועמד = W_YOLO * ביטחון YOLO + W_NET * חום ballnet בנקודה
-W_YOLO, W_NET = 0.4, 0.6
+W_YOLO, W_NET = _cfg("W_YOLO", 0.4), _cfg("W_NET", 0.6)
 # מעקב (Viterbi): מחיר קפיצה = min((מרחק/JUMP_PX)^2, JUMP_CAP); מחיר "אין כדור" = NO_BALL_COST
-JUMP_PX, JUMP_CAP, NO_BALL_COST, SWITCH_COST = 50.0, 6.0, 1.05, 2.0
-OUT = "/kaggle/working/combine"
-SAVE_VIDEO = True
+JUMP_PX, JUMP_CAP = _cfg("JUMP_PX", 50.0), _cfg("JUMP_CAP", 6.0)
+NO_BALL_COST, SWITCH_COST = _cfg("NO_BALL_COST", 1.05), _cfg("SWITCH_COST", 2.0)
+OUT = _cfg("OUT", "/kaggle/working/combine")
+SAVE_VIDEO = _cfg("SAVE_VIDEO", True)
 
 # ---------------- התקנות + מציאת קבצים ----------------
 import subprocess, sys, importlib.util, glob, os, json, math, time, csv
@@ -34,13 +42,13 @@ from fractions import Fraction
 from ultralytics import YOLO
 
 def find(pat):
-    return sorted(glob.glob(f"/kaggle/input/**/{pat}", recursive=True))
+    return sorted(p for r in SEARCH_ROOTS for p in glob.glob(f"{r}/**/{pat}", recursive=True))
 
 VIDEO = VIDEO or (find("game.mp4") or [None])[0]
 YOLO_W = YOLO_W or (find("ball_A_ours.pt") or [None])[0]
 BALLNET_W = BALLNET_W or (find("run/best.pt") or [None])[0]
-TRUTH = (find("ball_truth_labels.csv") or [None])[0]
-SEQ = (find("ball_seq_labels.csv") or [None])[0]
+TRUTH = TRUTH or (find("ball_truth_labels.csv") or [None])[0]
+SEQ = SEQ or (find("ball_seq_labels.csv") or [None])[0]
 print("video  :", VIDEO); print("yolo A :", YOLO_W); print("ballnet:", BALLNET_W); print("labels :", TRUTH, SEQ)
 for n, v in (("game.mp4", VIDEO), ("ball_A_ours.pt", YOLO_W), ("ballnet best.pt", BALLNET_W), ("labels", TRUTH or SEQ)):
     assert v, f"חסר {n} - בדוק את ה-Inputs"
