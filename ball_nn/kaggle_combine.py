@@ -117,7 +117,7 @@ for k in range(NF + 4):
     full, small = full[-5:], small[-5:]
     if len(full) < 5:
         continue
-    f = F0 + k - 4 + 2                   # הפריים האמצעי בחלון = t
+    f = F0 + k - 4                       # הפריים האמצעי בחלון = t (קליפ מתחיל ב-F0-2, הפריים האמצעי הוא k-2)
     cur = full[2]
     # ballnet: t-2, t, t+2
     x = np.concatenate([small[0], small[2], small[4]], 2).transpose(2, 0, 1)[None].astype(np.float32) / 255.0
