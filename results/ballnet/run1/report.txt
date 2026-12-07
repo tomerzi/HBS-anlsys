@@ -8,3 +8,13 @@ model thr 0.70: 84.4%  (ball frames 83.9%, no-ball frames 91.7%)
 model thr 0.50 (best): 89.3%  (ball frames 89.1%, no-ball frames 91.7%)
 
 both right 51, only model right 132, only tracker right 4, both wrong 18
+
+CORRECTION (after the run): the tracker line above (26.8%) is wrong.  132 of the 205 validation frames are
+sequence labels with no tracker position stored, and they were all counted as tracker misses.
+Fair comparison on the same 205 frames, tracker run with no labels as anchors (positions interpolated to the frame):
+  network 183 / 205 (89.3%)   tracker 183 / 205 (89.3%)   both 169, only network 14, only tracker 14, neither 8
+  sequence frames, ground (103): network 93, tracker 101
+  sequence frames, air     (29): network 25, tracker 25
+  single frames with a ball (61): network 54, tracker 57
+  single frames, no game ball (12): network 11, tracker 0
+Note: most labels were made by accepting or correcting the tracker's suggestion, which favours the tracker.

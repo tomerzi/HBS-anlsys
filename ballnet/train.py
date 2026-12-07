@@ -54,6 +54,9 @@ def score(samples, preds, thr):
 
 
 def tracker_ok(s):
+    """None = no tracker position stored for this label (sequence labels): not part of the tracker baseline."""
+    if s['tracker'] is None and s.get('src') == 'human' and str(s.get('name', '')).startswith('s') and 'f' in str(s.get('name', '')):
+        return None
     if s['x'] is None:
         return s['tracker'] is None
     return s['tracker'] is not None and math.hypot(s['tracker'][0] - s['x'], s['tracker'][1] - s['y']) <= D.HIT_PX
@@ -163,7 +166,8 @@ def main():
              f'({sum(s["x"] is None for s in vh)} with no game ball); hit = within {D.HIT_PX} px',
              f'train: {cnt(train, "human")} human labels (x{a.human_weight}) + {cnt(train, "pseudo")} pseudo-labels, '
              f'{a.epochs} epochs, input {D.W}x{D.H}, frames t{D.OFFS[0]:+d}/t/t{D.OFFS[2]:+d}', '',
-             f'tracker (current, no labels as anchors): {np.mean(trk):.1%}']
+             f'tracker (current, no labels as anchors): {np.mean([t for t in trk if t is not None] or [0]):.1%} '
+             f'on the {sum(t is not None for t in trk)} frames that have a stored tracker position']
     best_thr = max(np.arange(0.1, 0.95, 0.05), key=lambda th: np.mean(score(vh, preds, th)))
     for th in (0.3, 0.5, 0.7, best_thr):
         ok = score(vh, preds, th)
@@ -171,8 +175,9 @@ def main():
         lines.append(f'model thr {th:.2f}{" (best)" if th == best_thr else ""}: {np.mean(ok):.1%}  '
                      f'(ball frames {np.mean(ball):.1%}, no-ball frames {np.mean(nob) if nob else float("nan"):.1%})')
     ok = score(vh, preds, best_thr)
-    both = sum(o and t for o, t in zip(ok, trk)); mo = sum(o and not t for o, t in zip(ok, trk)); to = sum(t and not o for o, t in zip(ok, trk))
-    lines += ['', f'both right {both}, only model right {mo}, only tracker right {to}, both wrong {len(vh) - both - mo - to}']
+    pr = [(o, t) for o, t in zip(ok, trk) if t is not None]          # only frames with a tracker baseline
+    both = sum(o and t for o, t in pr); mo = sum(o and not t for o, t in pr); to = sum(t and not o for o, t in pr)
+    lines += ['', f'both right {both}, only model right {mo}, only tracker right {to}, both wrong {len(pr) - both - mo - to} (of {len(pr)} with a tracker position)']
     open(os.path.join(a.out, 'report.txt'), 'w').write('\n'.join(lines) + '\n')
     log('\n' + '\n'.join(lines))
 
@@ -181,7 +186,7 @@ def main():
                                         'tracker_x', 'tracker_y', 'model_ok', 'tracker_ok'])
         for s, (x, y, sc), o, t in zip(vh, preds, ok, trk):
             w.writerow([s['name'], s['t'], s['frame'], s['x'], s['y'], round(x, 1), round(y, 1), round(sc, 3),
-                        *(s['tracker'] or ('', '')), int(o), int(t)])
+                        *(s['tracker'] or ('', '')), int(o), '' if t is None else int(t)])
     vd = os.path.join(a.out, 'val_vis'); os.makedirs(vd, exist_ok=True)
     bad = sorted(range(len(vh)), key=lambda k: (ok[k], -preds[k][2]))[:30]
     for k in bad:
@@ -193,7 +198,7 @@ def main():
         if s['tracker']:
             cv2.circle(img, P(*s['tracker']), 17, (255, 120, 0), 2)
         cv2.circle(img, P(x, y), 8, (0, 140, 255), 2)
-        cv2.putText(img, f"{s['name'] or s['frame']}  model {sc:.2f} {'OK' if ok[k] else 'WRONG'}  tracker {'OK' if trk[k] else 'WRONG'}",
+        cv2.putText(img, f"{s['name'] or s['frame']}  model {sc:.2f} {'OK' if ok[k] else 'WRONG'}  tracker {'-' if trk[k] is None else 'OK' if trk[k] else 'WRONG'}",
                     (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
         cv2.imwrite(os.path.join(vd, f'{k:03d}_{s["frame"]}.jpg'), img, [cv2.IMWRITE_JPEG_QUALITY, 88])
     log('done')
