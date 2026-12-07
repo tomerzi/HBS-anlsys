@@ -36,9 +36,13 @@ ap.add_argument("--conf", type=float, default=0.05)
 ap.add_argument("--max-cands", type=int, default=10)
 ap.add_argument("--net-peaks", type=int, default=3)
 ap.add_argument("--batch", type=int, default=8)
+ap.add_argument("--allow-cpu", action="store_true", help="otherwise: exit(2) when CUDA is not available")
+ap.add_argument("--min-fps", type=float, default=0, help="exit(3) if slower than this after 2000 frames (protects paid GPU time)")
 args = ap.parse_args()
 os.makedirs(args.out, exist_ok=True)
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
+if DEV == "cpu" and not args.allow_cpu:
+    print("ERROR: CUDA not available (broken GPU host?) - refusing to run on CPU", flush=True); sys.exit(2)
 HALF = DEV == "cuda"
 
 
@@ -160,6 +164,8 @@ with open(CANDS, "a") as out:
                 print(f"{n_done}/{total} frames  {el / 60:.1f} min  {n_done / el:.1f} fps  "
                       f"ETA {(total - n_done) / max(n_done / el, 1e-6) / 60:.0f} min", flush=True)
             del fulls[:n], smalls[:n], fids[:n]
+            if args.min_fps and n_done >= 2000 and n_done / (time.time() - t0) < args.min_fps:
+                print(f"ERROR: {n_done / (time.time() - t0):.1f} fps < --min-fps {args.min_fps}", flush=True); sys.exit(3)
 
         for k, img in enumerate(decode(a - 2, b - a + 4)):
             fulls.append(img); smalls.append(net_input(img)); fids.append(a - 2 + k)

@@ -27,7 +27,7 @@ ap.add_argument("--w-yolo", type=float, default=0.4); ap.add_argument("--w-net",
 ap.add_argument("--jump-px", type=float, default=50.0); ap.add_argument("--jump-cap", type=float, default=6.0)
 ap.add_argument("--no-ball", type=float, default=1.05); ap.add_argument("--switch", type=float, default=2.0)
 ap.add_argument("--g-min", type=float, default=0.35, help="grass fraction below this = off the pitch")
-ap.add_argument("--off-cost", type=float, default=2.5)
+ap.add_argument("--off-cost", type=float, default=0.0, help="0 = off: tested on 1:30-8:28, it mostly removed the real ball while out of play")
 ap.add_argument("--max-gap", type=int, default=45, help="frames (1.5 s)")
 ap.add_argument("--max-speed", type=float, default=60.0, help="px per frame")
 ap.add_argument("--snap-px", type=float, default=30.0); ap.add_argument("--snap-min", type=float, default=0.1)
@@ -147,11 +147,21 @@ V["track (as before)"] = to_track(base)
 V["+ off-pitch"] = to_track(pit)
 V["+ gap fill"] = fill_gaps(to_track(base), pitch=False)
 V["+ off-pitch + gap fill"] = fill_gaps(to_track(pit), pitch=True)
-FINAL = "+ off-pitch + gap fill"
+FINAL = "+ gap fill"
 
 rows = [dict(frame=f, t=round(f / args.fps, 3), x=round(p[0], 1) if p else "", y=round(p[1], 1) if p else "",
              status=s, score=round(sc, 3)) for f, (p, s, sc) in sorted(V[FINAL].items())]
 pd.DataFrame(rows).to_csv(os.path.join(args.out, "track.csv"), index=False)
+# all variants side by side, plus the grass value of the chosen candidate (for checking the off-pitch rule)
+gr_of = {f: (GR[i] if i >= 0 else np.nan) for f, i in base.items()}
+vrows = []
+for f in frames:
+    r = dict(frame=f, t=round(f / args.fps, 2), base_grass=gr_of[f])
+    for k, (name, tr) in enumerate(V.items()):
+        p = tr[f][0]
+        r[f"v{k}_x"], r[f"v{k}_y"] = (round(p[0], 1), round(p[1], 1)) if p else (np.nan, np.nan)
+    vrows.append(r)
+pd.DataFrame(vrows).to_csv(os.path.join(args.out, "variants.csv"), index=False)
 
 
 # ---------------- evaluation ----------------
