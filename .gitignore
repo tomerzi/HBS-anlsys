@@ -5,3 +5,4 @@ ball_*_labels.csv
 check_*/
 __pycache__/
 *.pyc
+results_runpod/
