@@ -36,6 +36,8 @@ BOX = (20.16, 16.5)      # penalty box half-width, depth
 GOAL_HALF = 3.66
 TRACKER = 'viterbi'       # ball: 'viterbi' (ball_track.py) or 'greedy' (old)
 HEIGHTS = None           # {video t: 'ground' | 'air' | 'unsure'}: labelled ball height (ball_truth.load_heights)
+BALLNET = None            # {video t: (px, py, score)}: the ball network's peak (ballnet/predict.py); an extra candidate
+BALLNET_MIN = 0.5         # network score from which its point is used
 ANCHORS = None            # {video t: (px, py) | None}: human-labelled game ball (ball_truth.load_truth); the track
 ANCHOR_BONUS = 50.0       # is forced through these (None = no ball in that frame)
 CORRIDOR_S, CORRIDOR_PX = 1.2, 60.0   # labels <= 1.2 s apart: only balls near the line between them (px, at least)
@@ -140,6 +142,16 @@ def build(st, goal, pitch=(-36.0, 34.8, -0.8, 60.0), anchors=None):
                 inside = pitch[0] <= u <= pitch[1] and pitch[2] <= d <= pitch[3]   # it costs OFF_PITCH_COST
                 if pitch[0] - m <= u <= pitch[1] + m and pitch[2] - m <= d <= pitch[3] + m and not (on_body and b[4] < BODY_CONF) and not spot:
                     cs.append((float(u), float(d), b[4], cx, cy, 0.0 if inside else -OFF_PITCH_COST))
+        nb = BALLNET.get(round(f['t'], 2)) if BALLNET else None
+        if nb and nb[2] >= BALLNET_MIN and I2W is not None:      # the network's ball: boosts a matching candidate, else joins
+            near = [i for i, c in enumerate(cs) if math.hypot(c[3] - nb[0], c[4] - nb[1]) <= 12]
+            if near:
+                i = max(near, key=lambda i: cs[i][2]); cs[i] = (*cs[i][:2], max(cs[i][2], nb[2]), *cs[i][3:])
+            else:
+                (u, d), = project(I2W, [(nb[0], nb[1])])
+                m = PITCH_MARGIN; inside = pitch[0] <= u <= pitch[1] and pitch[2] <= d <= pitch[3]
+                if pitch[0] - m <= u <= pitch[1] + m and pitch[2] - m <= d <= pitch[3] + m:
+                    cs.append((float(u), float(d), nb[2], nb[0], nb[1], 0.0 if inside else -OFF_PITCH_COST))
         all_cands.append(cs)
     ts = [f['t'] for f in st]
 
