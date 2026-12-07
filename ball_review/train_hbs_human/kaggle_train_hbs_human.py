@@ -1,4 +1,5 @@
-"""Kaggle kernel: train the ball network on the HBS match only, on every frame that was labelled or approved by hand.
+"""Kaggle kernel: train the ball network on the HBS match only.  Truth = only frames labelled or approved by hand
+(--trust human); nothing the tracker or a model produced on its own is used, for training or for validation.
 
 Labels: ball_review/train_hbs_human/ball_labels_all.csv in this branch (not the Kaggle dataset).
 Video:  game.mp4 from any attached Kaggle dataset (tomerzi331/hbs-analyze or tomerzi331/ball-multi-video).
@@ -22,7 +23,7 @@ sh('nvidia-smi -L; nproc; free -g | head -2')
 assert glob.glob('/kaggle/input/**/game.mp4', recursive=True), 'game.mp4 not found: attach the dataset tomerzi331/hbs-analyze'
 LABELS = '/kaggle/temp/HBS-anlsys/ball_review/train_hbs_human/ball_labels_all.csv'
 rc = sh(f'cd /kaggle/temp/HBS-anlsys && python ballnet/train_multi.py --labels {LABELS} --videos /kaggle/input '
-        f'--out /kaggle/working/run ' + ('--smoke' if SMOKE else f'--epochs {EPOCHS}'))
+        f'--out /kaggle/working/run --trust human ' + ('--smoke' if SMOKE else f'--epochs {EPOCHS}'))
 if os.path.exists('/kaggle/working/run/report.txt'):
     print(open('/kaggle/working/run/report.txt').read(), flush=True)
 sh('cd /kaggle/working && ls -la run && zip -qr ball_hbs_human_run.zip run -x "run/last.pt" && ls -la')
