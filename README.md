@@ -34,3 +34,8 @@ python download_video.py "https://youtu.be/11EuFBSSIfk" --cookies-from-browser c
 
 > שים לב: GitHub חוסם קבצים מעל 100MB. כדי להעלות סרטון גדול לריפו צריך Git LFS:
 > `git lfs install && git lfs track "videos/*" && git add .gitattributes`
+
+## בדיקת זיהוי הכדור (`ball_review/`)
+תיוג ידני של "הכדור נכון / לא נכון" על המסלול של ה-tracker, ב-65 הקטעים שבהם יש אדום באזור ה-Assist,
+יחד עם tracker חדש שעוקב בתמונה ולא על הדשא (`track_px.py`). הנתונים, התוצאות ומה שעוד לא ידוע:
+[`ball_review/README.md`](ball_review/README.md).

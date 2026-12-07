@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>בדיקת זיהוי הכדור</title>
+<meta name="claude:search" content="כלי לבדיקת מעקב כדור בסרטון של משחק כדורגל. טוענים את קובץ הווידאו מהמחשב, רואים עיגול על המקום שבו המערכת חושבת שהכדור נמצא, ומסמנים תוך כדי צפייה מתי הזיהוי נכון ומתי לא. נגן וידאו עם שכבת סימון, פס זמן צבעוני לכל קטע ורשימת קטעים. Ball tracking review, video annotation tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* layout: video with the ball overlay and a per-frame strip on one side, the list of stretches on the other */
+:root{--bg:#f2f4ef;--panel:#fff;--ink:#18201b;--muted:#5d6960;--line:#d6dcd3;--accent:#1d5fa6;
+ --ok:#1c7a4c;--bad:#c2570c;--det:#3d4a41;--fill:#b08a1e;--none:#c9d0c7;
+ --body:"Heebo",system-ui,"Segoe UI",Arial,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#121613;--panel:#1b211d;--ink:#e8ede8;--muted:#9aa69d;--line:#2f3832;--accent:#6aa8ee;--ok:#55c08a;--bad:#f08c3c;--det:#c9d3cb;--fill:#e0b84a;--none:#3a443d}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#121613;--panel:#1b211d;--ink:#e8ede8;--muted:#9aa69d;--line:#2f3832;--accent:#6aa8ee;--ok:#55c08a;--bad:#f08c3c;--det:#c9d3cb;--fill:#e0b84a;--none:#3a443d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--body)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:5px 10px}
+button:hover{border-color:var(--accent)} button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.t{font-family:var(--mono);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+kbd{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:14px 20px 10px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:end;border-bottom:1px solid var(--line)}
+h1{font-size:22px;font-weight:800;margin:0}
+header p{margin:2px 0 0;color:var(--muted);max-width:62ch}
+.load{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-inline-start:auto}
+.load label{display:flex;gap:6px;align-items:center;color:var(--muted)}
+.load label.pick{background:var(--accent);color:#fff;font-weight:700;border-radius:6px;padding:6px 12px;cursor:pointer}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+#voffset{width:6em;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:4px 6px}
+</style>
+<header>
+  <div>
+    <h1>בדיקת זיהוי הכדור</h1>
+    <p>העיגול מראה איפה המערכת חושבת שהכדור נמצא. אתה צופה ומסמן מתי זה נכון ומתי לא, בכל 65 הקטעים שבהם יש שחקן אדום באזור ה-Assist.</p>
+  </div>
+  <div class="load">
+    <label class="pick" for="vfile">בחר את קובץ המשחק מהמחשב<input type="file" id="vfile" accept="video/*"></label>
+    <label for="voffset">היסט הקובץ (שניות)<input type="number" id="voffset" value="0" step="0.1"></label>
+  </div>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;padding:16px 20px;align-items:start}
+@media (max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.vwrap{position:relative;aspect-ratio:16/9;background:#000;border-radius:10px 10px 0 0;overflow:hidden;cursor:pointer}
+video,#ov{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ov{pointer-events:none}
+#vhint{position:absolute;inset:0;display:grid;place-items:center;color:#cfd6cf;text-align:center;padding:20px}
+#state{position:absolute;top:10px;inset-inline-start:10px;font-weight:700;border-radius:6px;padding:2px 10px;background:rgba(0,0,0,.6);color:#fff}
+.now{padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;border-bottom:1px solid var(--line)}
+#nowTitle{font-weight:700} #nowInfo{color:var(--muted)} #clock{margin-inline-start:auto}
+.stripbox{padding:10px 12px;border-bottom:1px solid var(--line);direction:ltr}
+#strip{width:100%;height:46px;display:block;cursor:pointer;border-radius:4px}
+.legend{direction:rtl;display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:13px;margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-inline-end:5px}
+.ctl{padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl label{display:flex;gap:5px;align-items:center;color:var(--muted)}
+.ctl select{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:3px 4px}
+.sp[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.brush{padding:0 12px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.brush b{font-weight:700}
+#b1{border-color:var(--ok);color:var(--ok);font-weight:700} #b2{border-color:var(--bad);color:var(--bad);font-weight:700}
+#b1[aria-pressed="true"]{background:var(--ok);color:#fff} #b2[aria-pressed="true"]{background:var(--bad);color:#fff}
+#b0[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.how{padding:10px 12px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+.how ol{margin:4px 0 0;padding-inline-start:20px} .how b{color:var(--ink)}
+</style>
+<main>
+<section class="card">
+  <div class="vwrap" id="vwrap"><video id="v" playsinline muted></video><canvas id="ov"></canvas>
+    <div id="vhint">הווידאו לא נטען עדיין.<br>בחר את קובץ המשחק מהמחשב. הקובץ נשאר אצלך ולא עולה לשום מקום.<br>גם עותק מוקטן של המשחק מתאים, הסימון מתאים את עצמו לגודל.</div>
+    <div id="state" hidden></div></div>
+  <div class="now"><span id="nowTitle">טוען את נתוני הכדור…</span><span id="nowInfo"></span><span id="clock" class="t">0:00:00.0</span></div>
+  <div class="stripbox"><canvas id="strip" height="46"></canvas>
+    <div class="legend"><span>שורה עליונה, מה המערכת אמרה:</span><span><i style="background:var(--det)"></i>זיהתה כדור</span><span><i style="background:var(--fill)"></i>השלימה מיקום בלי זיהוי</span><span><i style="background:var(--none)"></i>אין כדור</span>
+      <span><i style="background:var(--accent);height:5px"></i>פס אמצעי: המעקב החדש שונה מהישן</span><span>שורה תחתונה, מה סימנת:</span><span><i style="background:var(--ok)"></i>נכון</span><span><i style="background:var(--bad)"></i>לא נכון</span></div></div>
+  <div class="ctl">
+    <button id="bPlay">נגן <kbd>רווח</kbd></button>
+    <button id="bBack" title="פריים אחורה">◀ <kbd>←</kbd></button><button id="bFwd" title="פריים קדימה"><kbd>→</kbd> ▶</button>
+    <span>מהירות</span>
+    <button class="sp" data-r="0.25" aria-pressed="false">x0.25</button><button class="sp" data-r="0.5" aria-pressed="true">x0.5</button><button class="sp" data-r="1" aria-pressed="false">x1</button><button class="sp" data-r="2" aria-pressed="false">x2</button>
+    <label for="cands"><input type="checkbox" id="cands">הצג גם מועמדים אחרים</label>
+    <label for="auto"><input type="checkbox" id="auto">המשך לקטע הבא</label>
+  </div>
+  <div class="brush" style="padding-top:12px;border-top:1px solid var(--line)">
+    <b>איזה מעקב רואים:</b>
+    <button id="v2" class="sp" aria-pressed="true">מעקב חדש (עוקב גם באוויר)</button>
+    <button id="v1" class="sp" aria-pressed="false">מעקב ישן</button>
+    <button id="bNextChg">לשינוי הבא שלא סומן <kbd>N</kbd></button>
+  </div>
+  <div class="brush">
+    <b>מה מסמנים עכשיו:</b>
+    <button id="b1" aria-pressed="false">הכדור נכון <kbd>1</kbd></button>
+    <button id="b2" aria-pressed="false">הכדור לא נכון <kbd>2</kbd></button>
+    <button id="b0" aria-pressed="true">לא מסמן <kbd>0</kbd></button>
+    <label for="lag" style="display:flex;gap:5px;align-items:center;color:var(--muted)">תיקון זמן תגובה<select id="lag"><option value="0">בלי</option><option value="0.3" selected>0.3 ש'</option><option value="0.6">0.6 ש'</option></select></label>
+    <button id="bAllOk">כל הקטע נכון</button><button id="bClear">נקה את הקטע</button>
+  </div>
+  <div class="how"><b>איך מסמנים</b>
+    <ol><li>לוחצים <kbd>1</kbd> ומנגנים. כל פריים שעובר נצבע "נכון".</li>
+    <li>ברגע שהעיגול לא על הכדור, או שיש כדור בתמונה ואין עיגול, לוחצים <kbd>2</kbd>. כשהוא חוזר להיות נכון, שוב <kbd>1</kbd>.</li>
+    <li>"נכון" כולל גם מצב שאין עיגול והכדור באמת לא נראה. עיגול מקווקו צהוב הוא מיקום שהמערכת השלימה בלי לראות את הכדור.</li>
+    <li>אפשר לחזור אחורה ולצבוע מחדש. הסימון החדש מחליף את הישן.</li>
+    <li>במעקב החדש, פריים שבו העיגול נשאר באותו מקום כמו במעקב הישן מקבל אוטומטית את הסימון שכבר נתת. צריך לבדוק רק את הפריימים עם הפס הכחול, והמקש <kbd>N</kbd> קופץ אליהם.</li></ol></div>
+</section>
+
+<style>
+.side{display:flex;flex-direction:column}
+.sum{padding:12px;border-bottom:1px solid var(--line)}
+.sum h2{font-size:16px;margin:0 0 6px;font-weight:700}
+.bar{height:10px;border-radius:5px;background:var(--none);overflow:hidden;display:flex;direction:ltr}
+.bar span{display:block;height:100%}
+.sum dl{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin:8px 0 0}
+.sum dt{color:var(--muted)} .sum dd{margin:0;text-align:end}
+#saved{color:var(--muted);font-size:13px;margin-top:6px}
+#list{list-style:none;margin:0;padding:0;max-height:52vh;overflow-y:auto}
+#list li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;padding:7px 12px;border-bottom:1px solid var(--line);cursor:pointer;align-items:center}
+#list li:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+#list li.sel{background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:inset 3px 0 0 var(--accent)}
+#list .len{color:var(--muted);font-size:13px}
+#list .mini{grid-column:1/-1;height:6px;border-radius:3px;background:var(--none);overflow:hidden;display:flex;direction:ltr}
+.pill{font-size:12px;border-radius:99px;padding:0 8px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill.done{border-color:var(--ok);color:var(--ok)} .pill.part{border-color:var(--accent);color:var(--accent)}
+.exp{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.exp div{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#out{width:100%;height:80px;font-family:var(--mono);font-size:12px;direction:ltr;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:6px}
+#msg{color:var(--muted);font-size:13px}
+</style>
+<section class="card side">
+  <div class="sum">
+    <h2>סיכום הסימונים</h2>
+    <div class="bar" id="bar" role="img" aria-label="חלק הפריימים שסומנו"></div>
+    <dl>
+      <dt>פריימים שסומנו</dt><dd class="t" id="sMarked">0</dd>
+      <dt>הכדור נכון</dt><dd class="t" id="sOk">0</dd>
+      <dt>הכדור לא נכון</dt><dd class="t" id="sBad">0</dd>
+      <dt>לא נכון כשהמערכת זיהתה כדור</dt><dd class="t" id="sBadDet">–</dd>
+      <dt>לא נכון כשהמערכת השלימה מיקום</dt><dd class="t" id="sBadFill">–</dd>
+      <dt>לא נכון כשהמערכת אמרה שאין כדור</dt><dd class="t" id="sBadNone">–</dd>
+    </dl>
+    <div id="saved">הסימונים נשמרים בדפדפן הזה.</div>
+  </div>
+  <ul id="list"></ul>
+  <div class="exp">
+    <div><button id="bCopy">העתק את הסימונים</button><span id="msg"></span></div>
+    <textarea id="out" readonly aria-label="הסימונים בפורמט CSV" placeholder="כאן יופיעו הסימונים כטבלת CSV."></textarea>
+  </div>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id), v = $('v'), ov = $('ov'), strip = $('strip');
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = (t, dec) => { t = Math.max(0, t); const h = Math.floor(t/3600), m = Math.floor(t%3600/60), s = t%60;
+  return h + ':' + String(m).padStart(2,'0') + ':' + (dec ? s.toFixed(1).padStart(4,'0') : String(Math.floor(s)).padStart(2,'0')); };
+const KEY = 'hbs-ball-review-v1';
+let D = null, S = [], cur = -1, idx = 0, lastPaint = -1, brush = 0, db = null, saving = false, ver = 2;
+const MK = {1:{}, 2:{}}, ST = {1:{}, 2:{}}, LOC = {1:{}, 2:{}}, DIRTY = {1:new Set(), 2:new Set()}, own = {};   // own[id]: v2 marks the user edited or saved
+const LKEY = {1:KEY, 2:'hbs-ball-review-v2'}, COLL = {1:'ballmarks', 2:'ballmarks2'};
+for (const k of [1,2]) { try { LOC[k] = JSON.parse(localStorage.getItem(LKEY[k]) || '{}') || {}; } catch (e) {} }
+let marks = MK[2], stamps = ST[2], local = LOC[2], dirty = DIRTY[2];
+const bb = st => ver === 2 ? st.b2 : st.b;
+const same = (a, b) => (!a && !b) || (a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) <= 15);
+// a frame where the new tracker puts the ball where the old one did keeps the verdict given to the old one
+function carry(st) { if (own[st.id]) return; const a = MK[1][st.id], o = MK[2][st.id]; for (let i = 0; i < o.length; i++) o[i] = a[i] && same(st.b[i], st.b2[i]) ? a[i] : 0; }
+
+// marks[id] = Uint8Array per analysed frame: 0 not marked, 1 ball correct, 2 ball wrong
+const toRuns = (id, k) => { const a = MK[k || ver][id], st = S.find(x => x.id === id), out = []; let i = 0;
+  while (i < a.length) { if (!a[i]) { i++; continue; } let j = i; while (j + 1 < a.length && a[j+1] === a[i]) j++;
+    out.push({i0:i, i1:j, t0:st.t[i], t1:st.t[j], v:a[i]}); i = j + 1; } return out; };
+const fromRuns = (id, runs, k) => { const a = MK[k || ver][id]; a.fill(0); (runs || []).forEach(r => { for (let i = Math.max(0, r.i0|0); i <= Math.min(a.length - 1, r.i1|0); i++) a[i] = r.v === 2 ? 2 : 1; }); };
+function saveLocal(id) { if (ver === 2) own[id] = true; stamps[id] = Date.now(); local[id] = {runs: toRuns(id), at: stamps[id]}; try { localStorage.setItem(LKEY[ver], JSON.stringify(local)); } catch (e) {} dirty.add(id); if (ver === 1) carry(S.find(x => x.id === id)); }
+async function flush() { if (!db || saving) return; saving = true;
+  for (const k of [1,2]) for (const id of [...DIRTY[k]]) { DIRTY[k].delete(id); const st = S.find(x => x.id === id);
+    try { await db.doc(COLL[k] + '/' + id).set({runs: toRuns(id, k), at: ST[k][id] || Date.now(), start: st.s, end: st.e, frames: st.t.length}); $('saved').textContent = 'הסימונים נשמרים גם בחשבון, כך שאפשר לקרוא אותם בלי להעתיק.'; }
+    catch (e) { $('saved').textContent = 'השמירה לחשבון לא הצליחה. הסימונים שמורים בדפדפן הזה, ואפשר להעתיק אותם.'; } }
+  saving = false; }
+
+const off = () => parseFloat($('voffset').value) || 0;
+const now = () => v.currentTime + off();
+const find = (t, x) => { let lo = 0, hi = t.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (t[m] <= x + 0.02) lo = m; else hi = m - 1; } return lo; };
+
+function stats() {
+  let n = 0, ok = 0, bad = 0, by = [[0,0],[0,0],[0,0]];
+  for (const st of S) { const a = marks[st.id]; for (let i = 0; i < a.length; i++) { n++; if (!a[i]) continue; const B = bb(st), k = B[i] ? B[i][2] : 0; by[k][0]++; if (a[i] === 1) ok++; else { bad++; by[k][1]++; } } }
+  const pc = (x, y) => y ? (100 * x / y).toFixed(1) + '%  ' + x + '/' + y : '–';
+  $('sMarked').textContent = pc(ok + bad, n); $('sOk').textContent = pc(ok, ok + bad); $('sBad').textContent = pc(bad, ok + bad);
+  $('sBadDet').textContent = pc(by[1][1], by[1][0]); $('sBadFill').textContent = pc(by[2][1], by[2][0]); $('sBadNone').textContent = pc(by[0][1], by[0][0]);
+  $('bar').innerHTML = '<span style="width:' + (100*ok/n) + '%;background:var(--ok)"></span><span style="width:' + (100*bad/n) + '%;background:var(--bad)"></span>';
+}
+function renderList() {
+  const ul = $('list'); ul.innerHTML = '';
+  S.forEach((st, k) => { const a = marks[st.id]; let ok = 0, bad = 0; for (const x of a) { if (x === 1) ok++; else if (x === 2) bad++; }
+    const n = a.length, done = ok + bad, li = document.createElement('li'); li.tabIndex = 0; if (k === cur) li.className = 'sel';
+    li.innerHTML = '<span class="t">' + fmt(st.s) + ' – ' + fmt(st.e) + '</span><span class="len">' + (st.e - st.s).toFixed(0) + ' ש\' · ' + st.chg + ' פריימים השתנו</span>' +
+      '<span class="pill ' + (done >= n * 0.98 ? 'done' : done ? 'part' : '') + '">' + (done >= n * 0.98 ? 'סומן' : done ? 'סומן ' + Math.round(100*done/n) + '%' : 'לא סומן') + (bad ? ' · ' + Math.round(100*bad/Math.max(done,1)) + '% לא נכון' : '') + '</span>' +
+      '<span class="mini"><span style="width:' + (100*ok/n) + '%;background:var(--ok)"></span><span style="width:' + (100*bad/n) + '%;background:var(--bad)"></span></span>';
+    li.onclick = () => open(k, true); li.onkeydown = e => { if (e.key === 'Enter') { e.stopPropagation(); open(k, true); } }; ul.appendChild(li); });
+  const s = ul.querySelector('.sel'); if (s) s.scrollIntoView({block:'nearest'});
+}
+function drawStrip() {
+  const w = strip.clientWidth, dpr = window.devicePixelRatio || 1; if (strip.width !== Math.round(w * dpr)) strip.width = Math.round(w * dpr);
+  const g = strip.getContext('2d'), H = strip.height, W = strip.width; g.clearRect(0, 0, W, H); if (cur < 0) return;
+  const st = S[cur], a = marks[st.id], n = st.t.length, fw = W / n, col = [css('--none'), css('--det'), css('--fill')], mc = ['', css('--ok'), css('--bad')], chg = css('--accent'), B = bb(st);
+  for (let i = 0; i < n; i++) { g.fillStyle = col[B[i] ? B[i][2] : 0]; g.fillRect(i * fw, 0, Math.ceil(fw), H * 0.36);
+    if (!same(st.b[i], st.b2[i])) { g.fillStyle = chg; g.fillRect(i * fw, H * 0.4, Math.ceil(fw), H * 0.12); }
+    if (a[i]) { g.fillStyle = mc[a[i]]; g.fillRect(i * fw, H * 0.58, Math.ceil(fw), H * 0.42); } }
+  g.fillStyle = css('--ink'); g.fillRect(Math.min(W - 2 * dpr, (idx + 0.5) * fw - dpr), 0, 2 * dpr, H);
+}
+function drawOverlay(t) {
+  const r = ov.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; if (ov.width !== Math.round(r.width * dpr)) { ov.width = Math.round(r.width * dpr); ov.height = Math.round(r.height * dpr); }
+  const g = ov.getContext('2d'); g.clearRect(0, 0, ov.width, ov.height); if (cur < 0 || !D) return;
+  const st = S[cur], B = bb(st), k = ov.width / D.w, R = Math.max(9 * dpr, 13 * k);
+  if ($('cands').checked) { g.lineWidth = 1.5 * dpr; g.strokeStyle = 'rgba(200,200,200,.9)'; for (const c of st.c[idx]) { g.beginPath(); g.arc(c[0] * k, c[1] * k, R * 0.55, 0, 7); g.stroke(); } }
+  g.lineWidth = 2 * dpr; g.strokeStyle = 'rgba(255,255,255,.75)'; g.beginPath(); let started = false;      // trail of the last second
+  for (let i = Math.max(0, idx - 10); i <= idx; i++) { const b = B[i]; if (!b) { started = false; continue; } if (started) g.lineTo(b[0] * k, b[1] * k); else { g.moveTo(b[0] * k, b[1] * k); started = true; } } g.stroke();
+  let b = B[idx]; if (!b) return; let x = b[0], y = b[1]; const nb = B[idx + 1];
+  if (nb && t > st.t[idx] && st.t[idx + 1] > st.t[idx]) { const f = Math.min(1, (t - st.t[idx]) / (st.t[idx + 1] - st.t[idx])); x += (nb[0] - x) * f; y += (nb[1] - y) * f; }
+  g.lineWidth = 3 * dpr; g.setLineDash(b[2] === 2 ? [6 * dpr, 5 * dpr] : []); g.strokeStyle = 'rgba(0,0,0,.8)'; g.beginPath(); g.arc(x * k, y * k, R + 1.5 * dpr, 0, 7); g.stroke();
+  g.strokeStyle = b[2] === 2 ? '#ffd23f' : '#fff'; g.beginPath(); g.arc(x * k, y * k, R, 0, 7); g.stroke(); g.setLineDash([]);
+}
+function paint(a, i0, i1, val) { for (let i = Math.max(0, i0); i <= Math.min(a.length - 1, i1); i++) a[i] = val; }
+function setBrush(b) {
+  if (cur >= 0 && b && !v.paused && b !== brush) { const st = S[cur], lag = parseFloat($('lag').value) * v.playbackRate, from = find(st.t, now() - lag); paint(marks[st.id], Math.min(from + 1, idx), idx, b); saveLocal(st.id); }
+  brush = b; lastPaint = idx; ['b0','b1','b2'].forEach((id, k) => $(id).setAttribute('aria-pressed', k === b));
+  const s = $('state'); s.hidden = !b; s.textContent = b === 1 ? 'מסמן: נכון' : 'מסמן: לא נכון'; s.style.background = b === 1 ? 'rgba(28,122,76,.85)' : 'rgba(194,87,12,.9)';
+}
+function seekIdx(i, paintIt) {
+  const st = S[cur]; idx = Math.max(0, Math.min(st.t.length - 1, i)); if (v.src) v.currentTime = Math.max(0, st.t[idx] - off() + 0.001);
+  if (paintIt && brush) { marks[st.id][idx] = brush; saveLocal(st.id); } lastPaint = idx; frame(st.t[idx]);
+}
+function frame(t) { $('clock').textContent = fmt(t, true); drawOverlay(t); drawStrip(); }
+function open(k, play) {
+  if (!S.length) return; if (cur >= 0) flush(); cur = Math.max(0, Math.min(S.length - 1, k)); const st = S[cur];
+  $('nowTitle').textContent = 'קטע ' + (cur + 1) + ' מתוך ' + S.length + ' · ' + fmt(st.s) + ' – ' + fmt(st.e);
+  $('nowInfo').textContent = 'אזורים: ' + st.zones + ' · ' + st.t.length + ' פריימים בבדיקה';
+  renderList(); seekIdx(0, false); if (play && v.src) v.play().catch(() => {});
+}
+function tick() {
+  if (cur >= 0 && v.src && !v.paused) { const st = S[cur], t = now(), i = find(st.t, t);
+    if (i !== idx) { if (brush && i > lastPaint) { paint(marks[st.id], lastPaint + 1, i, brush); } idx = i; lastPaint = i; }
+    frame(t);
+    if (t >= st.t[st.t.length - 1]) { v.pause(); if ($('auto').checked && cur < S.length - 1) open(cur + 1, true); } }
+  requestAnimationFrame(tick);
+}
+function setVer(k) { if (cur >= 0) flush(); v.pause(); ver = k; marks = MK[k]; stamps = ST[k]; local = LOC[k]; dirty = DIRTY[k];
+  $('v1').setAttribute('aria-pressed', k === 1); $('v2').setAttribute('aria-pressed', k === 2); setBrush(0); stats(); renderList(); if (cur >= 0) frame(v.src ? now() : S[cur].t[idx]); }
+function nextChange() { if (cur < 0) return; v.pause();
+  for (let k = cur, i = idx + 1; k < S.length; k++, i = 0) { const st = S[k], a = MK[2][st.id];
+    for (; i < st.t.length; i++) if (!a[i] && !same(st.b[i], st.b2[i])) { if (k !== cur) open(k, false); seekIdx(Math.max(0, i - 5), false); return; } }
+  $('msg').textContent = 'אין עוד פריימים שהשתנו ולא סומנו.'; }
+function afterEdit() { if (cur >= 0) saveLocal(S[cur].id); stats(); renderList(); drawStrip(); flush(); }
+
+$('vfile').onchange = e => { const f = e.target.files[0]; if (!f) return; v.src = URL.createObjectURL(f); $('vhint').style.display = 'none'; v.playbackRate = 0.5; if (cur >= 0) seekIdx(idx, false); };
+v.onerror = () => { $('vhint').style.display = 'grid'; $('vhint').textContent = 'הדפדפן לא מצליח לנגן את הקובץ הזה. נסה בדפדפן Chrome, או עותק בקידוד H.264.'; };
+v.onpause = () => { if (cur >= 0 && brush) afterEdit(); $('bPlay').firstChild.textContent = 'נגן '; }; v.onplay = () => { lastPaint = idx; $('bPlay').firstChild.textContent = 'עצור '; };
+v.onseeked = () => { if (cur >= 0 && v.paused) frame(now()); };
+const toggle = () => { if (!v.src || cur < 0) return; if (v.paused) { if (idx >= S[cur].t.length - 1) seekIdx(0, false); v.play().catch(() => {}); } else v.pause(); };
+$('bPlay').onclick = toggle; $('vwrap').onclick = toggle;
+$('bBack').onclick = () => { if (cur >= 0) { v.pause(); seekIdx(idx - 1, false); } }; $('bFwd').onclick = () => { if (cur >= 0) { v.pause(); seekIdx(idx + 1, true); afterEdit(); } };
+$('v1').onclick = () => setVer(1); $('v2').onclick = () => setVer(2); $('bNextChg').onclick = nextChange;
+$('b0').onclick = () => setBrush(0); $('b1').onclick = () => setBrush(1); $('b2').onclick = () => setBrush(2);
+$('bAllOk').onclick = () => { if (cur < 0) return; marks[S[cur].id].fill(1); afterEdit(); };
+let armed = false; $('bClear').onclick = () => { if (cur < 0) return; if (!armed) { armed = true; $('bClear').textContent = 'לחץ שוב כדי לנקות'; setTimeout(() => { armed = false; $('bClear').textContent = 'נקה את הקטע'; }, 3000); return; } armed = false; $('bClear').textContent = 'נקה את הקטע'; marks[S[cur].id].fill(0); afterEdit(); };
+document.querySelectorAll('.sp[data-r]').forEach(b => b.onclick = () => { v.playbackRate = +b.dataset.r; document.querySelectorAll('.sp[data-r]').forEach(o => o.setAttribute('aria-pressed', o === b)); });
+$('voffset').onchange = e => { e.target.blur(); if (cur >= 0) seekIdx(idx, false); };
+$('cands').onchange = () => { if (cur >= 0) frame(v.src ? now() : S[cur].t[idx]); };
+strip.onclick = e => { if (cur < 0) return; const r = strip.getBoundingClientRect(); v.pause(); seekIdx(Math.floor((e.clientX - r.left) / r.width * S[cur].t.length), false); };
+window.addEventListener('resize', () => { if (cur >= 0) frame(v.src ? now() : S[cur].t[idx]); });
+function csv() { const out = ['tracker_v' + ver + ',stretch_start,from,to,frames,verdict,model_detected,model_filled,model_no_ball'];
+  for (const st of S) for (const r of toRuns(st.id)) { const c = [0,0,0], B = bb(st); for (let i = r.i0; i <= r.i1; i++) c[B[i] ? B[i][2] : 0]++;
+    out.push([st.id, fmt(st.s), fmt(r.t0, true), fmt(r.t1, true), r.i1 - r.i0 + 1, r.v === 1 ? 'correct' : 'wrong', c[1], c[2], c[0]].join(',')); } return out.join('\n'); }
+$('bCopy').onclick = () => { const t = csv(); $('out').value = t; $('out').select(); const done = ok => $('msg').textContent = ok ? 'הועתק. אפשר להדביק בשיחה.' : 'הטבלה מסומנת בתיבה. העתק אותה עם Ctrl+C.';
+  try { navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); } catch (e) { done(false); } };
+document.addEventListener('keydown', e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.key === ' ') { e.preventDefault(); toggle(); } else if (e.key === '1') setBrush(1); else if (e.key === '2') setBrush(2); else if (e.key === '0') setBrush(0); else if (e.key === 'n' || e.key === 'N' || e.key === 'מ') nextChange();
+  else if (e.key === 'ArrowRight') { e.preventDefault(); $('bFwd').click(); } else if (e.key === 'ArrowLeft') { e.preventDefault(); $('bBack').click(); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); v.pause(); open(cur + 1, false); } else if (e.key === 'ArrowUp') { e.preventDefault(); v.pause(); open(cur - 1, false); } });
+
+fetch('ball.json').then(r => r.json()).then(d => { D = d; S = d.stretches;
+  for (const st of S) { st.chg = 0; for (let i = 0; i < st.t.length; i++) if (!same(st.b[i], st.b2[i])) st.chg++;
+    for (const k of [1,2]) { MK[k][st.id] = new Uint8Array(st.t.length); const L = LOC[k][st.id];
+      if (L) { fromRuns(st.id, L.runs, k); ST[k][st.id] = L.at || 0; if (k === 2) own[st.id] = true; } }
+    carry(st); }
+  stats(); open(0, false); requestAnimationFrame(tick);
+  (async () => { try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { db = null; }
+    if (!db) return;
+    try { for (const k of [1,2]) { const q = await db.collection(COLL[k]).get(); let changed = false;
+        q.docs.forEach(doc => { const x = doc.data(); if (x && MK[k][doc.id] && (x.at || 0) > (ST[k][doc.id] || 0)) { fromRuns(doc.id, x.runs, k); ST[k][doc.id] = x.at; if (k === 2) own[doc.id] = true;
+          LOC[k][doc.id] = {runs: toRuns(doc.id, k), at: x.at}; changed = true; } });
+        for (const st of S) if ((ST[k][st.id] || 0) && !q.docs.some(doc => doc.id === st.id && (doc.data().at || 0) >= ST[k][st.id])) DIRTY[k].add(st.id);
+        if (changed) { try { localStorage.setItem(LKEY[k], JSON.stringify(LOC[k])); } catch (e) {} } }
+      for (const st of S) carry(st);
+      stats(); renderList(); drawStrip();
+      $('saved').textContent = 'הסימונים נשמרים גם בחשבון, כך שאפשר לקרוא אותם בלי להעתיק.'; flush();
+    } catch (e) {} })();
+}).catch(() => { $('nowTitle').textContent = 'נתוני הכדור לא נטענו. רענן את הדף.'; });
+</script>
+</body>
+</html>
