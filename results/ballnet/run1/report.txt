@@ -1,0 +1,10 @@
+validation = human labels in 10-min blocks with (t // 600) % 5 == 4: 205 frames (12 with no game ball); hit = within 18 px
+train: 860 human labels (x3) + 3433 pseudo-labels, 30 epochs, input 960x544, frames t-2/t/t+2
+
+tracker (current, no labels as anchors): 26.8%
+model thr 0.30: 88.3%  (ball frames 89.6%, no-ball frames 66.7%)
+model thr 0.50: 89.3%  (ball frames 89.1%, no-ball frames 91.7%)
+model thr 0.70: 84.4%  (ball frames 83.9%, no-ball frames 91.7%)
+model thr 0.50 (best): 89.3%  (ball frames 89.1%, no-ball frames 91.7%)
+
+both right 51, only model right 132, only tracker right 4, both wrong 18
