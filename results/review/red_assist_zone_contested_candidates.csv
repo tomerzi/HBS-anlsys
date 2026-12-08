@@ -1,0 +1,24 @@
+start,end,action,zone,next_team,red_dist_m
+0:04:08,0:04:08,pass into box,B-near,green,1.37
+0:04:09,0:04:09,cross,B-near,,1.65
+0:04:12,0:04:12,pass,B-near,green,1.52
+0:19:50,0:19:51,pass into box,B-near,red,0.33
+0:19:52,0:19:52,pass,B-near,green,1.24
+0:20:08,0:20:08,pass into box,B-far,green,1.98
+0:21:51,0:21:51,cross,B-near,red,0.51
+0:23:34,0:23:34,pass,B-near,green,0.2
+0:31:25,0:31:25,cross,B-near,green,0.82
+0:37:53,0:37:53,shot,B-near,red,1.72
+0:40:49,0:40:49,pass into box,B-near,green,0.86
+0:47:56,0:47:56,shot,B-near,,0.69
+1:08:49,1:08:49,pass into box,A-near,red,0.71
+1:08:50,1:08:51,cross,A-near,,0.37
+1:15:15,1:15:16,pass into box,A-far,red,1.65
+1:17:58,1:17:58,pass,A-far,green,0.19
+1:19:43,1:19:43,pass,A-near,green,0.82
+1:19:43,1:19:44,pass into box,A-near,red,0.82
+1:20:36,1:20:36,shot,A-near,red,0.37
+1:20:36,1:20:36,shot,A-near,red,1.07
+1:20:37,1:20:37,shot,A-near,,1.4
+1:46:24,1:46:24,pass into box,A-near,,1.41
+1:50:31,1:50:33,pass,A-far,green,1.2
