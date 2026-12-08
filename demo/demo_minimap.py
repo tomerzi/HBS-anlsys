@@ -39,16 +39,17 @@ FONT_B = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 
 # RGB for PIL, BGR for OpenCV: bgr(c).  One colour = one meaning, everywhere (video, map, pages):
 #   red / green = the two teams, amber = the ball, cyan = the assist zones, white = the player on the ball.
-RED, GREEN, GREY = (239, 68, 68), (46, 204, 113), (176, 182, 190)
-BALL = (255, 176, 32)                       # the ball and everything about it (trail, path, height)
-ZONE = (56, 200, 248)                       # assist zones
-GOLD, WHITE, INK = (255, 214, 92), (246, 246, 242), (14, 18, 24)
+RED, GREEN, GREY = (255, 77, 109), (0, 224, 150), (168, 178, 194)
+BALL = (255, 228, 60)                       # the ball and everything about it (trail, path, height)
+ZONE = (92, 156, 255)                       # assist zones
+GOLD, WHITE, INK = (178, 148, 255), (246, 248, 252), (12, 16, 26)
+EST_C, EST_BG = (196, 181, 253), (34, 28, 58)        # the 'estimate' notes
 ORANGE = BALL
 MUTED = (150, 158, 170)
 CARD, CARD2 = (16, 20, 28, 220), (26, 31, 41, 255)
 BG = (11, 14, 20)
 TEAM = {'red': RED, 'green': GREEN, 'other': GREY}
-PITCH_A, PITCH_B, LINE = (30, 82, 56), (26, 74, 50), (226, 236, 230)
+PITCH_A, PITCH_B, LINE = (24, 70, 58), (20, 62, 52), (220, 232, 236)
 EST = 'הערכה: המצלמה דו-ממדית והעולם תלת-ממדי'
 
 
@@ -251,6 +252,15 @@ def zone_poly(W2I, z, zones):
     return pts.astype(np.int32)
 
 
+def grade(img):
+    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV).astype(np.float32)
+    hsv[..., 1] = np.clip(hsv[..., 1] * 1.12, 0, 255)
+    img = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR).astype(np.float32)
+    img = (img - 128) * 1.07 + 128
+    img[..., 0] += 6; img[..., 2] -= 6                      # cool the late-afternoon orange a little
+    return np.clip(img, 0, 255).astype(np.uint8)
+
+
 def draw_video(img, st, t, ev, t0, t1):
     if st:
         # assist zones: cyan, brighter when a player stands in one
@@ -259,7 +269,7 @@ def draw_video(img, st, t, ev, t0, t1):
         for z, p in polys.items():
             if p is not None:
                 cv2.fillPoly(ov, [p], bgr(ZONE))
-        blend(img, ov, 0.20)
+        blend(img, ov, 0.12)
         for z, p in polys.items():
             if p is not None:
                 on = z in st['inside']
@@ -306,7 +316,7 @@ def draw_video(img, st, t, ev, t0, t1):
     ui.text('התקפה בדקה 15  ·  אזור ה-Assist של שער B', (VW - 210, 39), 32, WHITE, True, 'rm')
     ui.text(fmt(t), (28, 39), 34, WHITE, True, 'lm')
     ui.text('זמן במשחק', (250, 39), 20, MUTED, False, 'lm')
-    pill(ui, (410, 39), '≈ ' + EST, 19, BALL, (40, 32, 14), 'lm', (14, 7), outline=(*BALL, 200))
+    pill(ui, (410, 39), '≈ ' + EST, 19, EST_C, EST_BG, 'lm', (14, 7), outline=(*EST_C, 200))
     if st and st['b']:
         b = st['b']; c = (int(b['x']), int(b['y']))
         pill(ui, (c[0], c[1] - 84), 'הכדור', 22, INK, BALL)
@@ -549,7 +559,7 @@ class MiniMap:
         # header
         ui.text('מבט מלמעלה', (PW - 32, 44), 40, WHITE, True, 'rm')
         ui.text('השער למעלה, ההתקפה עולה אליו  ·  מקווקו: לא נראה במצלמה', (PW - 32, 90), 20, MUTED, False, 'rm')
-        pill(ui, (32, 60), '≈ מיקומים משוערים', 18, BALL, (40, 32, 14), 'lm', (12, 6), outline=(*BALL, 200))
+        pill(ui, (32, 60), '≈ מיקומים משוערים', 18, EST_C, EST_BG, 'lm', (12, 6), outline=(*EST_C, 200))
         self.bottom(ui, st, t)
         return ui.done()
 
@@ -634,7 +644,7 @@ def intro(img, f):
         x = W // 2 + 450 - k * 300
         ui.card((x - 130, 620, x + 130, 672), fill=(30, 36, 46, int(a * 0.9)), r=26, outline=(*col, a), width=2)
         ui.text(lab, (x, 646), 24, col, True, 'mm', a)
-    ui.text('≈ כל המיקומים, הגבהים והמהירויות הם ' + EST, (W // 2, 740), 26, BALL, False, 'mm', a)
+    ui.text('≈ כל המיקומים, הגבהים והמהירויות הם ' + EST, (W // 2, 740), 26, EST_C, False, 'mm', a)
     return ui.done()
 
 
@@ -663,7 +673,7 @@ def outro(img, f, ev, ball):
         ui.text('והסיום: הכדור חוצה את קו השער בגובה המשקוף, כ-2.4 מטר', (W // 2, 645), 34, INK, True,
                 'mm', int(255 * g))
     g = ease((f - 0.5) / 0.25)
-    ui.text('≈ כל המספרים הם ' + EST, (W // 2, 770), 28, BALL, False, 'mm', int(255 * g))
+    ui.text('≈ כל המספרים הם ' + EST, (W // 2, 770), 28, EST_C, False, 'mm', int(255 * g))
     ui.text('הכדור: תיוג ידני ופיזיקה  ·  השחקנים: זיהוי אוטומטי  ·  HBS-anlsys', (W // 2, 825), 24, (190, 194, 200), False,
             'mm', int(255 * g))
     return ui.done()
@@ -766,7 +776,7 @@ def page_heat(bg, A, f):
     ui = UI(img); a = int(255 * g)
     ui.text('מפות חום של המהלך', (W - 60, 72), 60, WHITE, True, 'rm', a)
     ui.text('13 שניות, 10 מדידות בשנייה. השער למעלה, ההתקפה עולה אליו', (W - 60, 138), 28, (190, 194, 200), False, 'rm', a)
-    pill(ui, (60, 105), '≈ ' + EST, 22, BALL, (40, 32, 14), 'lm', (16, 8), alpha=a, outline=(*BALL, a))
+    pill(ui, (60, 105), '≈ ' + EST, 22, EST_C, EST_BG, 'lm', (16, 8), alpha=a, outline=(*EST_C, a))
     for k, (P, (pts, col, name, sub, key)) in enumerate(zip(pitches, data)):
         y0 = P.oy + P.ph + 24
         ui.card((P.ox - 8, y0, P.ox + P.pw + 8, y0 + 104), fill=(22, 27, 36, int(235 * g)), r=16)
@@ -835,7 +845,7 @@ def page_analyst(bg, A, ev, ball, mm_shot, f, P=None):
     ui.text('מה שאנליסט בודק אחרי ההתקפה', (W - 60, 132), 28, (190, 194, 200), False, 'rm', a)
     sh = A.get('at_shot') or {}
     if mm_shot is not None:
-        pill(ui, (xr, 166), f'רגע הבעיטה  ·  {fmt(A["shot"]["t"])}', 22, INK, BALL, 'rm', (14, 7), alpha=a)
+        pill(ui, (xr, 170), f'רגע הבעיטה  ·  {fmt(A["shot"]["t"])}', 22, INK, BALL, 'rm', (14, 7), alpha=a)
     # conclusions
     yc = 190 + ch + 20
     ui.card((xr - cwid, yc, xr, 1020), fill=(22, 27, 36, int(235 * g)), r=18)
@@ -894,7 +904,7 @@ def page_analyst(bg, A, ev, ball, mm_shot, f, P=None):
         ui.text(f'צורת ההגנה הירוקה, חציון: רוחב {A["g_width"]:.0f} מטר, עומק {A["g_depth"]:.0f} מטר  ·  '
                 f'הכדור ברחבה {100 * A["ball_in_box"]:.0f}% מהזמן, באזורי Assist {100 * A["ball_in_zone"]:.0f}%',
                 (R, 160), 22, (190, 194, 200), False, 'rm', a)
-    ui.text('≈ כל הערכים הם ' + EST + ': המיקומים, הגבהים והמהירויות משוחזרים ממנה', (L, VH - 30), 21, BALL, False, 'lm', a)
+    ui.text('≈ כל הערכים הם ' + EST + ': המיקומים, הגבהים והמהירויות משוחזרים ממנה', (L, VH - 30), 21, EST_C, False, 'lm', a)
     return ui.done()
 
 
@@ -919,6 +929,7 @@ def main():
 
     def compose(img720, t):
         img = cv2.resize(img720, (VW, VH), interpolation=cv2.INTER_CUBIC)
+        img = grade(img)
         st = state(tr, ball, ev, t)
         return np.hstack([draw_video(img, st, t, ev, t_start, t_end), mm.draw(st, t)])
 
