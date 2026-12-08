@@ -44,6 +44,67 @@ EDGE_M, BAND_IN, BAND_OUT = 2.0, 8.0, 4.0
 PARK_PX, PARK_N, PARK_WIN = 12.0, 10, 30   # a candidate outside the lines that stays put: see parked_outside
 SEED = 30                              # frames of the stretch before that a following stretch may continue from
 GEOM = os.path.join(C.HERE, 'data', 'geometry.npz')
+SETTINGS = os.path.join(C.HERE, 'settings.json')
+
+# The tracker's settings.  These defaults are the hand-picked ones; ball_search/tune.py fits them to the hand labels
+# (train), checks them on valid and writes settings.json, which track() then uses.
+P0 = dict(
+    grid_k=1.0,        # the hard limit of the 3x3 grid: 1.5 * CELL * grid_k px per frame from the last ball
+    reach=REACH,       # LOST: px in the calibration frame around the last ball
+    long=LONG,         # LOST: frames a lost ball is waited for
+    line=1,            # OUT OF PLAY: search along the line the ball left over
+    b_near=0.0,        # added to the NEAR score of every candidate: > 0 follows more readily, < 0 says "no ball" more
+    b_ret=0.0,         # the same for a ball that comes back after a loss
+    b_start=0.0,       # the same for the first ball of a stretch
+    fill=C.MAX_GAP,    # holes up to this many frames between two chosen balls are filled on the straight line
+    park=1,            # drop candidates parked outside the lines
+    park_n=PARK_N,
+    seed=1,            # a stretch that follows another continues from its ball
+    restart=-1.0,      # < 0: never start a new chain after the first (the rule: look only around the last ball);
+                       # >= 0: a new chain may start anywhere after the old one ended, at this cost
+)
+
+
+def settings():
+    P = dict(P0)
+    if os.path.exists(SETTINGS):
+        P.update(json.load(open(SETTINGS))['settings'])
+    return P
+
+
+_MEMO = {}
+
+
+def _key(c):
+    return tuple(tuple(x) for x in c)
+
+
+def _far_ret(M, c):
+    """FAR and RETURN logits of a frame's candidates (cached: they do not depend on the settings)."""
+    k = ('fr', _key(c))
+    if k not in _MEMO:
+        F = np.array(C.features(c), dtype=float)
+        _MEMO[k] = (logit(M['far'].predict_proba(F[:, C.cols('far')])[:, 1], M['thr_far']),
+                    logit(M['return'].predict_proba(F[:, C.cols('return')])[:, 1], M['thr_return']))
+    return _MEMO[k]
+
+
+def _near(M, c, todo):
+    """NEAR logits for every candidate of frame c, for each context in todo = [(p, g, before, gb)] (cached)."""
+    ck = _key(c); out, miss = [], []
+    for ctx in todo:
+        k = ('n', ck, ctx)
+        if k not in _MEMO:
+            miss.append(ctx)
+        out.append(k)
+    if miss:
+        R = np.array([f for ctx in miss for f in C.features(c, ctx[0], ctx[1], ctx[2], ctx[3])], dtype=float)
+        L = logit(M['near'].predict_proba(R[:, C.cols('near')])[:, 1], M['thr_near'])
+        for m, ctx in enumerate(miss):
+            _MEMO[('n', ck, ctx)] = L[m * len(c):(m + 1) * len(c)]
+    if len(_MEMO) > 3_000_000:
+        _MEMO.clear()
+    return [_MEMO[k] for k in out]
 
 
 def logit(p, thr):
@@ -85,14 +146,14 @@ def seed_from(prev, prev_track, prev_I2W, t_start):
     return (cs, prev_I2W[idx]) if any(cs) else None
 
 
-def track(s, M, I2W, REF, use_line=True, use_lost=True, seed=None):
+def track(s, M, I2W, REF, seed=None, P=None):
     """One stretch -> per frame None or (x, y, state): 1 = a detector candidate was chosen, 2 = filled in.
     seed = seed_from(...) of the stretch before: the track then continues from that ball and may not start anywhere
     else, so nothing far from the previous ball can be picked up at the cut between two stretches."""
-    cn, cf, cr = C.cols('near'), C.cols('far'), C.cols('return'); Cs = s['c']; pre = 0
+    P = P or settings(); Cs = s['c']; pre = 0
     if seed:
         pre = len(seed[0]); Cs = seed[0] + list(Cs); I2W = np.concatenate([seed[1], I2W])
-    n = len(Cs)
+    n = len(Cs); lim = C.CELL * P['grid_k']
     best = [np.full(len(c), -np.inf) for c in Cs]; back = [[None] * len(c) for c in Cs]
     ref, out_line, band = [None] * n, [None] * n, [None] * n
     for i in range(n):
@@ -101,25 +162,33 @@ def track(s, M, I2W, REF, use_line=True, use_lost=True, seed=None):
             g = proj(I2W[i], xy) if ok else np.full((len(xy), 2), np.nan)
             ref[i] = proj(REF @ I2W[i], xy) if ok else np.full((len(xy), 2), np.nan)
             out_line[i] = lines_of(g) if ok else np.zeros((len(xy), 3), bool); band[i] = bands_of(g) if ok else np.zeros((len(xy), 3), bool)
+    ended = -np.inf                                    # best chain that ended more than MAX_GAP frames ago (for restart)
     for i in range(n):
         c = Cs[i]
+        q0 = i - C.MAX_GAP - 1
+        if q0 >= 0 and len(Cs[q0]) and P['restart'] >= 0:
+            ended = max(ended, float(np.max(best[q0])))
         if not c:
             continue
-        F = np.array(C.features(c), dtype=float)
-        start = logit(M['far'].predict_proba(F[:, cf])[:, 1], M['thr_far'])          # the first ball of the stretch
-        ret = logit(M['return'].predict_proba(F[:, cr])[:, 1], M['thr_return'])      # a ball that comes back
+        start, ret = _far_ret(M, c); start = start + P['b_start']; ret = ret + P['b_ret']
         if not pre or i < pre:                           # with a seed, a chain may start only on the seed's ball
             for j in range(len(c)):
                 best[i][j] = start[j] if not pre else 0.0
-        for q in range(max(0, i - LONG), i - C.MAX_GAP):                              # LOST / OUT OF PLAY
-            if not Cs[q] or not (use_lost or use_line):
+        elif P['restart'] >= 0 and np.isfinite(ended):   # a new chain, anywhere, after the old one ended
+            for j in range(len(c)):
+                best[i][j] = ended - P['restart'] + start[j]
+        if not pre and P['restart'] >= 0 and np.isfinite(ended):
+            for j in range(len(c)):
+                best[i][j] = max(best[i][j], ended - P['restart'] + start[j])
+        for q in range(max(0, i - int(P['long'])), i - C.MAX_GAP):                    # LOST / OUT OF PLAY
+            if not Cs[q]:
                 continue
             live = np.isfinite(best[q])
             if not live.any():
                 continue
             d = np.hypot(ref[i][:, None, 0] - ref[q][None, :, 0], ref[i][:, None, 1] - ref[q][None, :, 1])      # (cands now, cands then)
-            allowed = (d <= REACH) if use_lost else np.zeros_like(d, bool)
-            if use_line:
+            allowed = d <= P['reach']
+            if P['line']:
                 allowed |= (band[i][:, None, :] & out_line[q][None, :, :]).any(axis=2)
             allowed &= live[None, :]
             if not allowed.any():
@@ -128,7 +197,7 @@ def track(s, M, I2W, REF, use_line=True, use_lost=True, seed=None):
             for j in range(len(c)):
                 if top[j] + ret[j] > best[i][j]:
                     best[i][j] = top[j] + ret[j]; back[i][j] = (q, int(k[j]))
-        rows, who = [], []
+        todo, who = [], []
         for g in range(1, C.MAX_GAP + 1):                                             # NEAR
             q = i - g
             if q < 0:
@@ -138,18 +207,16 @@ def track(s, M, I2W, REF, use_line=True, use_lost=True, seed=None):
                     continue
                 bp = back[q][k]; before = gb = None
                 if bp is not None and q - bp[0] <= C.MAX_GAP:
-                    before, gb = Cs[bp[0]][bp[1]][:2], q - bp[0]
-                fs = C.features(c, (p[0], p[1]), g, before, gb or 1)
-                for j, f in enumerate(fs):
-                    if C.cell_of(c[j][0] - p[0], c[j][1] - p[1], C.CELL * g) is None:
+                    before, gb = tuple(Cs[bp[0]][bp[1]][:2]), q - bp[0]
+                todo.append(((p[0], p[1]), g, before, gb or 1)); who.append((q, k, g, p))
+        if todo:
+            for (q, k, g, p), sn in zip(who, _near(M, c, todo)):
+                for j in range(len(c)):
+                    if C.cell_of(c[j][0] - p[0], c[j][1] - p[1], lim * g) is None:
                         continue                                                      # outside the nine squares around the last ball: not looked at
-                    rows.append(f); who.append((j, q, k))
-        if rows:
-            R = np.array(rows, dtype=float); sn = logit(M['near'].predict_proba(R[:, cn])[:, 1], M['thr_near'])
-            for (j, q, k), v in zip(who, sn):
-                tot = best[q][k] + v
-                if tot > best[i][j]:
-                    best[i][j] = tot; back[i][j] = (q, k)
+                    tot = best[q][k] + sn[j] + P['b_near']
+                    if tot > best[i][j]:
+                        best[i][j] = tot; back[i][j] = (q, k)
     end, val = None, 0.0                                # the best chain anywhere in the stretch (an empty track scores 0)
     for i in range(n):
         if len(Cs[i]):
@@ -163,7 +230,7 @@ def track(s, M, I2W, REF, use_line=True, use_lost=True, seed=None):
     for i in range(n):                                   # fill short holes on the straight line
         if out[i] is None:
             continue
-        if last is not None and 1 < i - last <= C.MAX_GAP:
+        if last is not None and 1 < i - last <= P['fill']:
             a, b = out[last], out[i]
             for m in range(last + 1, i):
                 u = (m - last) / (i - last); out[m] = (round(a[0] + (b[0] - a[0]) * u, 1), round(a[1] + (b[1] - a[1]) * u, 1), 2)
@@ -171,7 +238,7 @@ def track(s, M, I2W, REF, use_line=True, use_lost=True, seed=None):
     return out[pre:]
 
 
-def parked_outside(s, I2W, REF):
+def parked_outside(s, I2W, REF, park_n=PARK_N):
     """Candidates that are OUTSIDE the lines and DO NOT MOVE: a spare ball beside the pitch, a lamp behind the goal.
     Outside = more than BAND_OUT m beyond a touchline or the goal line (as a point on the ground).  Not moving = in
     the calibration frame, where the camera's pan is cancelled, the same spot (PARK_PX) holds a candidate in at least
@@ -191,25 +258,47 @@ def parked_outside(s, I2W, REF):
             if q != i and ref[q] is not None:
                 d = np.hypot(ref[i][:, None, 0] - ref[q][None, :, 0], ref[i][:, None, 1] - ref[q][None, :, 1])
                 seen += (d <= PARK_PX).any(axis=1)
-        drop = out[i] & (seen >= PARK_N); gone += int(drop.sum())
+        drop = out[i] & (seen >= park_n); gone += int(drop.sum())
         keep.append([q for q, x in zip(c, drop) if not x])
     return keep, gone
 
 
-def track_all(S, M, **kw):
-    """Every stretch, in order of time.  A stretch that starts where the one before stops (or inside it), with the
-    same goal in view, continues from that one's ball."""
-    G = np.load(GEOM); tracks, seeded = {}, []; S = [dict(s) for s in S]; removed = 0
-    for s in S:
-        s['c'], gone = parked_outside(s, G[s['id'] + '_I2W'], G[s['id'] + '_REF']); removed += gone
-    track_all.removed = removed
+def groups(S, G):
+    """Stretches in order of time, cut into groups: inside a group each stretch starts where the one before stops
+    (or inside it) with the same goal in view, so it may continue from that one's ball."""
+    out = []
     for k, s in enumerate(S):
-        seed = None
         if k and s['t'][0] <= S[k - 1]['t'][-1] + 0.11 and np.allclose(G[s['id'] + '_REF'], G[S[k - 1]['id'] + '_REF']):
-            p = S[k - 1]; seed = seed_from(p, tracks[p['id']], G[p['id'] + '_I2W'], s['t'][0])
+            out[-1].append(s)
+        else:
+            out.append([s])
+    return out
+
+
+def track_group(grp, M, G, P):
+    tracks, seeded, removed = {}, [], 0
+    for k, s in enumerate(grp):
+        s = dict(s)
+        if P['park']:
+            s['c'], gone = parked_outside(s, G[s['id'] + '_I2W'], G[s['id'] + '_REF'], int(P['park_n'])); removed += gone
+        seed = None
+        if k and P['seed']:
+            p = grp[k - 1]; seed = seed_from(p['_parked'], tracks[p['id']], G[p['id'] + '_I2W'], s['t'][0])
             if seed:
                 seeded.append(s['id'])
-        tracks[s['id']] = track(s, M, G[s['id'] + '_I2W'], G[s['id'] + '_REF'], seed=seed, **kw)
+        grp[k] = dict(grp[k], _parked=s)
+        tracks[s['id']] = track(s, M, G[s['id'] + '_I2W'], G[s['id'] + '_REF'], seed=seed, P=P)
+    return tracks, seeded, removed
+
+
+def track_all(S, M, P=None, only=None):
+    """Every stretch (or only the groups holding a stretch id in `only`), in order of time."""
+    P = P or settings(); G = np.load(GEOM); tracks, seeded, removed = {}, [], 0
+    for grp in groups(S, G):
+        if only is not None and not any(s['id'] in only for s in grp):
+            continue
+        t, sd, r = track_group(list(grp), M, G, P); tracks.update(t); seeded += sd; removed += r
+    track_all.removed = removed
     return tracks, seeded
 
 
