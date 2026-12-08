@@ -58,6 +58,8 @@ def main():
     cand = []
     sig = [e for e in s4 if e['action'] in ae.SIGNIFICANT and e['attacking']]
     for m in ae.moments(sig):
+        if any(abs(m['start'] - b) < 0.5 for b in rej):       # the person already said: not interesting
+            continue
         if m['action'] in KEEP and m['team'] == 'red' and not hit(m['start'], m['end'], approved):
             cand.append(dict(kind='new', s=m['start'], e=m['end'], action=m['action'], zone=m.get('zone', '')))
     for e in s4:
