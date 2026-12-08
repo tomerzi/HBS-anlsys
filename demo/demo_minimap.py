@@ -778,57 +778,186 @@ def make_zones_B():
     return make_zones('B')
 
 
+ROWS = [(-3.0, 5.5, 'צמוד לשער'), (5.5, 16.5, 'ברחבה'), (16.5, 28.0, 'מול הרחבה'), (28.0, 44.0, 'רחוק מהשער')]
+COLS = [(20.16, 36.0, 'באגף השמאלי'), (9.16, 20.16, 'בצד שמאל'), (-9.16, 9.16, 'במרכז'),
+        (-20.16, -9.16, 'בצד ימין'), (-36.0, -20.16, 'באגף הימני')]       # left to right as the map shows them
+
+
+def cell_shares(pts):
+    """Share of the points in each of the 4 x 5 squares (rows from the goal out, columns left to right)."""
+    S = np.zeros((len(ROWS), len(COLS)))
+    for u, d in pts:
+        for i, (d0, d1, _) in enumerate(ROWS):
+            if d0 <= d < d1:
+                for j, (u0, u1, _) in enumerate(COLS):
+                    if u0 <= u < u1:
+                        S[i, j] += 1
+    return S / max(S.sum(), 1)
+
+
+def cell_unseen(unseen, cell=0.5):
+    """Share of each square the camera never saw."""
+    S = np.zeros((len(ROWS), len(COLS)))
+    for i, (d0, d1, _) in enumerate(ROWS):
+        for j, (u0, u1, _) in enumerate(COLS):
+            a, b = int((u0 - U0) / cell), int((u1 - U0) / cell); c, e = int((d0 - D0) / cell), int((d1 - D0) / cell)
+            S[i, j] = unseen[max(a, 0):b, max(c, 0):e].mean()
+    return S
+
+
+def where_most(S):
+    i, j = np.unravel_index(np.argmax(S), S.shape)
+    return f'{ROWS[i][2]}, {COLS[j][2]}'
+
+
+def heat_grid(img, ui, P, S, US, col, a, f):
+    """Squares shaded by the share of time, the share written in each, the busiest one outlined."""
+    mx = max(S.max(), 1e-6)
+    ov = img.copy()
+    for i, (d0, d1, _) in enumerate(ROWS):
+        for j, (u0, u1, _) in enumerate(COLS):
+            p, q = P.px(u1, max(d0, D0)), P.px(u0, d1)
+            k = S[i, j] / mx * ease((f - 0.15) / 0.4)
+            if S[i, j] < 0.005:
+                continue
+            k = 0.12 + 0.88 * k
+            c = np.array(bgr(col), np.float32) * k + np.array(bgr(PITCH_B), np.float32) * (1 - k)
+            cv2.rectangle(ov, (p[0] + 2, p[1] + 2), (q[0] - 2, q[1] - 2), tuple(int(v) for v in c), -1)
+    blend(img, ov, 0.92)
+    return mx
+
+
+def heat_labels(ui, P, S, US, col, a, f):
+    mx = max(S.max(), 1e-6); top = np.unravel_index(np.argmax(S), S.shape)
+    for i, (d0, d1, _) in enumerate(ROWS):
+        for j, (u0, u1, _) in enumerate(COLS):
+            p, q = P.px(u1, max(d0, D0)), P.px(u0, d1); cx, cy = (p[0] + q[0]) // 2, (p[1] + q[1]) // 2
+            if US[i, j] > 0.6 and S[i, j] < 0.01:
+                ui.text('לא נראה', (cx, cy), 17, (140, 148, 160), False, 'mm', a)
+                continue
+            v = 100 * S[i, j]
+            if v >= 1:
+                strong = S[i, j] / mx > 0.45
+                ui.text(f'{v:.0f}%', (cx, cy), 30 if strong else 22, INK if strong else WHITE, True, 'mm',
+                        int(a * min(1, ease((f - 0.25) / 0.3))))
+            if (i, j) == top:
+                ui.d.rounded_rectangle((p[0] + 2, p[1] + 2, q[0] - 2, q[1] - 2), 8, outline=(*WHITE, a), width=4)
+
+
 def page_heat(bg, A, f):
     img = dim(bg, 0.18, 14)
     W = img.shape[1]
     s = 11.4; pw = int((U1 - U0) * s); gap = 34
-    xs = [(W - 3 * pw - 2 * gap) // 2 + k * (pw + gap) for k in range(3)][::-1]            # right to left: red, green, ball
-    pitches = [Pitch(x, 190, s) for x in xs]
-    zones = make_zones_B()
-    tot = lambda pts, fn: (100 * sum(fn(u, d) for u, d in pts) / max(len(pts), 1))
-    inz = lambda u, d: bool(zone_of(u, d, zones)); inb = lambda u, d: abs(u) <= BOX[0] and 0 <= d <= BOX[1]
-    deep = lambda pts: float(np.median([d for _, d in pts])) if pts else 0
-    data = [(A['red'], RED, 'אדום', 'איפה השחקנים האדומים היו', f'{tot(A["red"], inb):.0f}% מהזמן ברחבה'),
-            (A['green'], GREEN, 'ירוק', 'איפה השחקנים הירוקים היו', f'{tot(A["green"], inb):.0f}% מהזמן ברחבה'),
-            (A['ball'], BALL, 'הכדור', 'איפה הכדור היה, על הדשא', f'{tot(A["ball"], inb):.0f}% מהזמן ברחבה')]
+    xs = [(W - 3 * pw - 2 * gap) // 2 + k * (pw + gap) for k in range(3)][::-1]       # right to left: red, green, ball
+    pitches = [Pitch(x, 200, s) for x in xs]
+    US = cell_unseen(A['unseen'])
+    data = [(A['red'], RED, 'אדום', 'איפה השחקנים האדומים בילו את הזמן'),
+            (A['green'], GREEN, 'ירוק', 'איפה השחקנים הירוקים בילו את הזמן'),
+            (A['ball'], BALL, 'הכדור', 'איפה הכדור היה')]
+    shares = [cell_shares(p) for p, *_ in data]
     g = ease(f / 0.2)
-    for k, (P, (pts, col, name, sub, key)) in enumerate(zip(pitches, data)):
-        gk = ease((f - 0.08 * k) / 0.25)
-        if gk <= 0:
-            continue
-        sub_img = img.copy()
-        cv2.rectangle(sub_img, (P.ox - 8, P.oy - 8), (P.ox + P.pw + 8, P.oy + P.ph + 8), bgr((24, 30, 40)), -1)
-        P.grass(sub_img); P.zones(sub_img, zones); P.heat(sub_img, pts, col, A['unseen']); P.lines(sub_img)
-        P.zone_edges(sub_img, zones)
-        m = np.zeros(img.shape[:2], np.float32); m[P.oy - 8:P.oy + P.ph + 8, P.ox - 8:P.ox + P.pw + 8] = gk
-        img = (img * (1 - m[..., None]) + sub_img * m[..., None]).astype(np.uint8)
+    for k, (P, S, (pts, col, name, sub)) in enumerate(zip(pitches, shares, data)):
+        cv2.rectangle(img, (P.ox - 8, P.oy - 8), (P.ox + P.pw + 8, P.oy + P.ph + 8), bgr((24, 30, 40)), -1)
+        P.grass(img)
+        heat_grid(img, None, P, S, US, col, 255, f - 0.08 * k)
+        un = P.mask_from_grid(A['unseen']) > 0.5
+        P.unseen(img, un)
+        P.lines(img)
+        for d0, _, _ in ROWS[1:]:                                  # the grid itself, faint
+            cv2.line(img, P.px(U1, d0), P.px(U0, d0), (90, 104, 100), 1, cv2.LINE_AA)
+        for u0, _, _ in COLS[:-1]:
+            cv2.line(img, P.px(u0, D0), P.px(u0, D1), (90, 104, 100), 1, cv2.LINE_AA)
     ui = UI(img); a = int(255 * g)
-    ui.text('מפות חום של המהלך', (W - 60, 72), 60, WHITE, True, 'rm', a)
-    ui.text('13 שניות, 10 מדידות בשנייה. השער למעלה, ההתקפה עולה אליו', (W - 60, 138), 28, (190, 194, 200), False, 'rm', a)
+    ui.text('איפה המהלך התרחש', (W - 60, 72), 60, WHITE, True, 'rm', a)
+    ui.text('המגרש מחולק ל-20 משבצות. בכל משבצת: אחוז מהזמן שם. צבע חזק יותר = יותר זמן. השער למעלה',
+            (W - 60, 140), 27, (200, 206, 214), False, 'rm', a)
     pill(ui, (60, 105), EST, 22, EST_C, EST_BG, 'lm', (16, 8), alpha=a, outline=(*EST_C, a))
-    for k, (P, (pts, col, name, sub, key)) in enumerate(zip(pitches, data)):
+    for k, (P, S, (pts, col, name, sub)) in enumerate(zip(pitches, shares, data)):
+        ak = int(255 * ease((f - 0.08 * k) / 0.25))
+        heat_labels(ui, P, S, US, col, ak, f - 0.08 * k)
         y0 = P.oy + P.ph + 24
-        ui.card((P.ox - 8, y0, P.ox + P.pw + 8, y0 + 104), fill=(22, 27, 36, int(235 * g)), r=16)
-        ui.d.rounded_rectangle((P.ox + P.pw - 2, y0, P.ox + P.pw + 8, y0 + 104), 4, fill=(*col, a))
-        ui.text(name, (P.ox + P.pw - 22, y0 + 34), 34, col, True, 'rm', a)
-        ui.text(sub, (P.ox + P.pw - 22, y0 + 78), 22, (190, 194, 200), False, 'rm', a)
-        ui.text(key, (P.ox + 14, y0 + 52), 34, WHITE, True, 'lm', a)
-    # key areas, two teams side by side
-    yb = 190 + int((D1 - D0) * s) + 146
-    ui.card((60, yb, W - 60, yb + 140), fill=(22, 27, 36, int(235 * g)), r=18)
-    ui.text('זמן בשטחים החשובים', (W - 90, yb + 40), 28, GOLD, True, 'rm', a)
-    ui.text('אחוז מזמן השחקנים שנראו', (W - 90, yb + 80), 20, MUTED, False, 'rm', a)
-    blocks = [('ברחבה', inb), ('באזורי Assist', inz)]
-    for k, (lab, fn) in enumerate(blocks):
-        xr = W - 520 - k * 1000; xl = xr - 860
-        ui.text(lab, (xr, yb + 40), 26, ZONE if k else WHITE, True, 'rm', a)
-        for j, (tm, col) in enumerate([('red', RED), ('green', GREEN)]):
-            v = tot(A[tm], fn); yy = yb + 82 + j * 40
-            ui.d.rounded_rectangle((xl, yy - 11, xr - 90, yy + 11), 11, fill=(46, 52, 62, a))
-            w = int((xr - 90 - xl) * v / 100 * ease((f - 0.2) / 0.4))
-            ui.d.rounded_rectangle((xr - 90 - w, yy - 11, xr - 90, yy + 11), 11, fill=(*col, a))
-            ui.text(f'{v:.0f}%', (xr, yy), 26, col, True, 'rm', a)
-    ui.text('השטח המקווקו לא נראה במצלמה אף פעם, ולכן אין בו נתונים', (60, VH - 30), 20, MUTED, False, 'lm', a)
+        ui.card((P.ox - 8, y0, P.ox + P.pw + 8, y0 + 150), fill=(22, 27, 36, int(235 * g)), r=16)
+        ui.d.rounded_rectangle((P.ox + P.pw - 2, y0, P.ox + P.pw + 8, y0 + 150), 4, fill=(*col, a))
+        ui.text(name, (P.ox + P.pw - 22, y0 + 36), 36, col, True, 'rm', a)
+        ui.text(sub, (P.ox + P.pw - 22, y0 + 80), 22, (190, 194, 200), False, 'rm', a)
+        ui.text('רוב הזמן: ' + where_most(S), (P.ox + P.pw - 22, y0 + 122), 26, WHITE, True, 'rm', ak)
+    ui.text('המשבצת עם המסגרת הלבנה היא המקום שבו היו הכי הרבה זמן. משבצות "לא נראה" ושטח מקווקו: המצלמה לא ראתה אותם',
+            (W - 60, VH - 34), 21, MUTED, False, 'rm', a)
+    return ui.done()
+
+
+QA_S = 11.0
+
+
+def page_qa(bg, A, ev, ball, f):
+    """The questions the video answers, answered in words."""
+    img = dim(bg, 0.14, 16); W = img.shape[1]
+    g = ease(f / 0.15); a = int(255 * g)
+    zones = make_zones_B(); rows = ball.rows
+    seq = []
+    for r in rows:
+        z = zone_of(r['X'], r['Y'], zones)
+        if z and (not seq or seq[-1] != z):
+            seq.append(z)
+    side = {'B-near': 'השמאלי', 'B-far': 'הימני'}            # as the map shows them, the goal at the top
+    sh = A.get('at_shot') or {}; rb, gb = sh.get('red_box', 0), sh.get('green_box', 0)
+    press = sh.get('press') or 99
+    ln = [r['line'] for r in A['series'] if r['line'] is not None]
+    gl = next((e for e in ev if e['kind'] == 'goalline'), None)
+    redS, greenS, ballS = cell_shares(A['red']), cell_shares(A['green']), cell_shares(A['ball'])
+    if len(seq) >= 2:
+        zone_txt = f'כן. הכדור נכנס לאזור ה-Assist {side.get(seq[0], "")}, עבר לאזור {side.get(seq[1], "")}, ומשם הגיע לבעיטה'
+    elif seq:
+        zone_txt = f'כן. הכדור נכנס לאזור ה-Assist {side.get(seq[0], "")} לפני הבעיטה'
+    else:
+        zone_txt = 'לא. הכדור לא נכנס לאזורי ה-Assist'
+    qa = [('מי תקף ואיך המהלך נבנה?',
+           'האדומים. המהלך נבנה מהאגף ועלה לכיוון הרחבה דרך כמה מסירות ונגיעות קצרות'),
+          ('איך הכדור התקדם?',
+           'הרבה באוויר: כמעט חצי מהזמן הכדור היה מעל הדשא, עם הרמות ונגיעות באוויר' if A['air'] > 0.35
+           else 'בעיקר על הדשא, במסירות קצרות'),
+          ('האם ההתקפה הגיעה לאזורים המסוכנים?', zone_txt),
+          ('מי שלט ברחבה ברגע הבעיטה?',
+           'ההגנה הירוקה, עם יתרון מספרי ברור על התוקפים' if gb > rb + 1 else
+           ('היה שוויון מספרי ברחבה' if abs(gb - rb) <= 1 else 'התוקפים האדומים')),
+          ('האם היה לחץ על הבועט?',
+           'כן. מגן ירוק היה צמוד לכדור כשנבעט' if press < 1.5 else
+           ('לחץ חלקי: מגן היה קרוב אבל לא צמוד' if press < 4 else 'לא. הבועט היה חופשי')),
+          ('איך ההגנה הגיבה?',
+           f'נסוגה לאורך כל המהלך עד קרוב לקו השער, והתרכזה {where_most(greenS)}' if ln and ln[0] - ln[-1] > 8
+           else f'החזיקה את הקו והתרכזה {where_most(greenS)}'),
+          ('איך המהלך נגמר?',
+           'בעיטה גבוהה שהגיעה לקו השער בגובה המשקוף. מהמצלמה אי אפשר לקבוע בוודאות אם נכנסה' if gl
+           else 'הכדור לא הגיע לקו השער'),
+          ('מה אפשר ללמוד מזה?',
+           'ההגנה הצליחה להציף את הרחבה, אבל השאירה את אזור ה-Assist פתוח למסירה. לתוקפים חסרו שחקנים ברחבה'
+           if gb > rb + 1 and seq else 'שווה לבדוק את המהלך מול מהלכים דומים באותו משחק')]
+    ui = UI(img)
+    ui.text('מה הסרטון מראה לנו', (W - 80, 80), 64, WHITE, True, 'rm', a)
+    ui.text('השאלות שאנליסט שואל, והתשובות שעולות מהנתונים', (W - 80, 146), 28, (200, 206, 214), False, 'rm', a)
+    pill(ui, (80, 112), EST, 22, EST_C, EST_BG, 'lm', (16, 8), alpha=a, outline=(*EST_C, a))
+    cw, chh, gx, gy = (W - 160 - 30) // 2, 178, 30, 22
+    accents = [RED, BALL, ZONE, GREEN, GREEN, GREEN, BALL, GOLD]
+    for n, ((q, ans), col) in enumerate(zip(qa, accents)):
+        c, r = n // 4, n % 4                          # right column first, top to bottom
+        x2 = W - 80 - c * (cw + gx); x1 = x2 - cw; y1 = 200 + r * (chh + gy); y2 = y1 + chh
+        gk = ease((f - 0.12 - 0.07 * n) / 0.18); ak = int(255 * gk); dx = int((1 - gk) * 60)
+        ui.card((x1 + dx, y1, x2 + dx, y2), fill=(22, 27, 36, int(238 * gk)), r=20)
+        ui.d.rounded_rectangle((x2 + dx - 10, y1, x2 + dx, y2), 5, fill=(*col, ak))
+        ui.d.ellipse((x2 + dx - 82, y1 + 26, x2 + dx - 34, y1 + 74), fill=(*col, ak))
+        ui.text(str(n + 1), (x2 + dx - 58, y1 + 50), 26, INK, True, 'mm', ak)
+        ui.text(q, (x2 + dx - 100, y1 + 50), 34, col if col != WHITE else WHITE, True, 'rm', ak)
+        words = ans.split(' '); lines, cur = [], ''
+        for wd in words:                               # wrap the answer to the card
+            t = (cur + ' ' + wd).strip()
+            if font(28).getlength(t) > cw - 140 and cur:
+                lines.append(cur); cur = wd
+            else:
+                cur = t
+        lines.append(cur)
+        for k, ln_ in enumerate(lines[:3]):
+            ui.text(ln_, (x2 + dx - 100, y1 + 106 + k * 38), 28, WHITE, False, 'rm', ak)
+    ui.text('כל התשובות נשענות על ' + EST, (W // 2, VH - 30), 22, EST_C, False, 'mm', a)
     return ui.done()
 
 
@@ -991,6 +1120,8 @@ def main():
     if a.still is not None:
         if 2e4 <= a.still < 3e4:
             out = page_heat(compose(read(t_end - 0.05), t_end - 0.05), A, 0.95)
+        elif a.still >= 4e4:
+            out = page_qa(compose(read(t_end - 0.05), t_end - 0.05), A, ev, ball, 0.98)
         elif a.still >= 3e4:
             out = page_analyst(compose(read(t_end - 0.05), t_end - 0.05), A, ev, ball, mm_shot, 0.95, mm.P)
         elif a.still < 0:
@@ -1029,7 +1160,8 @@ def main():
     for i in range(n_out):
         put(outro(last.copy(), i / n_out, ev, ball))
     for secs, page in ((HEAT_S, lambda f: page_heat(last.copy(), A, f)),
-                       (ANALYST_S, lambda f: page_analyst(last.copy(), A, ev, ball, mm_shot, f, mm.P))):
+                       (ANALYST_S, lambda f: page_analyst(last.copy(), A, ev, ball, mm_shot, f, mm.P)),
+                       (QA_S, lambda f: page_qa(last.copy(), A, ev, ball, f))):
         n = int(secs * FPS)
         for i in range(n):
             put(page(i / n))
