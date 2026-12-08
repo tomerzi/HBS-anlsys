@@ -151,7 +151,7 @@ function strip() {
   const f = F[i], S = seqIdx(f.seq), flags = new Set(physics(f.seq).map(x => x.n));
   $('strip').replaceChildren(...S.map(m => { const b = document.createElement('button'), a = A[F[m].id];
     b.className = (a ? 's-' + a.verdict : '') + (flags.has(m) && !(a && a.checked) ? ' s-flag' : '') + (m === i ? ' cur' : '');
-    b.setAttribute('aria-label', 'פריים ' + (F[m].k + 1)); b.onclick = () => { moved = true; show(m); }; return b; }));
+    b.setAttribute('aria-label', 'פריים ' + (F[m].k + 1)); b.onclick = () => { moved = true; LOG.ev('strip'); show(m); }; return b; }));
 }
 function heightUI() { const f = F[i], a = A[f.id], h = a && a.h || H[f.seq];
   document.querySelectorAll('#hgt button').forEach(b => b.classList.toggle('on', b.dataset.h === h)); $('hgt').classList.remove('need'); }
@@ -167,7 +167,7 @@ function show(n, keepView) {
   $('status').className = 'status' + (a ? ' saved' : '');
   $('status').textContent = a ? 'כבר סומן: ' + ({ ok: 'ההצעה נכונה', point: 'סימנת מיקום', none: 'אין כדור', out: 'מחוץ למשחק', skip: 'לא בטוח' })[a.verdict] + (a.h ? ' · ' + ({ ground: 'קרקע', air: 'אוויר', unsure: 'גובה לא בטוח' })[a.h] : '') : '';
   img = load(i); if (img) img.addEventListener('load', draw, { once: true }); load(i + 1); load(i + 2);
-  heightUI(); strip(); draw(); progress(); lsSet();
+  heightUI(); strip(); draw(); progress(); lsSet(); LOG.open(f);
 }
 function progress() { const done = F.filter(f => A[f.id]).length; $('bar').style.width = (100 * done / F.length) + '%'; $('count').textContent = done + ' / ' + F.length; }
 
@@ -200,13 +200,38 @@ function showCheck(seq) {
 }
 function nextOpen(afterSeq) { const n = F.findIndex(f => f.seq > afterSeq && !A[f.id]); show(n >= 0 ? n : F.findIndex(f => !A[f.id]) >= 0 ? F.findIndex(f => !A[f.id]) : i); }
 
+// SEARCH LOG: what the labeller looked at on each frame before answering (view centre, zoom, navigation, time).
+// Apart from the answers (collection "searchlog"), written in batches; every step is wrapped, so a failure here can
+// never block or change a label.  See tools/search_log/add_search_log.py.
+const LOG = (() => {
+  let cur = null, buf = [], busy = false, n = 0;
+  const sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const safe = fn => (...a) => { try { return fn(...a); } catch (e) {} };
+  const view3 = () => ({ cx: Math.round(cx), cy: Math.round(cy), zw: Math.round(zw) });
+  const end = why => { if (!cur) return; cur.ms = Date.now() - cur.t0; cur.end = why; if (cur.ms > 150 || cur.ev.length > 1 || cur.ans) buf.push(cur); cur = null; if (buf.length >= 20) send(); };
+  async function send() { if (busy || !db || !buf.length) return; busy = true; const part = buf.splice(0, 20), key = sid + '-' + String(n++).padStart(4, '0');
+    try { await db.collection('searchlog').doc(key).set(Object.assign({ sid, page: KEY, at: Date.now(), visits: part }, me ? { by: me } : {})); }
+    catch (e) { if (buf.length < 400) buf.unshift(...part); }
+    busy = false; }
+  const open = f => { if (!f || (cur && cur.id === f.id)) return; end('leave'); const s = suggest(i);
+    cur = { id: f.id, seq: f.seq, k: f.k, t0: Date.now(), had: !!A[f.id], sug: s ? s.src : null, ev: [Object.assign({ e: 'open', ms: 0 }, view3())] }; };
+  setInterval(safe(() => { send(); }), 15000);
+  addEventListener('visibilitychange', safe(() => { if (document.hidden) { end('hidden'); send(); } else open(F[i]); }));
+  addEventListener('pagehide', safe(() => { end('hidden'); send(); }));
+  return {
+    open: safe(open),
+    ev: safe(type => { if (cur && cur.ev.length < 60) cur.ev.push(Object.assign({ e: String(type).slice(0, 20), ms: Date.now() - cur.t0 }, view3())); }),
+    answer: safe(a => { if (!cur) return; cur.ans = { v: a.verdict, how: a.how || null, x: a.x == null ? null : a.x, y: a.y == null ? null : a.y, h: a.h || null }; end('answer'); }),
+  };
+})();
+
 async function save(a) { A[a.id] = a; lsSet(); try { if (db) await db.collection('seq').doc(a.id).set(a); } catch (e) { dbState = 'write error ' + (e.code || e.message); $('status').className = 'status warn'; $('status').textContent = 'לא נשמר בשרת – נשמר במכשיר'; } }
 function answer(o) {
   const f = F[i], ball = o.x != null, h = ball ? H[f.seq] : null;
-  if (ball && !h) { $('hgt').classList.add('need'); $('status').className = 'status warn'; $('status').textContent = 'בחר גובה: קרקע / אוויר / לא בטוח'; return; }
+  if (ball && !h) { $('hgt').classList.add('need'); $('status').className = 'status warn'; $('status').textContent = 'בחר גובה: קרקע / אוויר / לא בטוח'; LOG.ev('need-h'); return; }
   const a = Object.assign({ id: f.id, seq: f.seq, k: f.k, clip: f.clip, t: f.t, frame: f.frame, at: Date.now(), h, round: '__ROUND__' }, me ? { by: me } : {}, o);
   if (ball) { a.X = Math.round(a.x * f.s * 10) / 10; a.Y = Math.round(a.y * f.s * 10) / 10; }
-  save(a); flash = css(a.verdict === 'ok' ? '--ok' : '--you'); draw();
+  save(a); LOG.answer(a); flash = css(a.verdict === 'ok' ? '--ok' : '--you'); draw();
   setTimeout(() => { flash = null; if (F[i] !== f) return; const S = seqIdx(f.seq), last = i === S[S.length - 1];
     if (last && S.every(m => A[F[m].id])) { if (!showCheck(f.seq)) nextOpen(f.seq); else show(i, true); }
     else show(i + 1); }, 200);
@@ -225,18 +250,18 @@ $('b-none').onclick = () => answer({ verdict: 'none' });
 $('b-out').onclick = () => answer({ verdict: 'out' });
 $('b-skip').onclick = () => answer({ verdict: 'skip' });
 document.querySelectorAll('#hgt button').forEach(b => b.onclick = () => {
-  const f = F[i]; H[f.seq] = b.dataset.h; const a = A[f.id];
+  const f = F[i]; H[f.seq] = b.dataset.h; LOG.ev('h:' + b.dataset.h); const a = A[f.id];
   if (a && a.x != null && a.h !== b.dataset.h) { a.h = b.dataset.h; a.at = Date.now(); save(a); }
   heightUI(); $('status').textContent = '';
 });
-$('over').addEventListener('click', e => { const f = F[i], r = $('oc').getBoundingClientRect(); cx = (e.clientX - r.left) / r.width * f.w; cy = (e.clientY - r.top) / r.height * f.h; draw(); });
-$('zin').onclick = () => { zw = Math.max(100, zw / 1.5); draw(); };
-$('zout').onclick = () => { zw = Math.min(F[i].w, zw * 1.5); draw(); };
-$('prev').onclick = () => { moved = true; show(i - 1); };
-$('next').onclick = () => { moved = true; show(i + 1); };
-$('pseq').onclick = () => { moved = true; const s = F[i].seq - 1; const n = F.findIndex(f => f.seq === s); if (n >= 0) show(n); };
-$('nseq').onclick = () => { moved = true; const n = F.findIndex(f => f.seq > F[i].seq); if (n >= 0) show(n); };
-addEventListener('keydown', e => { if (e.key === 'ArrowLeft') show(i + 1); if (e.key === 'ArrowRight') show(i - 1); if (e.key === 'Enter') $('b-ok').click();
+$('over').addEventListener('click', e => { const f = F[i], r = $('oc').getBoundingClientRect(); cx = (e.clientX - r.left) / r.width * f.w; cy = (e.clientY - r.top) / r.height * f.h; draw(); LOG.ev('pan'); });
+$('zin').onclick = () => { zw = Math.max(100, zw / 1.5); draw(); LOG.ev('z+'); };
+$('zout').onclick = () => { zw = Math.min(F[i].w, zw * 1.5); draw(); LOG.ev('z-'); };
+$('prev').onclick = () => { moved = true; LOG.ev('prev'); show(i - 1); };
+$('next').onclick = () => { moved = true; LOG.ev('next'); show(i + 1); };
+$('pseq').onclick = () => { moved = true; LOG.ev('pseq'); const s = F[i].seq - 1; const n = F.findIndex(f => f.seq === s); if (n >= 0) show(n); };
+$('nseq').onclick = () => { moved = true; LOG.ev('nseq'); const n = F.findIndex(f => f.seq > F[i].seq); if (n >= 0) show(n); };
+addEventListener('keydown', e => { if (/^(Arrow|Enter$|[123]$)/.test(e.key)) LOG.ev('key:' + e.key); if (e.key === 'ArrowLeft') show(i + 1); if (e.key === 'ArrowRight') show(i - 1); if (e.key === 'Enter') $('b-ok').click();
   if ('123'.includes(e.key) && e.key.length === 1) document.querySelectorAll('#hgt button')[+e.key - 1].click(); });
 new ResizeObserver(draw).observe($('zoom'));
 

@@ -228,8 +228,27 @@ function drawOverlay(t) {
   g.lineWidth = 3 * dpr; g.setLineDash(b[2] === 2 ? [6 * dpr, 5 * dpr] : []); g.strokeStyle = 'rgba(0,0,0,.8)'; g.beginPath(); g.arc(x * k, y * k, R + 1.5 * dpr, 0, 7); g.stroke();
   g.strokeStyle = b[2] === 2 ? '#ffd23f' : '#fff'; g.beginPath(); g.arc(x * k, y * k, R, 0, 7); g.stroke(); g.setLineDash([]);
 }
+// SEARCH LOG: how the reviewer moved through the video (play, pause, steps back, speed, brush).  Apart from the marks
+// (collection "searchlog"), written in batches; every step is wrapped, so a failure here can never change a mark.
+// See tools/search_log/add_search_log.py.
+const LOG = (() => {
+  let buf = [], busy = false, n = 0;
+  const sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const safe = fn => (...a) => { try { return fn(...a); } catch (e) {} };
+  async function send() { if (busy || !db || !buf.length) return; busy = true; const part = buf.splice(0, 100), key = sid + '-' + String(n++).padStart(4, '0');
+    try { await db.doc('searchlog/' + key).set({ sid, at: Date.now(), events: part }); }
+    catch (e) { if (buf.length < 1000) buf.unshift(...part); }
+    busy = false; }
+  setInterval(safe(() => { send(); }), 15000);
+  addEventListener('visibilitychange', safe(() => { if (document.hidden) send(); }));
+  addEventListener('pagehide', safe(() => { send(); }));
+  return { ev: safe(type => { if (buf.length >= 1000) return;
+    buf.push({ e: String(type).slice(0, 20), at: Date.now(), st: cur >= 0 && S[cur] ? S[cur].id : null, i: idx, t: v.src ? Math.round(now() * 100) / 100 : null, r: v.playbackRate, b: brush, ver, p: v.paused ? 1 : 0 });
+    if (buf.length >= 100) send(); }) };
+})();
 function paint(a, i0, i1, val) { for (let i = Math.max(0, i0); i <= Math.min(a.length - 1, i1); i++) a[i] = val; }
 function setBrush(b) {
+  LOG.ev('brush' + b);
   if (cur >= 0 && b && !v.paused && b !== brush) { const st = S[cur], lag = parseFloat($('lag').value) * v.playbackRate, from = find(st.t, now() - lag); paint(marks[st.id], Math.min(from + 1, idx), idx, b); saveLocal(st.id); }
   brush = b; lastPaint = idx; ['b0','b1','b2'].forEach((id, k) => $(id).setAttribute('aria-pressed', k === b));
   const s = $('state'); s.hidden = !b; s.textContent = b === 1 ? 'מסמן: נכון' : 'מסמן: לא נכון'; s.style.background = b === 1 ? 'rgba(28,122,76,.85)' : 'rgba(194,87,12,.9)';
@@ -243,7 +262,7 @@ function open(k, play) {
   if (!S.length) return; if (cur >= 0) flush(); cur = Math.max(0, Math.min(S.length - 1, k)); const st = S[cur];
   $('nowTitle').textContent = 'קטע ' + (cur + 1) + ' מתוך ' + S.length + ' · ' + fmt(st.s) + ' – ' + fmt(st.e);
   $('nowInfo').textContent = 'אזורים: ' + st.zones + ' · ' + st.t.length + ' פריימים בבדיקה';
-  renderList(); seekIdx(0, false); if (play && v.src) v.play().catch(() => {});
+  renderList(); seekIdx(0, false); if (play && v.src) v.play().catch(() => {}); LOG.ev('open');
 }
 function tick() {
   if (cur >= 0 && v.src && !v.paused) { const st = S[cur], t = now(), i = find(st.t, t);
@@ -252,9 +271,9 @@ function tick() {
     if (t >= st.t[st.t.length - 1]) { v.pause(); if ($('auto').checked && cur < S.length - 1) open(cur + 1, true); } }
   requestAnimationFrame(tick);
 }
-function setVer(k) { if (cur >= 0) flush(); v.pause(); ver = k; marks = MK[k]; stamps = ST[k]; local = LOC[k]; dirty = DIRTY[k];
+function setVer(k) { if (cur >= 0) flush(); v.pause(); ver = k; LOG.ev('ver' + k); marks = MK[k]; stamps = ST[k]; local = LOC[k]; dirty = DIRTY[k];
   $('v1').setAttribute('aria-pressed', k === 1); $('v2').setAttribute('aria-pressed', k === 2); setBrush(0); stats(); renderList(); if (cur >= 0) frame(v.src ? now() : S[cur].t[idx]); }
-function nextChange() { if (cur < 0) return; v.pause();
+function nextChange() { if (cur < 0) return; v.pause(); LOG.ev('next-change');
   for (let k = cur, i = idx + 1; k < S.length; k++, i = 0) { const st = S[k], a = MK[2][st.id];
     for (; i < st.t.length; i++) if (!a[i] && !same(st.b[i], st.b2[i])) { if (k !== cur) open(k, false); seekIdx(Math.max(0, i - 5), false); return; } }
   $('msg').textContent = 'אין עוד פריימים שהשתנו ולא סומנו.'; }
@@ -264,17 +283,17 @@ $('vfile').onchange = e => { const f = e.target.files[0]; if (!f) return; v.src 
 v.onerror = () => { $('vhint').style.display = 'grid'; $('vhint').textContent = 'הדפדפן לא מצליח לנגן את הקובץ הזה. נסה בדפדפן Chrome, או עותק בקידוד H.264.'; };
 v.onpause = () => { if (cur >= 0 && brush) afterEdit(); $('bPlay').firstChild.textContent = 'נגן '; }; v.onplay = () => { lastPaint = idx; $('bPlay').firstChild.textContent = 'עצור '; };
 v.onseeked = () => { if (cur >= 0 && v.paused) frame(now()); };
-const toggle = () => { if (!v.src || cur < 0) return; if (v.paused) { if (idx >= S[cur].t.length - 1) seekIdx(0, false); v.play().catch(() => {}); } else v.pause(); };
+const toggle = () => { if (!v.src || cur < 0) return; LOG.ev(v.paused ? 'play' : 'pause'); if (v.paused) { if (idx >= S[cur].t.length - 1) seekIdx(0, false); v.play().catch(() => {}); } else v.pause(); };
 $('bPlay').onclick = toggle; $('vwrap').onclick = toggle;
-$('bBack').onclick = () => { if (cur >= 0) { v.pause(); seekIdx(idx - 1, false); } }; $('bFwd').onclick = () => { if (cur >= 0) { v.pause(); seekIdx(idx + 1, true); afterEdit(); } };
+$('bBack').onclick = () => { if (cur >= 0) { v.pause(); seekIdx(idx - 1, false); LOG.ev('back'); } }; $('bFwd').onclick = () => { if (cur >= 0) { v.pause(); seekIdx(idx + 1, true); afterEdit(); LOG.ev('fwd'); } };
 $('v1').onclick = () => setVer(1); $('v2').onclick = () => setVer(2); $('bNextChg').onclick = nextChange;
 $('b0').onclick = () => setBrush(0); $('b1').onclick = () => setBrush(1); $('b2').onclick = () => setBrush(2);
-$('bAllOk').onclick = () => { if (cur < 0) return; marks[S[cur].id].fill(1); afterEdit(); };
-let armed = false; $('bClear').onclick = () => { if (cur < 0) return; if (!armed) { armed = true; $('bClear').textContent = 'לחץ שוב כדי לנקות'; setTimeout(() => { armed = false; $('bClear').textContent = 'נקה את הקטע'; }, 3000); return; } armed = false; $('bClear').textContent = 'נקה את הקטע'; marks[S[cur].id].fill(0); afterEdit(); };
-document.querySelectorAll('.sp[data-r]').forEach(b => b.onclick = () => { v.playbackRate = +b.dataset.r; document.querySelectorAll('.sp[data-r]').forEach(o => o.setAttribute('aria-pressed', o === b)); });
+$('bAllOk').onclick = () => { if (cur < 0) return; marks[S[cur].id].fill(1); afterEdit(); LOG.ev('all-ok'); };
+let armed = false; $('bClear').onclick = () => { if (cur < 0) return; if (!armed) { armed = true; $('bClear').textContent = 'לחץ שוב כדי לנקות'; setTimeout(() => { armed = false; $('bClear').textContent = 'נקה את הקטע'; }, 3000); return; } armed = false; $('bClear').textContent = 'נקה את הקטע'; marks[S[cur].id].fill(0); afterEdit(); LOG.ev('clear'); };
+document.querySelectorAll('.sp[data-r]').forEach(b => b.onclick = () => { v.playbackRate = +b.dataset.r; LOG.ev('rate'); document.querySelectorAll('.sp[data-r]').forEach(o => o.setAttribute('aria-pressed', o === b)); });
 $('voffset').onchange = e => { e.target.blur(); if (cur >= 0) seekIdx(idx, false); };
-$('cands').onchange = () => { if (cur >= 0) frame(v.src ? now() : S[cur].t[idx]); };
-strip.onclick = e => { if (cur < 0) return; const r = strip.getBoundingClientRect(); v.pause(); seekIdx(Math.floor((e.clientX - r.left) / r.width * S[cur].t.length), false); };
+$('cands').onchange = () => { LOG.ev('cands'); if (cur >= 0) frame(v.src ? now() : S[cur].t[idx]); };
+strip.onclick = e => { if (cur < 0) return; const r = strip.getBoundingClientRect(); v.pause(); seekIdx(Math.floor((e.clientX - r.left) / r.width * S[cur].t.length), false); LOG.ev('seek'); };
 window.addEventListener('resize', () => { if (cur >= 0) frame(v.src ? now() : S[cur].t[idx]); });
 function csv() { const out = ['tracker_v' + ver + ',stretch_start,from,to,frames,verdict,model_detected,model_filled,model_no_ball'];
   for (const st of S) for (const r of toRuns(st.id)) { const c = [0,0,0], B = bb(st); for (let i = r.i0; i <= r.i1; i++) c[B[i] ? B[i][2] : 0]++;
