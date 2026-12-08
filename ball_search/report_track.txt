@@ -1,15 +1,15 @@
-tracks for 29 stretches; correct = within 18 px of the hand label, or "no ball" where the labeller saw none
+tracks for 65 stretches, 12 of them continue from the stretch before (s03 s04 s09 s10 s18 s31 s33 s38 s44 s51 s54 s62); 11615 candidates parked outside the lines were not looked at; correct = within 18 px of the hand label, or "no ball" where the labeller saw none
                                                            frames  search model  tracker v1  tracker v2
-  train labelled on their own (fair comparison)               796        62.4%       73.2%       80.9%   (seen in training)
-  train   of them: marked by hand                             170        31.2%       39.4%       58.2%   (seen in training)
-  train   of them: ball in the air                            203        57.1%       55.2%       81.3%   (seen in training)
-  train   of them: no ball in view                             50        32.0%       26.0%        6.0%   (seen in training)
-  train approved in the review page (v1 / v2 right by choice)    532        75.9%       96.8%       94.2%   (seen in training)
-  valid labelled on their own (fair comparison)               201        63.2%       70.1%       86.6%
-  valid   of them: marked by hand                              36        27.8%       19.4%       47.2%
-  valid   of them: ball in the air                             20        15.0%       35.0%       80.0%
+  train labelled on their own (fair comparison)               796        79.6%       73.2%       80.9%   (seen in training)
+  train   of them: marked by hand                             170        54.1%       39.4%       58.2%   (seen in training)
+  train   of them: ball in the air                            203        68.0%       55.2%       81.3%   (seen in training)
+  train   of them: no ball in view                             50        50.0%       26.0%        6.0%   (seen in training)
+  train approved in the review page (v1 / v2 right by choice)    532        89.1%       96.8%       94.2%   (seen in training)
+  valid labelled on their own (fair comparison)               201        91.0%       70.1%       86.6%
+  valid   of them: marked by hand                              36        63.9%       19.4%       47.2%
+  valid   of them: ball in the air                             20        95.0%       35.0%       80.0%
   valid   of them: no ball in view                              3         0.0%        0.0%        0.0%
   test  labelled on their own (fair comparison)               205        87.8%       83.4%       84.9%
-  test    of them: marked by hand                               9        44.4%       22.2%       33.3%
+  test    of them: marked by hand                               9        66.7%       22.2%       33.3%
   test    of them: ball in the air                             36        83.3%       75.0%       86.1%
   test    of them: no ball in view                             12        33.3%        8.3%        0.0%
