@@ -519,6 +519,267 @@ def outro(img, f, ev, ball):
     return ui.done()
 
 
+# ------------------------------------------------------------------ analyst pages: heatmaps and the numbers
+HEAT_S, ANALYST_S = 6.0, 7.0
+
+
+class Pitch:
+    """A half pitch drawn top-down at (ox, oy), s px per metre, goal on the left (as the camera sees goal B)."""
+
+    def __init__(self, ox, oy, s, goal='B'):
+        self.ox, self.oy, self.s, self.goal = ox, oy, s, goal
+        self.pw, self.ph = int((D1 - D0) * s), int((U1 - U0) * s)
+
+    def px(self, u, d):
+        x = self.ox + ((d - D0) if self.goal == 'B' else (D1 - d)) * self.s
+        return int(round(x)), int(round(self.oy + (u - U0) * self.s))
+
+    def grass(self, img):
+        for k in range(int(D0), int(D1), 4):
+            a, b = self.px(U0, k), self.px(U1, min(k + 4, D1))
+            cv2.rectangle(img, (min(a[0], b[0]), a[1]), (max(a[0], b[0]), b[1]), bgr(GRASS_A if (k // 4) % 2 else GRASS_B), -1)
+
+    def lines(self, img, zones=None):
+        def ln(a, b, th=2):
+            cv2.line(img, self.px(*a), self.px(*b), bgr(LINE), th, cv2.LINE_AA)
+        ln((-34, 0), (34, 0)); ln((-34, 0), (-34, D1)); ln((34, 0), (34, D1))
+        for hw, dep in (BOX, SIX):
+            ln((-hw, 0), (-hw, dep)); ln((-hw, dep), (hw, dep)); ln((hw, dep), (hw, 0))
+        arc = [(9.15 * np.sin(a), 11 + 9.15 * np.cos(a)) for a in np.linspace(-0.93, 0.93, 40)]
+        for a, b in zip(arc, arc[1:]):
+            ln(a, b)
+        ln((-GOAL, 0), (-GOAL, -2.0), 4); ln((-GOAL, -2.0), (GOAL, -2.0), 4); ln((GOAL, -2.0), (GOAL, 0), 4)
+        for name, (u0, u1, d0, d1) in (zones or {}).items():
+            pts = np.array([self.px(u0, d0), self.px(u1, d0), self.px(u1, d1), self.px(u0, d1)])
+            cv2.polylines(img, [pts], True, bgr(ZONE_ON), 2, cv2.LINE_AA)
+
+    def heat(self, img, pts, col, unseen=None, sigma=2.2, cell=0.5):
+        """Density of (u, d) points as a glow of one colour; never-seen ground dark and hatched."""
+        nu, nd = int((U1 - U0) / cell), int((D1 - D0) / cell)
+        H = np.zeros((nu, nd), np.float32)
+        for u, d in pts:
+            i, j = int((u - U0) / cell), int((d - D0) / cell)
+            if 0 <= i < nu and 0 <= j < nd:
+                H[i, j] += 1
+        H = cv2.GaussianBlur(H, (0, 0), sigma / cell)
+        if H.max() > 0:
+            H = (H / H.max()) ** 0.6
+        if self.goal != 'B':
+            H = H[:, ::-1]
+        Hp = cv2.resize(H, (self.pw, self.ph), interpolation=cv2.INTER_LINEAR)
+        roi = img[self.oy:self.oy + self.ph, self.ox:self.ox + self.pw].astype(np.float32)
+        a = (Hp * 0.85)[..., None]
+        c = np.array(bgr(col), np.float32)
+        hot = np.clip(c + (255 - c) * np.clip(Hp - 0.75, 0, 1)[..., None] * 2.5, 0, 255)   # white-hot centre
+        roi = roi * (1 - a) + hot * a
+        if unseen is not None:
+            m = cv2.resize(unseen.astype(np.uint8), (self.pw, self.ph), interpolation=cv2.INTER_NEAREST).astype(bool)
+            hatch = ((np.add.outer(np.arange(self.ph), np.arange(self.pw)) // 6) % 3 == 0)
+            roi[m] *= 0.35
+            roi[m & hatch] = roi[m & hatch] * 0.5 + 40
+        img[self.oy:self.oy + self.ph, self.ox:self.ox + self.pw] = roi.astype(np.uint8)
+
+
+def analyse(tr, ball, ev, t0, t1):
+    """Everything the analyst pages show, from the 10-per-second analysed frames of the clip."""
+    fr = [f for f in tr.fr if t0 - 0.01 <= f['t'] <= t1 + 0.01]
+    A = dict(red=[], green=[], ball=[], series=[], seen=None)
+    cell = 0.5; nu, nd = int((U1 - U0) / cell), int((D1 - D0) / cell)
+    uu, dd = np.meshgrid(U0 + cell * (np.arange(nu) + .5), D0 + cell * (np.arange(nd) + .5), indexing='ij')
+    seen = np.zeros((nu, nd), bool)
+    poss = dict(red=0, green=0, none=0)
+    for f in fr:
+        W2I = np.linalg.inv(np.linalg.inv(f['W2I']))
+        p = np.tensordot(W2I, np.stack([uu, dd, np.ones_like(uu)]), 1)
+        ok = p[2] > 1e-6
+        ix, iy = p[0] / np.where(ok, p[2], 1), p[1] / np.where(ok, p[2], 1)
+        seen |= ok & (ix >= 0) & (ix < VW) & (iy >= 0) & (iy < VH)
+        pl = [x for x in f['players'] if x[1] != 'other']
+        for _, tm, u, d, _ in pl:
+            A[tm].append((u, d))
+        b = ball.at(f['t'])
+        if b:
+            A['ball'].append((b['X'], b['Y']))
+        greens = [(u, d) for _, tm, u, d, _ in pl if tm == 'green']
+        reds = [(u, d) for _, tm, u, d, _ in pl if tm == 'red']
+        in_box = lambda ps: sum(abs(u) <= BOX[0] and 0 <= d <= BOX[1] for u, d in ps)
+        holder = None; press = None
+        if b and b['h'] < 1.2:
+            near = sorted((math.hypot(u - b['X'], d - b['Y']), tm) for _, tm, u, d, _ in pl)
+            if near and near[0][0] <= ae.POSSESS_M:
+                holder = near[0][1]
+            if greens:
+                press = min(math.hypot(u - b['X'], d - b['Y']) for u, d in greens)
+        poss[holder or 'none'] += 1
+        A['series'].append(dict(t=f['t'], red_box=in_box(reds), green_box=in_box(greens),
+                                line=min((d for _, d in greens), default=None), ball_d=b['Y'] if b else None,
+                                press=press, holder=holder,
+                                g_width=(max(u for u, _ in greens) - min(u for u, _ in greens)) if len(greens) > 2 else None,
+                                g_depth=(max(d for _, d in greens) - min(d for _, d in greens)) if len(greens) > 2 else None))
+    A['unseen'] = ~seen
+    n = max(sum(poss.values()), 1)
+    A['poss'] = {k: v / n for k, v in poss.items()}
+    shot = next((e for e in ev if e['name'] == 'בעיטה'), None)
+    A['shot'] = shot
+    if shot:
+        s = min(A['series'], key=lambda r: abs(r['t'] - shot['t']))
+        A['at_shot'] = s
+    rows = ball.rows
+    air = sum(r['h'] > AIR_M for r in rows) / len(rows)
+    A['air'] = air
+    zones = make_zones_B()
+    A['ball_in_zone'] = sum(bool(zone_of(r['X'], r['Y'], zones)) for r in rows) / len(rows)
+    A['ball_in_box'] = sum(abs(r['X']) <= BOX[0] and 0 <= r['Y'] <= BOX[1] for r in rows) / len(rows)
+    A['types'] = {}
+    for e in ev:
+        if e['kind'] == 'touch':
+            A['types'][e['name']] = A['types'].get(e['name'], 0) + 1
+    gw = [r['g_width'] for r in A['series'] if r['g_width']]; gd = [r['g_depth'] for r in A['series'] if r['g_depth']]
+    A['g_width'], A['g_depth'] = (float(np.median(gw)) if gw else None), (float(np.median(gd)) if gd else None)
+    lines_ = [r['line'] for r in A['series'] if r['line'] is not None]
+    A['line_avg'] = float(np.mean(lines_)) if lines_ else None
+    return A
+
+
+def make_zones_B():
+    from assist_zone_events import make_zones
+    return make_zones('B')
+
+
+def page_heat(bg, A, f):
+    img = dim(bg, 0.22, 14)
+    W = img.shape[1]
+    pitches = [Pitch(185 + k * 680, 180, 9.5) for k in range(3)]
+    data = [(A['red'], RED, 'אדום', 'איפה השחקנים האדומים היו'), (A['green'], GREEN, 'ירוק', 'איפה השחקנים הירוקים היו'),
+            (A['ball'], ORANGE, 'הכדור', 'איפה הכדור היה, על הדשא')]
+    g = ease(f / 0.2)
+    for k, (P, (pts, col, name, sub)) in enumerate(zip(pitches[::-1], data)):
+        gk = ease((f - 0.08 * k) / 0.25)
+        if gk <= 0:
+            continue
+        sub_img = img.copy()
+        P.grass(sub_img); P.heat(sub_img, pts, col, A['unseen']); P.lines(sub_img, make_zones_B())
+        m = np.zeros(img.shape[:2], np.float32); m[P.oy:P.oy + P.ph, P.ox:P.ox + P.pw] = gk
+        img = (img * (1 - m[..., None]) + sub_img * m[..., None]).astype(np.uint8)
+    ui = UI(img); a = int(255 * g)
+    ui.text('מפות חום של המהלך', (W - 150, 70), 60, WHITE, True, 'rm', a)
+    ui.text('13 שניות, 10 מדידות בשנייה. רק מה שהמצלמה ראתה: השטח המקווקו לא נראה אף פעם', (W - 150, 135), 28,
+            (190, 194, 200), False, 'rm', a)
+    for k, (P, (pts, col, name, sub)) in enumerate(zip(pitches[::-1], data)):
+        cx = P.ox + P.pw // 2
+        ui.card((P.ox, P.oy + P.ph + 20, P.ox + P.pw, P.oy + P.ph + 120), fill=(26, 30, 38, int(230 * g)), r=16)
+        ui.d.ellipse((P.ox + P.pw - 46, P.oy + P.ph + 42, P.ox + P.pw - 18, P.oy + P.ph + 70), fill=(*col, a))
+        ui.text(name, (P.ox + P.pw - 60, P.oy + P.ph + 56), 34, WHITE, True, 'rm', a)
+        ui.text(sub, (P.ox + P.pw - 18, P.oy + P.ph + 98), 22, (190, 194, 200), False, 'rm', a)
+    # side notes: share of time in key areas
+    x2 = 150 + 3 * 680 + 560; x1 = x2 - 520
+    if W > x2:
+        pass
+    tot = lambda pts, fn: (100 * sum(fn(u, d) for u, d in pts) / max(len(pts), 1))
+    zones = make_zones_B()
+    inz = lambda u, d: bool(zone_of(u, d, zones)); inb = lambda u, d: abs(u) <= BOX[0] and 0 <= d <= BOX[1]
+    xs = 2240; ys = 200
+    ui.card((xs, ys, W - 60, ys + 560), fill=(26, 30, 38, int(235 * g)), r=18)
+    ui.text('זמן בשטחים החשובים', (W - 84, ys + 40), 28, GOLD, True, 'rm', a)
+    ui.text('אחוז מזמן השחקנים שנראו', (W - 84, ys + 78), 20, (175, 180, 188), False, 'rm', a)
+    for k, (lab, fn) in enumerate([('ברחבה', inb), ('באזורי Assist', inz)]):
+        y = ys + 150 + k * 190
+        ui.text(lab, (W - 84, y), 26, WHITE, True, 'rm', a)
+        for j, (tm, col) in enumerate([('red', RED), ('green', GREEN)]):
+            v = tot(A[tm], fn); yy = y + 50 + j * 50
+            ui.d.rounded_rectangle((xs + 30, yy - 12, W - 160, yy + 12), 12, fill=(50, 56, 66, a))
+            w = int((W - 190 - xs) * v / 100 * ease((f - 0.2) / 0.4))
+            ui.d.rounded_rectangle((W - 160 - w, yy - 12, W - 160, yy + 12), 12, fill=(*col, a))
+            ui.text(f'{v:.0f}%', (W - 84, yy), 24, col, True, 'rm', a)
+    return ui.done()
+
+
+def chart(ui, box, series, t0, t1, ymax, title, ev=None, a=255, f=1.0, ylab=''):
+    """Line chart on a card: series = [(points [(t, v)], colour, label)]."""
+    x0, y0, x1, y1 = box
+    ui.card(box, fill=(26, 30, 38, int(235 * a / 255)), r=18)
+    ui.text(title, (x1 - 24, y0 + 36), 26, WHITE, True, 'rm', a)
+    gx0, gx1, gy0, gy1 = x0 + 70, x1 - 30, y0 + 90, y1 - 40
+    X = lambda t: gx0 + (gx1 - gx0) * (t - t0) / (t1 - t0)
+    Y = lambda v: gy1 - (gy1 - gy0) * min(v, ymax) / ymax
+    for k in range(0, int(ymax) + 1, max(1, int(ymax) // 4)):
+        ui.d.line((gx0, Y(k), gx1, Y(k)), fill=(60, 66, 76, a), width=1)
+        ui.text(str(k), (gx0 - 12, Y(k)), 18, (150, 154, 160), False, 'rm', a)
+    if ylab:
+        ui.text(ylab, (gx0 - 12, gy0 - 30), 18, (150, 154, 160), False, 'lm', a)
+    for e in ev or []:
+        ui.d.line((X(e['t']), gy0, X(e['t']), gy1), fill=(90, 96, 106, a), width=1)
+        ui.text(str(e['n']), (X(e['t']), gy1 + 18), 16, (170, 174, 180), True, 'mm', a)
+    tl = t0 + (t1 - t0) * ease(f)
+    for k, (pts, col, lab) in enumerate(series):
+        pts = [(X(t), Y(v)) for t, v in pts if v is not None and t <= tl]
+        if len(pts) > 1:
+            ui.d.line(pts, fill=(*col, a), width=4)
+        ui.d.ellipse((x0 + 30 + k * 190, y0 + 28, x0 + 46 + k * 190, y0 + 44), fill=(*col, a))
+        ui.text(lab, (x0 + 54 + k * 190, y0 + 36), 20, WHITE, False, 'lm', a)
+
+
+def page_analyst(bg, A, ev, ball, mm_shot, f):
+    img = dim(bg, 0.2, 14); W = img.shape[1]
+    g = ease(f / 0.2); a = int(255 * g)
+    # the moment of the shot (mini-map pitch cut out of the panel picture)
+    if mm_shot is not None:
+        crop = mm_shot[110:930, 20:560]
+        y0, x0 = 190, W - 60 - crop.shape[1]
+        gk = ease((f - 0.1) / 0.3)
+        img[y0:y0 + crop.shape[0], x0:x0 + crop.shape[1]] = (img[y0:y0 + crop.shape[0], x0:x0 + crop.shape[1]] * (1 - gk) +
+                                                             crop * gk).astype(np.uint8)
+    ui = UI(img)
+    ui.text('ניתוח המהלך', (W - 60, 70), 60, WHITE, True, 'rm', a)
+    ui.text('מה שאנליסט בודק אחרי ההתקפה', (W - 60, 132), 28, (190, 194, 200), False, 'rm', a)
+    if mm_shot is not None:
+        ui.card((W - 600, 1020 - 70, W - 60, 1020), fill=(*ORANGE, a), r=20)
+        ui.text(f'רגע הבעיטה, {fmt(A["shot"]["t"])}', (W - 90, 985), 26, INK, True, 'rm', a)
+    s = A['series']; t0, t1 = ball.rows[0]['t'], ball.rows[-1]['t']
+    L, R = 60, W - 660
+    # KPI tiles
+    sh = A.get('at_shot') or {}
+    tiles = [(f'{100 * A["poss"]["red"]:.0f}%', 'החזקה של האדומים', RED),
+             (f'{100 * A["poss"]["green"]:.0f}%', 'החזקה של הירוקים', GREEN),
+             (f'{100 * A["air"]:.0f}%', 'מהזמן הכדור באוויר', ORANGE),
+             (f'{sh.get("press") or 0:.1f} מ׳'.replace('מ׳', 'מטר'), 'הירוק הקרוב לכדור, בבעיטה', GOLD),
+             (f'{sh.get("red_box", 0)} מול {sh.get("green_box", 0)}', 'אדום מול ירוק ברחבה, בבעיטה', WHITE),
+             (f'{A["line_avg"]:.0f} מטר' if A['line_avg'] else '-', 'גובה ממוצע של קו ההגנה', GREEN)]
+    tw = (R - L - 5 * 20) // 6
+    for k, (val, lab, col) in enumerate(tiles):
+        gk = ease((f - 0.05 * k) / 0.25); x2 = R - k * (tw + 20); x1 = x2 - tw
+        ui.card((x1, 190, x2, 350), fill=(26, 30, 38, int(235 * gk)), r=18)
+        ui.d.rounded_rectangle((x1, 190, x2, 197), 3, fill=(*col, int(255 * gk)))
+        ui.text(val, ((x1 + x2) // 2, 262), 50, col, True, 'mm', int(255 * gk))
+        ui.text(lab, ((x1 + x2) // 2, 322), 20, (200, 204, 210), False, 'mm', int(255 * gk))
+    # charts
+    cw = (R - L - 20) // 2
+    chart(ui, (R - cw, 375, R, 680), [([(r['t'], r['red_box']) for r in s], RED, 'אדום'),
+                                      ([(r['t'], r['green_box']) for r in s], GREEN, 'ירוק')],
+          t0, t1, 8, 'שחקנים ברחבה לאורך המהלך', ev, a, (f - 0.15) / 0.5)
+    chart(ui, (L, 375, L + cw, 680), [([(r['t'], r['line']) for r in s], GREEN, 'קו ההגנה'),
+                                      ([(r['t'], r['ball_d']) for r in s], ORANGE, 'הכדור')],
+          t0, t1, 40, 'מרחק מקו השער: קו ההגנה הירוק מול הכדור', ev, a, (f - 0.2) / 0.5, 'מטר')
+    chart(ui, (R - cw, 700, R, 1020), [([(r['t'], r['press']) for r in s], GOLD, 'הירוק הקרוב')],
+          t0, t1, 12, 'לחץ על הכדור: המרחק של הירוק הקרוב ביותר', ev, a, (f - 0.25) / 0.5, 'מטר')
+    # touch types
+    box = (L, 700, L + cw, 1020)
+    ui.card(box, fill=(26, 30, 38, int(235 * g)), r=18)
+    ui.text('סוגי הנגיעות', (box[2] - 24, box[1] + 36), 26, WHITE, True, 'rm', a)
+    types = sorted(A['types'].items(), key=lambda kv: -kv[1]); mx = max(v for _, v in types)
+    for k, (name, v) in enumerate(types):
+        y = box[1] + 90 + k * 40; gk = ease((f - 0.3 - 0.05 * k) / 0.3)
+        ui.text(name, (box[2] - 24, y), 22, WHITE, False, 'rm', a)
+        w = int((box[2] - box[0] - 300) * v / mx * gk)
+        ui.d.rounded_rectangle((box[2] - 200 - w, y - 12, box[2] - 200, y + 12), 8, fill=(*GOLD, a))
+        ui.text(str(v), (box[2] - 210 - w, y), 22, GOLD, True, 'rm', a)
+    if A['g_width']:
+        ui.text(f'צורת ההגנה הירוקה (חציון): רוחב {A["g_width"]:.0f} מטר, עומק {A["g_depth"]:.0f} מטר  ·  '
+                f'הכדור ברחבה {100 * A["ball_in_box"]:.0f}% מהזמן, באזורי Assist {100 * A["ball_in_zone"]:.0f}%',
+                (R, 160), 22, (190, 194, 200), False, 'rm', a)
+    return ui.done()
+
+
 # ------------------------------------------------------------------ render
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -548,10 +809,19 @@ def main():
                             '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-'], capture_output=True)
         return np.frombuffer(r.stdout, np.uint8).reshape(720, 1280, 3).copy()
 
+    A = analyse(tr, ball, ev, t_start, t_end)
+    shot = A['shot']
+    mm_shot = mm.draw(state(tr, ball, ev, shot['t']), shot['t']) if shot else None
+    print('possession', A['poss'], 'air', round(A['air'], 2), 'at shot', A.get('at_shot'))
+
     if a.still is not None:
-        if a.still < 0:
+        if 2e4 <= a.still < 3e4:
+            out = page_heat(compose(read(t_end - 0.05), t_end - 0.05), A, 0.95)
+        elif a.still >= 3e4:
+            out = page_analyst(compose(read(t_end - 0.05), t_end - 0.05), A, ev, ball, mm_shot, 0.95)
+        elif a.still < 0:
             out = intro(compose(read(t_start), t_start), 0.5)
-        elif a.still > 1e4:
+        elif a.still >= 1e4:
             out = outro(compose(read(t_end - 0.05), t_end - 0.05), 0.9, ev, ball)
         else:
             out = compose(read(a.still), a.still)
@@ -584,6 +854,11 @@ def main():
     n_out = int(OUTRO_S * FPS)
     for i in range(n_out):
         put(outro(last.copy(), i / n_out, ev, ball))
+    for secs, page in ((HEAT_S, lambda f: page_heat(last.copy(), A, f)),
+                       (ANALYST_S, lambda f: page_analyst(last.copy(), A, ev, ball, mm_shot, f))):
+        n = int(secs * FPS)
+        for i in range(n):
+            put(page(i / n))
     wr.stdin.close(); wr.wait()
     print(a.out, len(frames), 'video frames')
 
