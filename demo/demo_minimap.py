@@ -899,10 +899,8 @@ def page_heat(bg, A, f):
 QA_S = 11.0
 
 
-def page_qa(bg, A, ev, ball, f):
-    """The questions the video answers, answered in words."""
-    img = dim(bg, 0.14, 16); W = img.shape[1]
-    g = ease(f / 0.15); a = int(255 * g)
+def qa_items(A, ev, ball):
+    """The questions the video answers, each with an answer in words, from the numbers."""
     zones = make_zones_B(); rows = ball.rows
     seq = []
     for r in rows:
@@ -942,6 +940,14 @@ def page_qa(bg, A, ev, ball, f):
           ('מה אפשר ללמוד מזה?',
            'ההגנה הצליחה להציף את הרחבה, אבל השאירה את אזור ה-Assist פתוח למסירה. לתוקפים חסרו שחקנים ברחבה'
            if gb > rb + 1 and seq else 'שווה לבדוק את המהלך מול מהלכים דומים באותו משחק')]
+    return qa
+
+
+def page_qa(bg, A, ev, ball, f):
+    """The questions the video answers, answered in words."""
+    img = dim(bg, 0.14, 16); W = img.shape[1]
+    g = ease(f / 0.15); a = int(255 * g)
+    qa = qa_items(A, ev, ball)
     ui = UI(img)
     ui.text('מה הסרטון מראה לנו', (W - 80, 80), 64, WHITE, True, 'rm', a)
     ui.text('השאלות שאנליסט שואל, והתשובות שעולות מהנתונים', (W - 80, 146), 28, (200, 206, 214), False, 'rm', a)
