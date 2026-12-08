@@ -19,7 +19,7 @@ import cv2, numpy as np
 import analyze_events as ae
 from assist_zone_events import fmt_t
 from review_stage import draw_frame, put
-from ball_truth import load_truth, load_heights
+from ball_truth import load_truth, load_heights, load_net_anchors
 
 KEEP = ('shot', 'cross', 'pass into box', 'pass')      # 'kick' (no clear result) and 'dribble' are left out
 PRE_S, POST_S = 3.0, 1.5
@@ -55,10 +55,12 @@ def main():
     ap.add_argument('--index-only', action='store_true')
     ap.add_argument('--team', choices=('red', 'green'), help='only plays where this team attacks')
     ap.add_argument('--no-truth', action='store_true', help='do not anchor the ball on the human labels')
+    ap.add_argument('--ballnet', nargs='*', help='ball network csv files (ballnet/predict.py): confident points anchor the ball')
+    ap.add_argument('--ballnet-thr', type=float, default=0.9)
     a = ap.parse_args()
     base = 'assist_zone_actions' if not a.team else os.path.basename(os.path.normpath(a.out))
     truth = {} if a.no_truth else load_truth()
-    ae.ANCHORS = truth or None
+    ae.ANCHORS = (load_net_anchors(a.ballnet, a.ballnet_thr, truth) if a.ballnet else truth) or None
     ae.HEIGHTS = {} if a.no_truth else load_heights()
     tkeys = sorted(truth)
     os.makedirs(a.out, exist_ok=True)

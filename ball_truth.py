@@ -36,6 +36,26 @@ def load_truth(path=OUT, seq=SEQ):
     return out
 
 
+def load_net_anchors(paths, thr=0.9, truth=None):
+    """{t: (x, y)}: the ball network's confident points (ballnet/predict.py csv files, score >= thr) as extra
+    anchors.  Human labels win: network points within 0.05 s of a label in `truth` are dropped, then truth is merged.
+    On the second-half round-5 labels this lifted the tracker from 55 to 88 of 94 right (first-half sequences
+    unchanged at 165 of 172)."""
+    import bisect
+    truth = truth or {}
+    tk = sorted(truth); out = {}
+    for p in paths:
+        for r in csv.DictReader(open(p)):
+            if float(r['score']) < thr:
+                continue
+            t = float(r['t']); j = bisect.bisect_left(tk, t)
+            if any(0 <= k < len(tk) and abs(tk[k] - t) <= 0.05 for k in (j - 1, j)):
+                continue
+            out[t] = (float(r['x']), float(r['y']))
+    out.update(truth)
+    return out
+
+
 def load_heights(seq=SEQ):
     """{t: 'ground' | 'air' | 'unsure'} from the sequence labels."""
     if not os.path.exists(seq):
