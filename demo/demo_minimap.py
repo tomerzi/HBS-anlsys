@@ -15,7 +15,7 @@ Players, teams and the camera: results/full_match/detections_ballA_fixed.pkl.gz 
 
   python demo_minimap.py --out demo/attack.mp4 [--slow 2] [--still 936.5 --out pic.jpg]
 """
-import argparse, bisect, csv, math, os, subprocess, sys
+import argparse, bisect, csv, math, os, pickle, subprocess, sys
 
 import cv2, numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -24,18 +24,23 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 import analyze_events as ae
 import draw_assist_clips as dac
+import players_track as ptk
 from assist_zone_events import project, zone_of, zone_outline
 
 RAW = os.path.join(ROOT, 'claude_runpod/ball_physics_videos/physics2_attack_high_shot_0h15m25s_raw.mp4')
 LABELS = os.path.join(ROOT, 'claude_runpod/ball_physics_videos/physics2_attack_high_shot_0h15m25s_labels.csv')
 FIT = os.path.join(ROOT, 'claude_runpod/physics/out/seg2_fit.csv')
 DET = os.path.join(ROOT, 'results/full_match/detections_ballA_fixed.pkl.gz')
+YOLO_DETS = os.path.join(ROOT, 'demo', 'clip_person_dets.pkl')        # YOLO persons, every frame of RAW
+PLAYERS = os.path.join(ROOT, 'demo', 'clip_players_every_frame.pkl')  # cache of players_track.build
+PER, T_START = None, None
 FPS = 30000 / 1001
 VW, VH, PW = 1920, 1080, 900
 R_BALL, AIR_M, BAR = 0.11, 0.5, 2.44
 INTRO_S, OUTRO_S = 2.0, 4.0
-FONT_R = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
-FONT_B = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+FONT_DIR = os.path.join(ROOT, 'demo', 'fonts')         # Rubik (SIL Open Font License), Hebrew + Latin
+FONT_W = {False: 'Rubik-500.ttf', True: 'Rubik-700.ttf', 'x': 'Rubik-800.ttf'}
+FONT_SCALE = 1.14
 
 # RGB for PIL, BGR for OpenCV: bgr(c).  One colour = one meaning, everywhere (video, map, pages):
 #   red / green = the two teams, amber = the ball, cyan = the assist zones, white = the player on the ball.
@@ -63,7 +68,9 @@ _fonts = {}
 def font(size, bold=False):
     k = (size, bold)
     if k not in _fonts:
-        _fonts[k] = ImageFont.truetype(FONT_B if bold else FONT_R, size, layout_engine=ImageFont.Layout.RAQM)
+        w = 'x' if (bold and size >= 40) else bool(bold)
+        _fonts[k] = ImageFont.truetype(os.path.join(FONT_DIR, FONT_W[w]), int(round(size * FONT_SCALE)),
+                                       layout_engine=ImageFont.Layout.RAQM)
     return _fonts[k]
 
 
@@ -181,6 +188,11 @@ def state(tr, ball, ev, t):
     st = dac.state_at(tr, t)
     if st is None:
         return None
+    if PER is not None:                                     # players on every frame (players_track.py)
+        k = int(round((t - T_START) * FPS))
+        if 0 <= k < len(PER):
+            st['players'] = ptk.place(PER[k], st['W2I'])
+            st['filled'] = {p[0] for p in PER[k] if not p[6]}
     b = ball.at(t); st['b'] = b
     holder = None
     if b and b['h'] < 1.2:
@@ -189,6 +201,11 @@ def state(tr, ball, ev, t):
             holder = min(near)[1]
     st['holder'] = holder
     st['inside'] = {z for z in (zone_of(u, d, st['zones']) for _, tm, u, d, _ in st['players'] if tm != 'other') if z}
+    bz = zone_of(b['X'], b['Y'], st['zones']) if b else None      # ball in a zone: show that zone only
+    st['ball_zone'] = bz
+    st['zones_show'] = {bz: st['zones'][bz]} if bz else st['zones']
+    if bz:
+        st['inside'] = {bz}
     st['trail'] = ball.trail(t, 1.2)
     greens = [d for _, tm, u, d, _ in st['players'] if tm == 'green' and abs(u) < 34]
     st['last_def'] = min(greens) if greens else None
@@ -265,23 +282,33 @@ def draw_video(img, st, t, ev, t0, t1):
     if st:
         # assist zones: cyan, brighter when a player stands in one
         ov = img.copy()
-        polys = {z: zone_poly(st['W2I'], z, st['zones']) for z in st['zones']}
+        polys = {z: zone_poly(st['W2I'], z, st['zones']) for z in st['zones_show']}
         for z, p in polys.items():
             if p is not None:
                 cv2.fillPoly(ov, [p], bgr(ZONE))
-        blend(img, ov, 0.12)
+        blend(img, ov, 0.26 if st.get('ball_zone') else 0.12)
         for z, p in polys.items():
             if p is not None:
                 on = z in st['inside']
                 cv2.polylines(img, [p], True, bgr(ZONE), 5 if on else 2, cv2.LINE_AA)
         # players: a ring on the grass under the feet, in the team colour
         pulse = 0.5 + 0.5 * math.sin(t * 9)
-        for tid, tm, u, d, box in sorted(st['players'], key=lambda p: p[4][3]):
+        pl = sorted(st['players'], key=lambda p: p[4][3])
+        sh = img.copy()
+        for tid, tm, u, d, box in pl:
+            x1, y1, x2, y2 = map(int, box); w = max(18, int((x2 - x1) * 0.75))
+            if tid not in st.get('filled', ()):
+                cv2.ellipse(sh, ((x1 + x2) // 2, y2), (w, max(7, int(w * 0.32))), 0, 0, 360, bgr(TEAM[tm]), -1, cv2.LINE_AA)
+        blend(img, sh, 0.30)
+        for tid, tm, u, d, box in pl:
             x1, y1, x2, y2 = map(int, box)
             cx, w = (x1 + x2) // 2, max(18, int((x2 - x1) * 0.75))
             ax = (w, max(7, int(w * 0.32)))
-            sh = img.copy(); cv2.ellipse(sh, (cx, y2), ax, 0, 0, 360, bgr(TEAM[tm]), -1, cv2.LINE_AA); blend(img, sh, 0.30)
-            cv2.ellipse(img, (cx, y2), ax, 0, 0, 360, bgr(TEAM[tm]), 4, cv2.LINE_AA)
+            if tid in st.get('filled', ()):
+                for a0 in range(0, 360, 30):
+                    cv2.ellipse(img, (cx, y2), ax, 0, a0, a0 + 18, bgr(TEAM[tm]), 3, cv2.LINE_AA)
+            else:
+                cv2.ellipse(img, (cx, y2), ax, 0, 0, 360, bgr(TEAM[tm]), 4, cv2.LINE_AA)
             if tid == st['holder']:
                 m = int(8 + 6 * pulse)
                 cv2.ellipse(img, (cx, y2), (ax[0] + m, ax[1] + m // 2), 0, 0, 360, bgr(WHITE), 3, cv2.LINE_AA)
@@ -316,12 +343,14 @@ def draw_video(img, st, t, ev, t0, t1):
     ui.text('התקפה בדקה 15  ·  אזור ה-Assist של שער B', (VW - 210, 39), 32, WHITE, True, 'rm')
     ui.text(fmt(t), (28, 39), 34, WHITE, True, 'lm')
     ui.text('זמן במשחק', (250, 39), 20, MUTED, False, 'lm')
-    pill(ui, (410, 39), '≈ ' + EST, 19, EST_C, EST_BG, 'lm', (14, 7), outline=(*EST_C, 200))
+    pill(ui, (410, 39), EST, 19, EST_C, EST_BG, 'lm', (14, 7), outline=(*EST_C, 200))
+    if st and st.get('ball_zone'):
+        pill(ui, (28, 122), 'הכדור באזור ה-Assist', 26, INK, ZONE, 'lm', (18, 9))
     if st and st['b']:
         b = st['b']; c = (int(b['x']), int(b['y']))
         pill(ui, (c[0], c[1] - 84), 'הכדור', 22, INK, BALL)
         if b['h'] > AIR_M:
-            pill(ui, (c[0] + 46, c[1]), f'≈ {b["h"]:.1f} מטר באוויר', 24, INK, BALL, 'lm')
+            pill(ui, (c[0] + 46, c[1]), f'כ-{b["h"]:.1f} מטר באוויר', 24, INK, BALL, 'lm')
         # live HUD, bottom left
         x0, y0 = 28, VH - 290
         ui.card((x0, y0, x0 + 620, y0 + 182), fill=(12, 15, 21, 228))
@@ -337,7 +366,7 @@ def draw_video(img, st, t, ev, t0, t1):
         f = min(b['v'] / 90.0, 1.0)
         ui.d.rounded_rectangle((x0 + 28, y0 + 162, x0 + 596, y0 + 167), 2, fill=(54, 60, 70, 255))
         ui.d.rounded_rectangle((x0 + 596 - int(568 * f), y0 + 162, x0 + 596, y0 + 167), 2, fill=(*BALL, 255))
-        ui.text('≈ ערכים משוערים', (x0 + 28, y0 + 26), 17, MUTED, False, 'lm')
+        ui.text('ערכים משוערים', (x0 + 28, y0 + 26), 17, MUTED, False, 'lm')
     # touch pop-up (slides in from the right, holds, fades)
     cur = [e for e in ev if e['t'] <= t < e['t'] + 2.4]
     if cur:
@@ -501,9 +530,9 @@ class MiniMap:
         P = self.P; img = self.base.copy()
         if st is None:
             return img
-        P.zones(img, st['zones'], st['inside'])
+        P.zones(img, st['zones_show'], st['inside'])
         un = P.unseen_mask(st['W2I']); P.unseen(img, un)
-        P.lines(img); P.zone_edges(img, st['zones'], st['inside'])
+        P.lines(img); P.zone_edges(img, st['zones_show'], st['inside'])
         # last defender line (deepest green outfield player)
         if st['last_def'] is not None:
             dashed(img, P.px(U1 - 1, st['last_def']), P.px(U0 + 1, st['last_def']), GREEN, 2, 14, 10)
@@ -551,7 +580,7 @@ class MiniMap:
         if b:
             ball_icon(ui, c, 13)
             if b['h'] > AIR_M:
-                pill(ui, (c[0] + 22, c[1]), f'≈ {b["h"]:.1f} מטר', 17, INK, BALL, 'lm', (10, 5))
+                pill(ui, (c[0] + 22, c[1]), f'כ-{b["h"]:.1f} מטר', 17, INK, BALL, 'lm', (10, 5))
         if st['last_def'] is not None:
             a = P.px(U1 - 1, st['last_def'])
             pill(ui, (a[0] + 4, a[1]), 'קו ההגנה', 15, INK, GREEN, 'lm', (9, 4))
@@ -559,7 +588,7 @@ class MiniMap:
         # header
         ui.text('מבט מלמעלה', (PW - 32, 44), 40, WHITE, True, 'rm')
         ui.text('השער למעלה, ההתקפה עולה אליו  ·  מקווקו: לא נראה במצלמה', (PW - 32, 90), 20, MUTED, False, 'rm')
-        pill(ui, (32, 60), '≈ מיקומים משוערים', 18, EST_C, EST_BG, 'lm', (12, 6), outline=(*EST_C, 200))
+        pill(ui, (32, 60), 'מיקומים משוערים', 18, EST_C, EST_BG, 'lm', (12, 6), outline=(*EST_C, 200))
         self.bottom(ui, st, t)
         return ui.done()
 
@@ -644,7 +673,7 @@ def intro(img, f):
         x = W // 2 + 450 - k * 300
         ui.card((x - 130, 620, x + 130, 672), fill=(30, 36, 46, int(a * 0.9)), r=26, outline=(*col, a), width=2)
         ui.text(lab, (x, 646), 24, col, True, 'mm', a)
-    ui.text('≈ כל המיקומים, הגבהים והמהירויות הם ' + EST, (W // 2, 740), 26, EST_C, False, 'mm', a)
+    ui.text('כל המיקומים, הגבהים והמהירויות הם ' + EST, (W // 2, 740), 26, EST_C, False, 'mm', a)
     return ui.done()
 
 
@@ -673,7 +702,7 @@ def outro(img, f, ev, ball):
         ui.text('והסיום: הכדור חוצה את קו השער בגובה המשקוף, כ-2.4 מטר', (W // 2, 645), 34, INK, True,
                 'mm', int(255 * g))
     g = ease((f - 0.5) / 0.25)
-    ui.text('≈ כל המספרים הם ' + EST, (W // 2, 770), 28, EST_C, False, 'mm', int(255 * g))
+    ui.text('כל המספרים הם ' + EST, (W // 2, 770), 28, EST_C, False, 'mm', int(255 * g))
     ui.text('הכדור: תיוג ידני ופיזיקה  ·  השחקנים: זיהוי אוטומטי  ·  HBS-anlsys', (W // 2, 825), 24, (190, 194, 200), False,
             'mm', int(255 * g))
     return ui.done()
@@ -776,7 +805,7 @@ def page_heat(bg, A, f):
     ui = UI(img); a = int(255 * g)
     ui.text('מפות חום של המהלך', (W - 60, 72), 60, WHITE, True, 'rm', a)
     ui.text('13 שניות, 10 מדידות בשנייה. השער למעלה, ההתקפה עולה אליו', (W - 60, 138), 28, (190, 194, 200), False, 'rm', a)
-    pill(ui, (60, 105), '≈ ' + EST, 22, EST_C, EST_BG, 'lm', (16, 8), alpha=a, outline=(*EST_C, a))
+    pill(ui, (60, 105), EST, 22, EST_C, EST_BG, 'lm', (16, 8), alpha=a, outline=(*EST_C, a))
     for k, (P, (pts, col, name, sub, key)) in enumerate(zip(pitches, data)):
         y0 = P.oy + P.ph + 24
         ui.card((P.ox - 8, y0, P.ox + P.pw + 8, y0 + 104), fill=(22, 27, 36, int(235 * g)), r=16)
@@ -904,7 +933,7 @@ def page_analyst(bg, A, ev, ball, mm_shot, f, P=None):
         ui.text(f'צורת ההגנה הירוקה, חציון: רוחב {A["g_width"]:.0f} מטר, עומק {A["g_depth"]:.0f} מטר  ·  '
                 f'הכדור ברחבה {100 * A["ball_in_box"]:.0f}% מהזמן, באזורי Assist {100 * A["ball_in_zone"]:.0f}%',
                 (R, 160), 22, (190, 194, 200), False, 'rm', a)
-    ui.text('≈ כל הערכים הם ' + EST + ': המיקומים, הגבהים והמהירויות משוחזרים ממנה', (L, VH - 30), 21, EST_C, False, 'lm', a)
+    ui.text('כל הערכים הם ' + EST + ': המיקומים, הגבהים והמהירויות משוחזרים ממנה', (L, VH - 30), 21, EST_C, False, 'lm', a)
     return ui.done()
 
 
@@ -924,6 +953,22 @@ def main():
     for e in ev:
         print(f"  {e['n']:2d} {fmt(e['t'])}  {e['name']:16s} {e['team'] or '-':5s} {e['v']:4.0f} km/h  h={e['h']:.2f}")
     t_start = ball.ts[0]; t_end = ball.ts[-1]
+    global PER, T_START
+    T_START = t_start
+    if os.path.exists(YOLO_DETS):
+        if os.path.exists(PLAYERS):
+            PER = pickle.load(open(PLAYERS, 'rb'))
+        else:
+            per, tracks = ptk.build(RAW, pickle.load(open(YOLO_DETS, 'rb')), t_start, FPS, lambda tt: dac.state_at(tr, tt))
+            PER = per; pickle.dump(per, open(PLAYERS, 'wb'))
+            print('players: tracks', len(tracks), 'per frame', np.mean([len(p) for p in per]))
+
+    class Frames:                                           # the analyst pages use the same players, 10 a second
+        fr = []
+    for k in range(0, len(PER or []), 3):
+        tt = t_start + k / FPS; s0 = dac.state_at(tr, tt)
+        if s0:
+            Frames.fr.append(dict(t=tt, W2I=s0['W2I'], players=ptk.place(PER[k], s0['W2I'])))
     mm = MiniMap('B', ball, ev)
     size = (int(round((VW + PW) * a.height / VH / 2)) * 2, a.height)
 
@@ -938,7 +983,7 @@ def main():
                             '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-'], capture_output=True)
         return np.frombuffer(r.stdout, np.uint8).reshape(720, 1280, 3).copy()
 
-    A = analyse(tr, ball, ev, t_start, t_end)
+    A = analyse(Frames if Frames.fr else tr, ball, ev, t_start, t_end)
     shot = A['shot']
     mm_shot = mm.draw(state(tr, ball, ev, shot['t']), shot['t']) if shot else None
     print('possession', A['poss'], 'air', round(A['air'], 2), 'at shot', A.get('at_shot'))
