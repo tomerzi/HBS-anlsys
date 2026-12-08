@@ -14,7 +14,7 @@ for a, b in ((90, 2910), (3690, 6850)):
     s = a
     while s < b:
         e = min(s + 300, b)
-        res = predict(V[0], W, s, e - 0.01, 1, bs=32, log=lambda *x, **k: None)
+        res = predict(V[0], W, s, e - 0.01, 1, bs=8, log=lambda *x, **k: None)
         with open(f'/kaggle/working/net/net_{s:05d}.csv', 'w', newline='') as fh:
             w = csv.writer(fh); w.writerow(['frame', 't', 'x', 'y', 'score'])
             w.writerows([f, round(t, 3), round(x, 1), round(y, 1), round(sc, 3)] for f, t, x, y, sc in res)
