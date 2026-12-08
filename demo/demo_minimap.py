@@ -318,23 +318,29 @@ def draw_video(img, st, t, ev, t0, t1):
         if b:
             pts = [(int(r['x']), int(r['y'])) for r in st['trail']]
             n = len(pts)
-            for k, (p, q) in enumerate(zip(pts, pts[1:])):          # comet tail in the ball colour
-                f = (k + 1) / max(n - 1, 1)
-                ov = img.copy(); cv2.line(ov, p, q, bgr(BALL), max(2, int(3 + 10 * f)), cv2.LINE_AA)
-                blend(img, ov, 0.25 + 0.6 * f)
             c = (int(b['x']), int(b['y'])); air = b['h'] > AIR_M
+            ov = img.copy()                                         # thin tapering tail, stopping short of the ball
+            for k, (p, q) in enumerate(zip(pts, pts[1:])):
+                f = (k + 1) / max(n - 1, 1)
+                if math.dist(q, c) < 22:
+                    if math.dist(p, c) < 22:
+                        continue
+                    v = np.subtract(q, p); L = max(np.hypot(*v), 1e-6)
+                    q = tuple(int(x) for x in np.add(p, v * max(0.0, (math.dist(p, c) - 22) / L)))
+                cv2.line(ov, p, q, bgr(BALL), max(1, int(1 + 4 * f)), cv2.LINE_AA)
+            blend(img, ov, 0.75)
             if air:
                 g = tuple(int(v) for v in to_img(st['W2I'], b['X'], b['Y']))
                 dashed(img, g, c, WHITE, 2, 10, 8)
                 sh = img.copy(); cv2.ellipse(sh, g, (22, 8), 0, 0, 360, (0, 0, 0), -1, cv2.LINE_AA); blend(img, sh, 0.65)
                 cv2.ellipse(img, g, (22, 8), 0, 0, 360, bgr(BALL), 2, cv2.LINE_AA)
-            glow(img, c, 20, BALL, 0.45)
-            cv2.circle(img, c, 28, (8, 10, 14), 10, cv2.LINE_AA)
-            cv2.circle(img, c, 28, bgr(BALL), 6, cv2.LINE_AA)
-            # pointer above the ball
-            tip = (c[0], c[1] - 40)
-            tri = np.array([tip, (tip[0] - 13, tip[1] - 20), (tip[0] + 13, tip[1] - 20)], np.int32)
-            cv2.fillPoly(img, [tri], bgr(BALL), cv2.LINE_AA)
+            # a light target: four arcs around the ball, open so the ball itself stays visible
+            pulse = 0.5 + 0.5 * math.sin(t * 6)
+            r = int(19 + 2 * pulse)
+            for a0 in (20, 110, 200, 290):
+                cv2.ellipse(img, c, (r, r), 0, a0, a0 + 50, (10, 12, 16), 6, cv2.LINE_AA)
+                cv2.ellipse(img, c, (r, r), 0, a0, a0 + 50, bgr(BALL), 3, cv2.LINE_AA)
+            ov = img.copy(); cv2.circle(ov, c, r + 9, bgr(BALL), 1, cv2.LINE_AA); blend(img, ov, 0.45)
     ui = UI(img)
     # top bar
     ui.card((0, 0, VW, 78), fill=(10, 12, 16, 238), r=0)
@@ -348,9 +354,13 @@ def draw_video(img, st, t, ev, t0, t1):
         pill(ui, (28, 122), 'הכדור באזור ה-Assist', 26, INK, ZONE, 'lm', (18, 9))
     if st and st['b']:
         b = st['b']; c = (int(b['x']), int(b['y']))
-        pill(ui, (c[0], c[1] - 84), 'הכדור', 22, INK, BALL)
+        lab = 1 - ease((t - T_START - 2.5) / 0.5) if T_START is not None else 1     # name it for the first seconds
+        if lab > 0:
+            al = int(255 * lab)
+            ui.d.line((c[0], c[1] - 30, c[0], c[1] - 52), fill=(*BALL, al), width=2)
+            pill(ui, (c[0], c[1] - 68), 'הכדור', 18, INK, BALL, pad=(12, 5), alpha=al)
         if b['h'] > AIR_M:
-            pill(ui, (c[0] + 46, c[1]), f'כ-{b["h"]:.1f} מטר באוויר', 24, INK, BALL, 'lm')
+            pill(ui, (c[0] + 36, c[1]), f'כ-{b["h"]:.1f} מטר באוויר', 20, INK, BALL, 'lm', (12, 5))
         # live HUD, bottom left
         x0, y0 = 28, VH - 290
         ui.card((x0, y0, x0 + 620, y0 + 182), fill=(12, 15, 21, 228))
