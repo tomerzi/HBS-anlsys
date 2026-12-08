@@ -23,8 +23,16 @@ from labels import load_labels
 from model import TrackNetLite, peak
 
 
-def run_frames(video, weights, frames, bs=8, log=print):
-    """{frame: (x, y, score)} for the given video frames (x, y in 1920x1080 px)."""
+def run_frames(video, weights, frames, bs=8, log=print, cache=None):
+    """{frame: (x, y, score)} for the given video frames (x, y in 1920x1080 px).
+    cache: csv frame,x,y,score - frames already in it are not run again, new ones are appended as they finish."""
+    done = {}
+    if cache and os.path.exists(cache):
+        done = {int(r['frame']): (float(r['x']), float(r['y']), float(r['score'])) for r in csv.DictReader(open(cache))}
+    frames = [f for f in frames if f not in done]
+    log(f'  {len(done)} frames from the cache, {len(frames)} to run', flush=True)
+    if cache and not os.path.exists(cache):
+        open(cache, 'w').write('frame,x,y,score\n')
     torch.set_num_threads(os.cpu_count() or 4)
     dev = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     model = TrackNetLite().to(dev); model.load_state_dict(torch.load(weights, map_location=dev)); model.eval()
@@ -40,6 +48,9 @@ def run_frames(video, weights, frames, bs=8, log=print):
             pk = peak(model(inp)).tolist()
         for (f, _), (x, y, s) in zip(batch, pk):
             out[f] = (x * D.SX, y * D.SY, s)
+        if cache:
+            with open(cache, 'a') as fh:
+                fh.writelines(f'{f},{out[f][0]:.1f},{out[f][1]:.1f},{out[f][2]:.4f}\n' for f, _ in batch)
         batch.clear()
 
     for n in need:
@@ -61,7 +72,7 @@ def run_frames(video, weights, frames, bs=8, log=print):
         for k in [k for k in buf if k < n - 8]:
             del buf[k]
     flush()
-    return out
+    return {**done, **out}
 
 
 def verdict(lab, pred, thr):
@@ -88,8 +99,8 @@ def main():
         labs = sorted(labs, key=lambda r: r['frame'])[:a.limit]
     frames = sorted({r['frame'] for r in labs})
     print(f'{len(labs)} labels on {len(frames)} frames')
-    pred = run_frames(a.video, a.weights, frames)
     os.makedirs(a.out, exist_ok=True)
+    pred = run_frames(a.video, a.weights, frames, cache=os.path.join(a.out, 'raw_pred.csv'))
     rows = []
     for r in sorted(labs, key=lambda r: (r['frame'], r['src'])):
         p = pred.get(r['frame'])
