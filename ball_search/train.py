@@ -106,7 +106,7 @@ def nearest(f):                                    # baseline 2: the candidate c
 
 def fit(X, y, w, frames, mode, say):
     """One classifier for one way of looking (mode = 'near' / 'far').  Trains on train, picks settings on valid."""
-    cols = C.cols(mode); want = mode == 'near'
+    cols = C.cols(mode); want = mode == 'near'                # 'far' and 'return' both learn from the frames without a last place
     pick = lambda sp: [f for f in frames if f['split'] == sp and f['ctx'] == want]
     rows = lambda fr: np.concatenate([np.arange(*f['rows']) for f in fr]) if fr else np.array([], int)
     tr = rows(pick('train')); best = None
@@ -139,19 +139,22 @@ def main():
     say('\nsettings picked on valid:')
     near, thr_near, Pn = fit(X, y, w, frames, 'near', say)
     far, thr_far, Pf = fit(X, y, w, frames, 'far', say)
+    ret, thr_ret, Pr = fit(X, y, w, frames, 'return', say)
     say('\nsingle decisions: share of frames where the answer equals the labeller\'s (the same candidate, or "not among them")')
     say(f"{'':52s}{'model':>14s}{'top confidence':>17s}{'nearest to last':>17s}")
-    for sp in ('valid', 'test'):
+    for sp in ('train', 'valid', 'test'):
         for name, sel, P, thr in (('NEAR: with the place a moment ago', lambda f: f['ctx'], Pn, thr_near),
                                   ('NEAR, hard frames (by hand or in the air)', lambda f: f['ctx'] and f['hard'], Pn, thr_near),
                                   ('FAR: search in the whole picture', lambda f: not f['ctx'], Pf, thr_far),
-                                  ('FAR, hard frames (by hand or in the air)', lambda f: not f['ctx'] and f['hard'], Pf, thr_far)):
+                                  ('FAR, hard frames (by hand or in the air)', lambda f: not f['ctx'] and f['hard'], Pf, thr_far),
+                                  ('RETURN: confidence only', lambda f: not f['ctx'], Pr, thr_ret),
+                                  ('RETURN, hard frames (by hand or in the air)', lambda f: not f['ctx'] and f['hard'], Pr, thr_ret)):
             fr = [f for f in frames if f['split'] == sp and sel(f)]
             if not fr:
                 continue
             a = score(fr, P, thr); b = score(fr, P, thr, top_conf); c = score(fr, P, thr, nearest)
-            say(f"  {sp:5s} {name:44s} {a[0]:4d}/{a[1]:<4d} {100 * a[0] / a[1]:5.1f}%        {100 * b[0] / b[1]:5.1f}%          {100 * c[0] / c[1]:5.1f}%")
-    joblib.dump(dict(near=near, far=far, thr_near=thr_near, thr_far=thr_far, features=C.FEATURES, cell=C.CELL, hit=C.HIT), os.path.join(C.HERE, 'model.joblib'))
+            say(f"  {sp:5s} {name:44s} {a[0]:4d}/{a[1]:<4d} {100 * a[0] / a[1]:5.1f}%        {100 * b[0] / b[1]:5.1f}%          {100 * c[0] / c[1]:5.1f}%" + ('   (seen in training)' if sp == 'train' else ''))
+    joblib.dump(dict(near=near, far=far, thr_near=thr_near, thr_far=thr_far, **{'return': ret, 'thr_return': thr_ret}, features=C.FEATURES, cell=C.CELL, hit=C.HIT), os.path.join(C.HERE, 'model.joblib'))
     open(os.path.join(C.HERE, 'report_train.txt'), 'w').write('\n'.join(L) + '\n')
 
 

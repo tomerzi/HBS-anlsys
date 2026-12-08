@@ -38,9 +38,12 @@ NEAR_DROP = ('x', 'y')             # with a known last position, where in the fr
 
 
 def cols(mode):
-    """Feature columns of the NEAR model (ball's last place known) and of the FAR model (search the whole picture)."""
+    """Feature columns of the NEAR model (ball's last place known), the FAR model (first ball of a stretch, whole
+    picture) and the RETURN scorer (a lost ball coming back inside the allowed area)."""
     if mode == 'near':
         return [k for k, n in enumerate(FEATURES) if n not in NEAR_DROP]
+    if mode == 'return':               # a ball that comes back inside the allowed area: the place is already decided
+        return [k for k, n in enumerate(FEATURES) if n in ('conf', 'conf_rank', 'n_cands', 'conf_margin')]
     return [k for k, n in enumerate(FEATURES) if n in ('conf', 'conf_rank', 'n_cands', 'conf_margin', 'x', 'y')]
 
 

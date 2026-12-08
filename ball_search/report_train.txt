@@ -6,14 +6,25 @@ labelled frames that have detector candidates, by split:
 settings picked on valid:
   near: depth 3, 150 trees, lr 0.1, "no ball" below 0.2  (valid 182/186)
   far: depth 3, 150 trees, lr 0.1, "no ball" below 0.4  (valid 174/201)
+  return: depth 6, 300 trees, lr 0.05, "no ball" below 0.4  (valid 130/201)
 
 single decisions: share of frames where the answer equals the labeller's (the same candidate, or "not among them")
                                                              model   top confidence  nearest to last
+  train NEAR: with the place a moment ago            1200/1214  98.8%         73.8%           85.6%   (seen in training)
+  train NEAR, hard frames (by hand or in the air)     263/263  100.0%         59.3%           72.2%   (seen in training)
+  train FAR: search in the whole picture             1217/1328  91.6%         71.0%           71.0%   (seen in training)
+  train FAR, hard frames (by hand or in the air)      266/287   92.7%         57.5%           57.5%   (seen in training)
+  train RETURN: confidence only                      1082/1328  81.5%         71.0%           71.0%   (seen in training)
+  train RETURN, hard frames (by hand or in the air)   239/287   83.3%         57.5%           57.5%   (seen in training)
   valid NEAR: with the place a moment ago             182/186   97.8%         57.5%           75.8%
   valid NEAR, hard frames (by hand or in the air)      43/46    93.5%         17.4%           37.0%
   valid FAR: search in the whole picture              174/201   86.6%         57.2%           57.2%
   valid FAR, hard frames (by hand or in the air)       40/50    80.0%         16.0%           16.0%
+  valid RETURN: confidence only                       130/201   64.7%         57.2%           57.2%
+  valid RETURN, hard frames (by hand or in the air)    18/50    36.0%         16.0%           16.0%
   test  NEAR: with the place a moment ago             181/184   98.4%         82.6%           89.1%
   test  NEAR, hard frames (by hand or in the air)      37/39    94.9%         82.1%           79.5%
   test  FAR: search in the whole picture              166/205   81.0%         79.0%           79.0%
   test  FAR, hard frames (by hand or in the air)       19/43    44.2%         81.4%           81.4%
+  test  RETURN: confidence only                       167/205   81.5%         79.0%           79.0%
+  test  RETURN, hard frames (by hand or in the air)    34/43    79.1%         81.4%           81.4%
