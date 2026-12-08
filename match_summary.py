@@ -32,6 +32,28 @@ def table(df, cols):
     return "\n".join(lines)
 
 
+def numbers_section():
+    """Players near goal at each approved action (from zone_numbers.py), if it was run."""
+    p = ROOT / "review" / "red_actions_zone_numbers.csv"
+    if not p.exists():
+        return []
+    z = pd.read_csv(p)
+    z["פעולה"] = z.action.map(lambda x: HEB.get(x, x))
+    z["אדומים/ירוקים ליד השער"] = z.red_area.astype(str) + " / " + z.green_area.astype(str)
+    z["אדומים/ירוקים באזור הפעולה"] = z.red_zone.astype(str) + " / " + z.green_zone.astype(str)
+    outnum = int((z.red_area < z.green_area).sum())
+    return [
+        "## כמה שחקנים היו ליד השער ברגע הפעולה (אוטומטי, הערכה)",
+        "ליד השער = שני האזורים והרחבה ביניהם (עד 21.5 מ' מקו השער). השוער נספר עם הירוקים.",
+        f"- בממוצע {z.red_area.mean():.1f} אדומים מול {z.green_area.mean():.1f} ירוקים;"
+        f" ב-{outnum} מתוך {len(z)} פעולות האדומים היו בנחיתות מספרית.",
+        "- שחקן שמוסתר או צמוד ליריב עלול לא להיספר או להיספר בקבוצה הלא נכונה.",
+        "",
+        table(z, ["n", "start", "פעולה", "zone", "אדומים/ירוקים ליד השער", "אדומים/ירוקים באזור הפעולה"]),
+        "",
+    ]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "review" / "match_summary.md"))
@@ -91,6 +113,7 @@ def main():
         "## אחרי מסירה לרחבה / הגבהה / בעיטה: הכדור נשאר אצל האדומים (אוטומטי)", table(keep, ["פעולה", "שמירת כדור"]), "",
         "## פעולות מאושרות לפי אזור וגובה כדור", table(by_zone, list(by_zone.columns)), "",
         "## פעולות מאושרות לפי רבע שעה (זמן וידאו)", table(by_q, ["רבע שעה", "פעולות"]), "",
+        *numbers_section(),
         "## מצב הבדיקה",
         f"- {len(appr)} פעולות מאושרות, {len(cand)} מועמדות שנויות במחלוקת, {len(rej)} נפסלו.",
         "- הספירה האוטומטית כוללת נגיעות קטנות ושגיאות שיוך בדו-קרבים; המאושרות הן הנתון האמין.",
