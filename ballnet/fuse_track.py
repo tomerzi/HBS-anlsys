@@ -476,6 +476,7 @@ def main():
     ap.add_argument('--holdout', action='store_true', help='anchor only on training labels, score the held-out ones')
     ap.add_argument('--out', default='results/ballnet/fused')
     ap.add_argument('--extra', nargs='*', default=[], help='hole frames pkl.gz (fill_holes.py)')
+    ap.add_argument('--vlm', nargs='*', default=[], help='open-vocabulary box csv(s) frame,t,x,y,score (yoloe_frames.py)')
     ap.add_argument('--net', nargs='*', default=[], help='ball-network csv(s) frame,x,y,score (net_frames.py)')
     a = ap.parse_args()
     fb = pickle.load(gzip.open(a.balls))['frames']
@@ -493,9 +494,17 @@ def main():
     for p in a.net:
         for q in csv.DictReader(open(p)):
             netp[int(q['frame'])] = (float(q['x']), float(q['y']), float(q['score']))
+    vlm = collections.defaultdict(list)            # open-vocabulary boxes (yoloe_frames.py), several per frame
+    for p in a.vlm:
+        for q in csv.DictReader(open(p)):
+            if q['x']:
+                vlm[int(q['frame'])].append((float(q['x']), float(q['y']), 0.9 * float(q['score'])))
     for f in fb:
-        q = netp.get(round(f['t'] * D.FPS))
-        f['net'] = [q] if q else []
+        fr = round(f['t'] * D.FPS)
+        q = netp.get(fr)
+        f['net'] = ([q] if q else []) + vlm.get(fr, [])
+    if vlm:
+        print(f"open-vocabulary boxes on {len(vlm)} frames", flush=True)
     if netp:
         print(f"ball-network peaks on {sum(bool(f['net']) for f in fb)} frames", flush=True)
     mark_static(fb)
