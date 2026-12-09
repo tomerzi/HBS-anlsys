@@ -97,3 +97,38 @@ def watching(players, gaze_k, ball):
         res[tm][1] += 1
         res[tm][0] += ang < WATCH_DEG
     return res
+
+
+TARGETS = ['ball', 'rival', 'mate', 'goal', 'away']
+TARGET_HE = {'ball': 'הכדור', 'rival': 'יריב', 'mate': 'חבר לקבוצה', 'goal': 'השער', 'away': 'שטח ריק'}
+NEAR_DEG, NEAR_M = 20, 20.0
+
+
+def _ang(g, v):
+    return abs(math.degrees(math.atan2(g[0] * v[1] - g[1] * v[0], g[0] * v[0] + g[1] * v[1])))
+
+
+def targets(players, gaze_k, ball, goal=(0.0, 0.0)):
+    """What each player looks at: {tid: 'ball' | 'rival' | 'mate' | 'goal' | 'away'}.
+    The ball first (within WATCH_DEG), then the nearest player in the cone, then the goal, else empty space."""
+    out = {}
+    for tid, tm, u, d, *_ in players:
+        if tm not in ('red', 'green') or tid not in gaze_k:
+            continue
+        g = gaze_k[tid]
+        if ball is not None and math.hypot(ball[0] - u, ball[1] - d) > 1.0 and _ang(g, (ball[0] - u, ball[1] - d)) < WATCH_DEG:
+            out[tid] = 'ball'; continue
+        best = None
+        for tid2, tm2, u2, d2, *_ in players:
+            if tid2 == tid or tm2 not in ('red', 'green'):
+                continue
+            dist = math.hypot(u2 - u, d2 - d)
+            if 0.5 < dist < NEAR_M and _ang(g, (u2 - u, d2 - d)) < NEAR_DEG and (best is None or dist < best[0]):
+                best = (dist, 'mate' if tm2 == tm else 'rival')
+        if best:
+            out[tid] = best[1]
+        elif _ang(g, (goal[0] - u, goal[1] - d)) < 25:
+            out[tid] = 'goal'
+        else:
+            out[tid] = 'away'
+    return out
