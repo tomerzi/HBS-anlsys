@@ -10,9 +10,13 @@ A beam of hypotheses (position, velocity, frames unseen, state) is carried from 
   search       a candidate is reachable only within R0 = 30 px of the prediction; +10 px per unseen frame, at most
                90 px.  A player's feet within 40 px of the ball = a kick may change the direction: 90 px that step
   unseen       the hypothesis coasts on the prediction; after MAX_MISS frames it is lost
-  out of play  a hypothesis lost right after the ball was within 3 m of / beyond a touchline or goal line (pitch
-               position from the frame's homography) becomes OUT on that line: a new track may then start only
-               from a candidate within 3 m of that line (throw-in, goal kick, corner) or from a hand label
+  camera       prediction and steps are camera-compensated (one homography per frame pair, Veo = pure rotation)
+  no teleports a live track moves only inside its search window; a sharp turn back costs extra unless a player
+               is at the ball.  A lost ball may reappear only where it could have travelled (30 m/s + 3 m)
+  out of play  three positions in a row > 2 m past a touchline / goal line (or lost next to a line) = OUT: the
+               ball is given up.  Restart A: a ball lying still in the restart zone of that line (throw-in strip,
+               goal area, corner) with a player at it.  Restart B: the used ball carried back by a player from
+               where it went out (8 m/s).  After 30 s without either, the normal rules apply again
   births       a new track can start from a YOLO candidate with conf >= BIRTH_CONF (cost BIRTH)
   hand labels  hard anchors: at a labelled frame the label is the only candidate ('none' = no ball), and every
                hypothesis that cannot reach it is replaced by a track restarted at the label
@@ -40,7 +44,6 @@ BIRTH, BIRTH_CONF = 8.0, 0.5
 LINE_M = 3.0
 PITCH = (-36.0, 34.8, -0.8, 60.0)       # u (along the goal line), d (from the goal line) in the view's goal frame
 BEAM = 12
-OUT_MAX = 150                 # frames (15 s): after that a new ball may appear anywhere
 
 
 def project(H, x, y):
@@ -82,6 +85,11 @@ def kick(f, x, y):
     return False
 
 
+def at_player(f, x, y, pad=30.0):
+    """The point is on or next to a player (whole body: a throw-in ball is held over the head)."""
+    return any(p[0] - pad <= x <= p[2] + pad and p[1] - pad <= y <= p[3] + pad for p in f['persons'])
+
+
 STATIC_S, STATIC_M, STATIC_FRAC, STATIC_COST = 20, 1.0, 0.8, 3.0
 
 
@@ -103,80 +111,224 @@ def mark_static(frames):
         f['static'] = flags
 
 
-Hyp = collections.namedtuple('Hyp', 'cost x y vx vy miss state line parent node')
+V_MAX = 30.0                  # m/s: fastest ball (hard shot) - limits where a lost ball can reappear
+REACH_M = 3.0                 # m added to the reach (detection noise, ball in the air)
+WALK = 8.0                    # m/s: a player carrying the used ball back to the line
+BEYOND_M = 2.0                # m beyond a line = out, BEYOND_N positions in a row (line calibration is off by up to ~2 m)
+BEYOND_N = 3
+OUT_MAX = 300                 # frames (30 s) out without a restart: the normal restart rules apply again
+STILL_M, STILL_N = 0.5, 3     # a restart ball lies still (< 0.5 m) for 3 frames
+TURN_COST = 4.0               # a sharp turn (> 120 deg) with no player at the ball
+THROW = 20.0                  # m/s: a thrown / kicked-in restart ball coming back onto the pitch
+HELD_MAX = 100                # frames (10 s) a ball may be held past the line before it counts as out
+LIVE = ('label', 'detected', 'predicted', 'held')
+
+
+def common_g(fa, fb):
+    return next((g for g in ('A', 'B') if g in fa['views'] and g in fb['views']), None)
+
+
+def to_frame(fa, fb, x, y):
+    """Pixel of frame fa -> pixel of frame fb (Veo's virtual camera: one homography maps every point)."""
+    g = common_g(fa, fb)
+    if g is None:
+        return x, y
+    M = np.linalg.inv(fb['views'][g]) @ fa['views'][g]
+    return project(M, x, y)
+
+
+def pitch_dist(fa, xa, ya, fb, xb, yb):
+    """Metres on the pitch plane between a point of frame fa and a point of frame fb (None if no common view)."""
+    g = common_g(fa, fb)
+    if g is None:
+        return None
+    ua, da = project(fa['views'][g], xa, ya); ub, db = project(fb['views'][g], xb, yb)
+    return math.hypot(ua - ub, da - db)
+
+
+def beyond(f, x, y, m=BEYOND_M):
+    """('goal'|'touch', goal, side) when the point is more than m metres past a line of the frame's goal view."""
+    H = f['views'].get(f['goal']) if f.get('goal') else None
+    if H is None:
+        return None
+    u, d = project(H, x, y)
+    if d < -m:
+        return ('goal', f['goal'])
+    if u < PITCH[0] - m:
+        return ('touch', f['goal'], -1)
+    if u > PITCH[1] + m:
+        return ('touch', f['goal'], 1)
+    return None
+
+
+def restart_zone(f, x, y, line):
+    """Where the restart ball can lie for that line: 3 m from the touchline (throw-in); for a goal line the goal
+    area (goal kick, d <= 6 m, |u| <= 10 m) or 3 m from a corner (corner kick)."""
+    H = f['views'].get(line[1])
+    if H is None:
+        return False
+    u, d = project(H, x, y)
+    if line[0] == 'touch':
+        edge = PITCH[0] if line[2] < 0 else PITCH[1]
+        return abs(u - edge) <= LINE_M and -LINE_M <= d <= 110
+    goal_area = -1 <= d <= 6.5 and abs(u) <= 10.5
+    corner = d <= LINE_M and (abs(u - PITCH[0]) <= LINE_M or abs(u - PITCH[1]) <= LINE_M)
+    return goal_area or corner
+
+
+def mark_still(frames):
+    """Per frame, per box: the box has a box within STILL_M (pitch) in each of the previous STILL_N-1 frames."""
+    for k, f in enumerate(frames):
+        fl = []
+        for b in f['balls']:
+            x, y = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2; ok = k >= STILL_N - 1
+            for j in range(k - STILL_N + 1, k) if ok else ():
+                g = frames[j]
+                if not any((dd := pitch_dist(f, x, y, g, (c[0] + c[2]) / 2, (c[1] + c[3]) / 2)) is not None and dd <= STILL_M
+                           for c in g['balls']):
+                    ok = False; break
+            fl.append(ok)
+        f['still'] = fl
+
+
+Hyp = collections.namedtuple('Hyp', 'cost x y vx vy miss state seen_k seen_x seen_y out_line out_k beyond parent node')
+# x, y, vx, vy: pixels of the current frame; seen_*: last frame and pixel where the ball was seen (for the reach
+# rule); out_line / out_k: the line it left over and when; beyond: positions in a row past a line
 
 
 def track(frames, anchors):
-    """frames: analysed frames (t, goal, views, persons, balls).  anchors: {k: ('ball', x, y) | ('none',)}.
-    Returns [(t, x, y, state, conf)] per frame."""
-    nodes = []           # per frame: list of (parent_node_index, x, y, state, conf)
-    beam = [Hyp(0.0, None, None, 0.0, 0.0, MAX_MISS + 1, 'lost', None, -1, -1)]
+    """frames: analysed frames (t, goal, views, persons, balls, static, still).
+    anchors: {k: ('ball', x, y) | ('none',)}.  Returns [(t, x, y, state, conf)] per frame."""
+    nodes = []
+    beam = [Hyp(0.0, None, None, 0.0, 0.0, 99, 'lost', None, None, None, None, None, 0, -1, -1)]
+    prev_f = None
     for k, f in enumerate(frames):
         an = anchors.get(k)
         if an:
-            cands = [(an[1], an[2], 1.0, 'label')] if an[0] == 'ball' else []
+            cands = [(an[1], an[2], 1.0, 'label', False)] if an[0] == 'ball' else []
         else:
-            cands = [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[4] - (STATIC_COST / CONF_W if f['static'][i] else 0), 'detected')
-                     for i, b in enumerate(f['balls'])]
+            cands = [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[4] - (STATIC_COST / CONF_W if f['static'][i] else 0),
+                      'detected', f['still'][i]) for i, b in enumerate(f['balls'])]
+        dt = (f['t'] - prev_f['t']) if prev_f else 0.1
+        gap = dt > 0.5                                   # a cut in the analysed frames (half time, skipped part)
         new = []
+
+        def seen_from(h, cx, cy):
+            """Metres from where h last saw the ball to candidate (cx, cy) of this frame, and seconds since."""
+            fs = frames[h.seen_k]
+            return pitch_dist(fs, h.seen_x, h.seen_y, f, cx, cy), f['t'] - fs['t']
+
+        def start(h, i, cx, cy, cf, st, extra=0.0):
+            new.append(Hyp(h.cost + (0.0 if st == 'label' else BIRTH) + extra - CONF_W * cf, cx, cy, 0.0, 0.0, 0, st,
+                           k, cx, cy, None, None, 0, h.node, i))
+
         for h in beam:
-            alive = h.state not in ('lost', 'out')
-            if alive:
-                px, py = h.x + h.vx, h.y + h.vy
-                r = min(R0 + R_STEP * h.miss, R_MAX)
-                if kick(f, h.x, h.y):
-                    r = R_MAX
-                for i, (cx, cy, cf, st) in enumerate(cands):
+            if h.state in LIVE and not gap:
+                # prediction, camera-compensated into this frame
+                x0, y0 = to_frame(prev_f, f, h.x, h.y)
+                x1, y1 = to_frame(prev_f, f, h.x + h.vx, h.y + h.vy)
+                vx, vy = x1 - x0, y1 - y0
+                px, py = x0 + vx, y0 + vy
+                touch = kick(f, x0, y0)
+                r = R_MAX if touch else min(R0 + R_STEP * h.miss, R_MAX)
+                for i, (cx, cy, cf, st, still_c) in enumerate(cands):
                     dd = math.hypot(cx - px, cy - py)
-                    if dd > r and cf >= BIRTH_CONF and st != 'label':
-                        new.append(Hyp(h.cost + BIRTH - CONF_W * cf, cx, cy, 0.0, 0.0, 0, st, None, h.node, i))
-                    if dd <= r:
-                        c = h.cost + 0.5 * (dd / (SIGMA if r <= R0 else SIGMA * 3)) ** 2 - CONF_W * cf
-                        new.append(Hyp(c, cx, cy, cx - h.x if h.miss == 0 else (cx - h.x) / (h.miss + 1),
-                                       cy - h.y if h.miss == 0 else (cy - h.y) / (h.miss + 1), 0, st, None, h.node, i))
-                if an is None or an[0] == 'none':                     # not seen this frame: coast
-                    if h.miss + 1 <= MAX_MISS:
-                        new.append(Hyp(h.cost + MISS_COST, px, py, h.vx * 0.9, h.vy * 0.9, h.miss + 1, 'predicted',
-                                       None, h.node, -1))
+                    if dd > r and st != 'label':
+                        continue
+                    nvx, nvy = (cx - x0) / (h.miss + 1), (cy - y0) / (h.miss + 1)
+                    c = h.cost + 0.5 * (min(dd, r) / (SIGMA if r <= R0 else SIGMA * 3)) ** 2 - CONF_W * cf
+                    sp0, sp1 = math.hypot(vx, vy), math.hypot(nvx, nvy)
+                    if not touch and sp0 > 5 and sp1 > 5 and (vx * nvx + vy * nvy) / (sp0 * sp1) < -0.5:
+                        c += TURN_COST                       # turned back with nobody at the ball
+                    if dd > r:                               # a hand label out of reach: the label wins, at a price
+                        c += BIRTH
+                    # past a line: > 2 m, or > 0.5 m and lying still (a ball waiting out of play)
+                    bl = beyond(f, cx, cy) or (still_c and beyond(f, cx, cy, 0.5))
+                    # past the line but within 3 m, in a player's hands / at his feet, for at most HELD_MAX frames
+                    since = k - h.out_k if h.state == 'held' and h.out_k is not None else 0
+                    held = bl and at_player(f, cx, cy) and not beyond(f, cx, cy, BEYOND_M + LINE_M) and since <= HELD_MAX
+                    nb = h.beyond + 1 if bl and st != 'label' and not held else 0
+                    if nb >= BEYOND_N:                       # past a line several positions in a row: out of play
+                        new.append(Hyp(c, None, None, 0, 0, 0, 'out', k, cx, cy, bl, k, 0, h.node, -2))
                     else:
-                        ln = line_of(f, h.x, h.y)
-                        new.append(Hyp(h.cost + MISS_COST, None, None, 0, 0, h.miss + 1, 'out' if ln else 'lost',
-                                       ln, h.node, -2))
-            else:
-                if an is None or an[0] == 'none':
-                    gone = h.miss + 1
-                    st = 'lost' if h.state == 'out' and gone > MAX_MISS + OUT_MAX else h.state
-                    new.append(h._replace(cost=h.cost + MISS_COST * 0.4, miss=gone, state=st, parent=h.node, node=-2))
-                for i, (cx, cy, cf, st) in enumerate(cands):             # births
-                    if st == 'label' or (cf >= BIRTH_CONF and (h.state != 'out' or near_line(f, cx, cy, h.line))):
-                        new.append(Hyp(h.cost + (0 if st == 'label' else BIRTH) - CONF_W * cf, cx, cy, 0.0, 0.0, 0,
-                                       st, None, h.node, i))
+                        new.append(Hyp(c, cx, cy, nvx, nvy, 0, 'held' if held and st != 'label' else st, k, cx, cy,
+                                       bl if held else None, (h.out_k if h.state == 'held' else k) if held else None,
+                                       nb, h.node, i))
+                if an is None or an[0] == 'none':            # not seen: coast on the prediction
+                    if h.miss + 1 <= MAX_MISS:
+                        new.append(Hyp(h.cost + MISS_COST, px, py, vx * 0.9, vy * 0.9, h.miss + 1, 'predicted',
+                                       h.seen_k, h.seen_x, h.seen_y, None, None, h.beyond, h.node, -1))
+                    else:
+                        ln = line_of(f, h.x, h.y)               # lost next to a line = went out there
+                        new.append(Hyp(h.cost + MISS_COST, None, None, 0, 0, 0, 'out' if ln else 'lost', h.seen_k,
+                                       h.seen_x, h.seen_y, ln, k if ln else None, 0, h.node, -2))
+                continue
+            # no live ball: out of play, lost, or after a cut
+            if an is None or an[0] == 'none':
+                st = h.state if h.state in ('out', 'lost') else 'lost'
+                if st == 'out' and k - h.out_k > OUT_MAX:
+                    st = 'lost'
+                new.append(h._replace(cost=h.cost + MISS_COST * 0.4, state=st, x=None, y=None, parent=h.node, node=-2))
+            for i, (cx, cy, cf, st, still) in enumerate(cands):
+                if st == 'label':
+                    start(h, i, cx, cy, cf, st); continue
+                if cf < BIRTH_CONF and not (h.state == 'out' and still):
+                    continue
+                if h.state == 'out' and k - h.out_k <= OUT_MAX:
+                    # A: the new ball, lying still on the line it went out over, with a player at it
+                    if still and kick(f, cx, cy) and restart_zone(f, cx, cy, h.out_line):
+                        start(h, i, cx, cy, max(cf, 0.5), st, extra=-BIRTH / 2)
+                        continue
+                    # B: the used ball, carried back by a player from where it went out
+                    # C: the restart ball already back on the pitch (thrown / kicked in) near where it went out
+                    dm, ds = seen_from(h, cx, cy)
+                    if dm is not None and dm <= WALK * ds + 2.0 and kick(f, cx, cy):
+                        start(h, i, cx, cy, cf, st)
+                    elif dm is not None and dm <= THROW * ds + 2.0 and not beyond(f, cx, cy) and cf >= BIRTH_CONF:
+                        start(h, i, cx, cy, cf, st, extra=BIRTH / 2)
+                    continue
+                # lost (or a cut): a new start only where the ball could physically have travelled
+                if h.seen_k is not None and not gap:
+                    dm, ds = seen_from(h, cx, cy)
+                    if dm is not None and dm > V_MAX * ds + REACH_M:
+                        continue
+                start(h, i, cx, cy, cf, st)
         if an and an[0] == 'ball':                                      # hard anchor: only tracks at the label
             new = [h for h in new if h.node == 0 and h.state == 'label']
             if not new:
                 best = min(beam, key=lambda h: h.cost)
-                new = [Hyp(best.cost + BIRTH, an[1], an[2], 0.0, 0.0, 0, 'label', None, best.node, 0)]
-        # keep the best hypothesis per (candidate) and the beam
+                new = [Hyp(best.cost + BIRTH, an[1], an[2], 0.0, 0.0, 0, 'label', k, an[1], an[2], None, None, 0,
+                           best.node, 0)]
         best = {}
         for h in new:
-            key = (h.node, h.state) if h.node >= 0 else ('miss', round(h.x or -1), round(h.y or -1), h.state)
+            key = (h.node, h.state) if h.node >= 0 else (h.state, h.out_line, round(h.x or -1), round(h.y or -1))
             if key not in best or h.cost < best[key].cost:
                 best[key] = h
         beam = sorted(best.values(), key=lambda h: h.cost)[:BEAM]
-        lvl = []
-        for h in beam:
-            conf = cands[h.node][2] if h.node >= 0 else 0.0
-            lvl.append((h.parent, h.x, h.y, h.state, conf))
-        nodes.append(lvl)
-        m = min(h.cost for h in beam)
+        nodes.append([(h.parent, h.x, h.y, h.state, cands[h.node][2] if h.node >= 0 else 0.0) for h in beam])
+        m = beam[0].cost
         beam = [h._replace(cost=h.cost - m, parent=None, node=j) for j, h in enumerate(beam)]
-    # backtrack from the best final hypothesis
+        prev_f = f
     out = [None] * len(frames); j = 0
     for k in range(len(frames) - 1, -1, -1):
         p, x, y, st, cf = nodes[k][j]
         out[k] = (frames[k]['t'], x, y, st, cf)
         j = p if p is not None and p >= 0 else 0
     return out
+
+
+def jumps(frames, res, px=150.0):
+    """Steps between neighbouring analysed frames that move more than px after camera compensation (no label
+    involved): physically implausible for a 10-fps ball track."""
+    n = 0; where = []
+    for k in range(1, len(res)):
+        a, b = res[k - 1], res[k]
+        if a[1] is None or b[1] is None or b[0] - a[0] > 0.15 or 'label' in (a[3], b[3]):
+            continue
+        x, y = to_frame(frames[k - 1], frames[k], a[1], a[2])
+        if math.hypot(b[1] - x, b[2] - y) > px:
+            n += 1; where.append(round(b[0], 1))
+    return n, where
 
 
 def frame_index(frames, labs):
@@ -204,6 +356,7 @@ def main():
         f['persons'] = fp[k]['persons'] if abs(tp[k] - f['t']) < 0.02 else []
     fb = [f for f in fb if D.in_play(f['t'])]
     mark_static(fb)
+    mark_still(fb)
     print(f"static boxes: {sum(sum(f['static']) for f in fb)} of {sum(len(f['balls']) for f in fb)}", flush=True)
     labs = load_labels()
     held = lambda r: r['src'] == 'review' or D.is_val(r['t'])
@@ -228,7 +381,9 @@ def main():
         if id(r) not in idx or (a.holdout and not held(r)):
             continue
         k = idx[id(r)]; t, x, y, st, cf = res[k]
-        pt = (x, y, 1.0) if x is not None and st in ('label', 'detected', 'predicted') else (0, 0, 0.0)
+        if a.holdout and k in anchors:
+            continue                                  # another label on the same frame was an anchor
+        pt = (x, y, 1.0) if x is not None and st in LIVE else (0, 0, 0.0)
         yb = yolo(k); yp = ((yb[0] + yb[2]) / 2, (yb[1] + yb[3]) / 2, yb[4]) if yb else (0, 0, 0.0)
         rows.append((r, verdict(r, pt, 0.5), verdict(r, yp, 0.5), st))
     net = {}
@@ -238,6 +393,9 @@ def main():
     lines = [f'# Fused ball tracker{" (held-out labels only)" if a.holdout else ""}', '',
              f'{len(fb)} analysed frames in play (10 fps), {len(anchors)} hand-labelled anchor frames.', '',
              'States: ' + ', '.join(f'{k} {v}' for k, v in states.most_common()), '']
+    nj, wj = jumps(fb, res)
+    lines += [f'Implausible steps (> 150 px in 0.1 s after camera compensation, no hand label involved): {nj}', '']
+    open(os.path.join(a.out, 'jumps.txt'), 'w').write('\n'.join(map(str, wj)) + '\n')
     if rows:
         def rate(sel, col):
             b = [x for x in rows if sel(x[0]) and x[0]['kind'] == 'ball']; n = [x for x in rows if sel(x[0]) and x[0]['kind'] == 'none']

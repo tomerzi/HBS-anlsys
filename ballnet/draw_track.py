@@ -9,7 +9,7 @@ import cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from labels import load_labels
 
-COL = {'label': (0, 255, 0), 'detected': (0, 255, 255), 'predicted': (170, 170, 170), 'lost': (80, 80, 255), 'out': (255, 120, 0)}
+COL = {'label': (0, 255, 0), 'detected': (0, 255, 255), 'predicted': (170, 170, 170), 'lost': (80, 80, 255), 'out': (255, 120, 0), 'held': (255, 0, 255)}
 
 
 def main():
