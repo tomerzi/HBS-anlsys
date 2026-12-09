@@ -1724,6 +1724,36 @@ def hull(pts):
     return cv2.convexHull(np.array(pts, np.float32)).reshape(-1, 2)
 
 
+_MSUM = {}
+
+
+def move_summary(MV, ball):
+    """What the side panels show: fixed for the whole move, so the eye can stay on the pitch."""
+    if _MSUM:
+        return _MSUM
+    t_end = SHOT['tk'] if SHOT else MV.t1
+    best = {}
+    for tid, r in MV.tr.items():
+        if r['tm'] not in ('red', 'green'):
+            continue
+        for k in range(int((t_end - MV.t0) / 0.2)):
+            tt = MV.t0 + 0.6 + 0.2 * k
+            a_, b_ = MV.at(tid, tt - 0.6), MV.at(tid, tt + 0.6)      # over 1.2 s: a jump in the tracking is not a run
+            v = 3.6 * math.dist(a_, b_) / 1.2 if a_ and b_ else None
+            if v and v > 30:
+                continue
+            if v and v > best.get(tid, (0, 0, 0))[0]:
+                best[tid] = (v, r['tm'], tt)
+    runs = sorted(best.items(), key=lambda q: -q[1][0])
+    _MSUM['runs'] = [(tid, tm, v, tt) for tid, (v, tm, tt) in runs[:4]]
+
+    def shape(t, tm):
+        ps = [p for _, p in MV.team(t, tm)]
+        return (max(p[0] for p in ps) - min(p[0] for p in ps), max(p[1] for p in ps) - min(p[1] for p in ps)) if len(ps) > 2 else (0, 0)
+    _MSUM['shape'] = {tm: (shape(MV.t0 + 0.5, tm), shape(t_end - 0.3, tm)) for tm in ('red', 'green')}
+    return _MSUM
+
+
 def move_frame(t, MV, ball, ev, KI, fz):
     img = base()
     P = dm.Pitch(MX0, MY0, MS)
@@ -1809,7 +1839,7 @@ def move_frame(t, MV, ball, ev, KI, fz):
             c = P.px(*q)
             pill(ui, (c[0], c[1] - 34), f'הריצה המהירה: {KI["v"]:.0f} קמ״ש', 22, INK, BALL, 'mb', (12, 6))
     else:
-        fast = hold('move_fast', t, lambda: {tid: round(sp_) for tid, tm_, _, sp_ in sorted(items, key=lambda q: -q[3])[:3]
+        fast = hold('move_fast', t, step=2.0, fn=lambda: {tid: round(sp_) for tid, tm_, _, sp_ in sorted(items, key=lambda q: -q[3])[:3]
                                              if sp_ >= FAST_KMH and tm_ != 'other'})
         placed = []                                       # labels must not sit on each other: push up until free
         for tid, tm, c in sorted(ui_l, key=lambda q: -q[2][1]):
@@ -1825,31 +1855,29 @@ def move_frame(t, MV, ball, ev, KI, fz):
     # the side panel
     xl, xr = P.ox + P.pw + 50, CW - 60
     y = 200
+    S_ = move_summary(MV, ball)
     ui.card((xl, y, xr, y + 330), fill=(22, 27, 36, 245), r=24)
-    ui.text('הכי מהירים עכשיו', (xr - 30, y + 42), 26, WHITE, True, 'rm')
-    top = hold('move_top', t, lambda: sorted((q for q in items if q[1] != 'other'), key=lambda q: -q[3])[:4])
-    for j, (tid, tm, p, sp) in enumerate(top):
-        yy = y + 100 + j * 56; col = TEAM.get(tm, GREY)
-        ui.text(f'{sp:.0f}', (xr - 30, yy), 30, col, True, 'rm')
-        bx1 = xr - 110; bx0 = xl + 40
-        ui.d.rounded_rectangle((bx0, yy - 10, bx1, yy + 10), 10, fill=(40, 46, 58, 255))
-        w_ = (bx1 - bx0) * min(sp / 32, 1)
-        ui.d.rounded_rectangle((bx1 - w_, yy - 10, bx1, yy + 10), 10, fill=(*col, 255))
+    ui.text('הריצות המהירות במהלך', (xr - 30, y + 42), 26, WHITE, True, 'rm')
     ui.text('קמ״ש', (xl + 40, y + 42), 20, MUTED, False, 'lm')
+    for j, (tid, tm, v_, tv) in enumerate(S_['runs']):
+        yy = y + 100 + j * 56; col = TEAM.get(tm, GREY)
+        on = abs(t - tv) < 0.8                             # light the row while that run happens; the numbers never change
+        ui.text(f'{v_:.0f}', (xr - 30, yy), 30, col, True, 'rm')
+        ui.text(('תוקף' if tm == 'red' else 'מגן') + f', שנייה {int(tv - MV.t0)}', (xr - 90, yy), 20,
+                WHITE if on else MUTED, on, 'rm')
+        bx1 = xr - 260; bx0 = xl + 40
+        ui.d.rounded_rectangle((bx0, yy - 10, bx1, yy + 10), 10, fill=(40, 46, 58, 255))
+        w_ = (bx1 - bx0) * min(v_ / 34, 1)
+        ui.d.rounded_rectangle((bx1 - w_, yy - 10, bx1, yy + 10), 10, fill=(*col, 255 if on else 150))
     y += 350
     ui.card((xl, y, xr, y + 250), fill=(22, 27, 36, 245), r=24)
-    ui.text('צורת הקבוצות', (xr - 30, y + 42), 26, WHITE, True, 'rm')
+    ui.text('צורת הקבוצות: מההתחלה ועד הבעיטה', (xr - 30, y + 42), 26, WHITE, True, 'rm')
     for j, (tm, name) in enumerate((('red', 'תוקפים'), ('green', 'מגנים'))):
-        th = math.floor(t) + 0.5 if math.floor(t) + 0.5 <= MV.t1 - 0.5 else t
-        ps = [p for _, p in MV.team(th, tm)]
-        if len(ps) > 2:
-            wdt = max(p[0] for p in ps) - min(p[0] for p in ps); dep = max(p[1] for p in ps) - min(p[1] for p in ps)
-            c0, c1 = MV.shift(th - 0.5, th + 0.5, tm)
-            vv = 3.6 * math.dist(c0, c1) if c0 and c1 else 0
-            yy = y + 96 + j * 80
-            ui.text(name, (xr - 30, yy), 26, TEAM[tm], True, 'rm')
-            ui.text(f'רוחב {wdt:.0f} מ׳  ·  עומק {dep:.0f} מ׳', (xr - 150, yy), 23, (206, 212, 220), False, 'rm')
-            ui.text(f'הקבוצה כולה נעה ב-{vv:.0f} קמ״ש', (xr - 150, yy + 34), 21, MUTED, False, 'rm')
+        (w0, d0), (w1, d1) = S_['shape'][tm]
+        yy = y + 96 + j * 80
+        ui.text(name, (xr - 30, yy), 26, TEAM[tm], True, 'rm')
+        ui.text(f'רוחב: מ-{w0:.0f} ל-{w1:.0f} מ׳', (xr - 150, yy), 23, (206, 212, 220), False, 'rm')
+        ui.text(f'עומק: מ-{d0:.0f} ל-{d1:.0f} מ׳', (xr - 150, yy + 34), 21, MUTED, False, 'rm')
     y += 270
     ui.card((xl, y, xr, CH - 110), fill=(22, 27, 36, 245), r=24)
     if fz is not None and KI:
