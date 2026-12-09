@@ -82,28 +82,36 @@ def put_video(img, frame):
 
 
 _VIG = None
+_CL = cv2.createCLAHE(clipLimit=1.6, tileGridSize=(8, 8))
+EXPO = 0.62   # one fixed exposure curve for the whole clip (lifts the median from ~0.27 to ~0.44, no flicker)
 
 
 def light(img):
-    """Flattering light for the match: lift the shade softly (filmic toe), roll off highlights, local contrast,
-    vibrance that lifts the dull colours most, a touch less orange, fine sharpening and a gentle vignette."""
+    """Brighter, cleaner light for the match: chroma noise smoothed (edge-preserving), soft local contrast,
+    a fixed exposure lift with the highlights rolled off, luminance-only sharpening, vibrance on the
+    dull colours, a touch less orange and a gentle vignette."""
     global _VIG
-    f = img.astype(np.float32) / 255
-    lab = cv2.cvtColor(f, cv2.COLOR_BGR2LAB)
-    L = lab[..., 0] / 100
-    L = L + 0.28 * L * (1 - L) ** 2 * 2.2
-    L = L - 0.10 * np.clip(L - 0.8, 0, None) ** 1.5
-    L = np.clip(L + 0.45 * (L - cv2.GaussianBlur(L, (0, 0), 14)), 0, 1)
-    lab[..., 0] = L * 100
-    g = 1 + 0.45 * (1 - np.clip(np.sqrt(lab[..., 1] ** 2 + lab[..., 2] ** 2) / 60, 0, 1))
-    lab[..., 1] *= g; lab[..., 2] *= g; lab[..., 2] -= 3
-    out = cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
-    out = out + 0.35 * (out - cv2.GaussianBlur(out, (0, 0), 1.1))
-    if _VIG is None or _VIG.shape[:2] != out.shape[:2]:
+    lab8 = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+    lab8[..., 1] = cv2.bilateralFilter(lab8[..., 1], 7, 12, 5)
+    lab8[..., 2] = cv2.bilateralFilter(lab8[..., 2], 7, 12, 5)
+    L8 = cv2.bilateralFilter(lab8[..., 0], 5, 10, 3)
+    L = (0.6 * L8.astype(np.float32) + 0.4 * _CL.apply(L8).astype(np.float32)) / 255
+    L = L ** EXPO
+    L = L - 0.12 * np.clip(L - 0.85, 0, None) ** 1.3
+    L = L + 0.10 * np.sin((L - 0.5) * np.pi) * (1 - np.abs(2 * L - 1))
+    L = np.clip(L + 0.55 * (L - cv2.GaussianBlur(L, (0, 0), 1.3)) + 0.25 * (L - cv2.GaussianBlur(L, (0, 0), 10)), 0, 1)
+    lab = lab8.astype(np.float32); lab[..., 0] = L * 255
+    a, b = lab[..., 1] - 128, lab[..., 2] - 128
+    v = 1.08 + 0.4 * (1 - np.clip(np.sqrt(a * a + b * b) / 50, 0, 1))
+    lab[..., 1] = a * v + 128; lab[..., 2] = b * v - 2 + 128
+    out = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR).astype(np.float32)
+    if _VIG is None:
+        _VIG = {}
+    if out.shape[:2] not in _VIG:
         h, w = out.shape[:2]; yy, xx = np.mgrid[0:h, 0:w]
         r = ((xx - w / 2) / (w / 2)) ** 2 + ((yy - h / 2) / (h / 2)) ** 2
-        _VIG = (1 - 0.11 * np.clip(r - 0.35, 0, 1))[..., None].astype(np.float32)
-    return np.clip(out * _VIG * 255, 0, 255).astype(np.uint8)
+        _VIG[out.shape[:2]] = (1 - 0.07 * np.clip(r - 0.4, 0, 1))[..., None].astype(np.float32)
+    return np.clip(out * _VIG[out.shape[:2]], 0, 255).astype(np.uint8)
 
 
 def state(tr, ball, ev, t):
@@ -1986,7 +1994,7 @@ def zoom_in(a, b, p):
 # ------------------------------------------------------------------ the kick and the ball's physics
 import kick_bio as kb
 import shot_physics as sp
-KICK_S, PHYS_S = 13.0, 16.0
+KICK_S, PHYS_S, CLOSE_S = 13.0, 16.0, 13.0
 SKEL = [(5, 7), (7, 9), (6, 8), (8, 10), (5, 6), (5, 11), (6, 12), (11, 12), (11, 13), (13, 15), (12, 14), (14, 16)]
 
 
@@ -2015,6 +2023,76 @@ def kick_tile(frame, pose, ids, ball_xy, size):
     oy, ox = (size - t.shape[0]) // 2, (size - t.shape[1]) // 2
     out[oy:oy + t.shape[0], ox:ox + t.shape[1]] = t
     return out, (kp[K_, :2] + [ox, oy])
+
+
+def close_k(KD, f):
+    """Close-up page progress -> (frame, frozen-at-contact). Slow motion, a pause on the contact."""
+    CU = KD['cu']; kc = KD['kc']; ka, kb_ = max(CU['K0'], 214), min(CU['K1'], kc + 12)
+    A, B, C = 0.06, 0.62, 0.76
+    if f < A:
+        return ka, False
+    if f < B:
+        return ka + (kc - ka) * (f - A) / (B - A), False
+    if f < C:
+        return kc, True
+    return kc + (kb_ - kc) * min(1.0, (f - C) / (0.96 - C)), False
+
+
+def page_closeup(last, KD, f):
+    img = page_bg(last); CU = KD['cu']
+    kf, frz = close_k(KD, f); k = int(round(kf)); k = min(max(k, CU['K0']), CU['K1'])
+    m = CU['meta'][k]; v = light(CU['frames'][k - CU['K0']])
+    side = CH - 230 - 90; sc2 = side / v.shape[0]
+    v = cv2.resize(v, (side, side), interpolation=cv2.INTER_CUBIC)
+    x2 = CW - 60; x1 = x2 - side; y1 = 230
+    a = int(255 * ease(f / 0.06))
+    img[y1:y1 + side, x1:x1 + side] = (img[y1:y1 + side, x1:x1 + side] * (1 - a / 255) + v * (a / 255)).astype(np.uint8)
+    ui = UI(img)
+    title(ui, 7, 'הבעיטה מקרוב', 'הבועט בהילוך איטי, מריצת ההכנה ועד שהכדור עוזב את הרגל', a)
+    ui.d.rounded_rectangle((x1, y1, x2, y1 + side), 20, outline=(*(BALL if frz else (60, 68, 82)), a), width=4 if frz else 2)
+    to = lambda p: (x1 + (p[0] - m['x0']) * m['sc'] * sc2, y1 + (p[1] - m['y0']) * m['sc'] * sc2)
+    # the skeleton, faint, so the player stays visible under it
+    near = [kk for kk in KD['good'] if abs(kk - k) <= 2 and kk <= KD['kc'] + 8]
+    pose = KD['good'][min(near, key=lambda kk: abs(kk - k))] if near else None
+    ask = int(200 * ease((f - 0.1) / 0.1))
+    if pose is not None and ask > 0:
+        kp = pose['kp']; H_, K_, A_, pH, pK, pA = KD['ids']
+        for a_, b_ in SKEL:
+            col = BALL if {a_, b_} <= {H_, K_, A_} else (WHITE if {a_, b_} <= {pH, pK, pA} else (170, 180, 196))
+            ui.d.line((to(kp[a_]), to(kp[b_])), fill=(*col, ask if col != (170, 180, 196) else ask // 2), width=6 if col != (170, 180, 196) else 3)
+        for j in (H_, K_, A_, pH, pK, pA):
+            q = to(kp[j]); r = 8
+            ui.d.ellipse((q[0] - r, q[1] - r, q[0] + r, q[1] + r), fill=(*(BALL if j in (H_, K_, A_) else WHITE), ask))
+    if frz:
+        pill(ui, (x2 - 24, y1 + 34), 'מגע בכדור', 30, INK, BALL, 'rm', (16, 8))
+    pill(ui, (x1 + 24, y1 + 34), 'הילוך איטי פי 4', 22, WHITE, (30, 36, 48), 'lm', (12, 6), alpha=a)
+    ui.text('מוגדל פי 4 מצילום המקור, בעזרת מודל שמחדד תמונה. הפרטים הקטנים מוגבלים באיכות המצלמה',
+            (x2 - 10, y1 + side + 40), 19, MUTED, False, 'rm', a)
+    # left: where on the pitch, and the phase we are in (changes only at the phase boundaries)
+    lx0, lx1 = 60, x1 - 50; lw = lx1 - lx0; lh = 520; ww_ = int(lh * 16 / 9); wx0 = lx0 + (lw - ww_) // 2
+    wide = light(KD['frames_at'](k)); wide = cv2.resize(wide, (ww_, lh), interpolation=cv2.INTER_AREA)
+    img2 = ui.done(); img2[y1:y1 + lh, wx0:wx0 + ww_] = (img2[y1:y1 + lh, wx0:wx0 + ww_] * (1 - a / 255) + wide * (a / 255)).astype(np.uint8)
+    ui = UI(img2); s_ = ww_ / 1920
+    ui.d.rounded_rectangle((wx0, y1, wx0 + ww_, y1 + lh), 16, outline=(60, 68, 82, a), width=2)
+    wx, wy, ww = m['x0'] * s_, m['y0'] * s_, 720 / m['sc'] * s_
+    ui.d.rectangle((wx0 + wx, y1 + wy, wx0 + wx + ww, y1 + wy + ww), outline=(*BALL, a), width=3)
+    pill(ui, (wx0 + ww_ - 14, y1 + 26), 'כאן נמצא הבועט', 20, INK, BALL, 'rm', (10, 5), alpha=a)
+    cur = 0
+    for i, (name, kk) in enumerate(KD['phases']):
+        if k >= kk:
+            cur = i
+    yy = y1 + lh + 40
+    for i, (name, kk) in enumerate(KD['phases']):
+        on = i == cur; rh = 96
+        ui.card((lx0, yy, lx1, yy + rh - 12), fill=(44, 52, 66) if on else CARD, r=18)
+        if on:
+            ui.d.rounded_rectangle((lx1 - 10, yy, lx1, yy + rh - 12), 5, fill=(*BALL, a))
+        ui.d.ellipse((lx1 - 74, yy + 20, lx1 - 30, yy + 64), fill=(*(BALL if on else (60, 68, 82)), a))
+        ui.text(str(i + 1), (lx1 - 52, yy + 42), 22, INK if on else WHITE, True, 'mm', a)
+        ui.text(name, (lx1 - 96, yy + 30), 26, WHITE if on else (150, 158, 172), True, 'rm', a)
+        ui.text(KD['subs'][name], (lx1 - 96, yy + 62), 20, (206, 212, 220) if on else MUTED, False, 'rm', a)
+        yy += rh
+    return ui.done()
 
 
 def page_kick(last, KD, f):
@@ -2290,7 +2368,18 @@ def build_kick(frames_at, tr, ball, ev):
               f'הכדור יצא מהר יותר: {SHOT["kmh"]:.0f} קמ״ש, בזווית {SHOT["launch"]:.0f}°', GREEN)]
     print('kick', R_['kick'], 'phases', R_['phases'], 'back', round(R_['back_knee']), 'contact', round(R_['contact_knee']),
           'force', round(R_['force']), 'side rpm', round(side), 'top rpm', round(top), part)
-    return dict(tiles=tiles, series=ser, phases=R_['phases'], cards=cards)
+    CU = None
+    cp = os.path.join(dm.ROOT, 'demo', 'clip_closeup.mp4')
+    if os.path.exists(cp):
+        cap = cv2.VideoCapture(cp); fr = []
+        while True:
+            ok, im = cap.read()
+            if not ok:
+                break
+            fr.append(im)
+        CU = dict(pickle.load(open(os.path.join(dm.ROOT, 'demo', 'clip_closeup.pkl'), 'rb')), frames=fr)
+    return dict(tiles=tiles, series=ser, phases=R_['phases'], cards=cards, good=R_['good'], ids=R_['ids'], kc=kc,
+                subs=subs, cu=CU, ball_px=ball_px, frames_at=frames_at)
 
 
 def main():
@@ -2478,9 +2567,11 @@ def main():
     print('key run', KR, KI and {k: KI[k] for k in ('green', 'red', 'line', 'static', 'n')})
     PH = SHOT
     if a.still is not None:
-        if 11e4 <= a.still < 13e4:
+        if 11e4 <= a.still < 14e4:
             last = frame_of(read(t_end - 0.05), t_end - 0.05, ctx)
-            if a.still < 12e4:
+            if a.still >= 13e4:
+                out = page_closeup(last, build_kick(lambda k: read(t_start + k / FPS), tr, ball, ev), a.still - 13e4)
+            elif a.still < 12e4:
                 out = page_kick(last, build_kick(lambda k: read(t_start + k / FPS), tr, ball, ev), 0.97)
             else:
                 out = page_physics(last, PH, (a.still - 12e4) or 0.97)
@@ -2599,7 +2690,8 @@ def main():
         put(prev)
     if SHOT:
         KD = build_kick(lambda k: frames[min(k, len(frames) - 1)], tr, ball, ev)
-        prev = run_pages([(KICK_S, lambda last, f: page_kick(last, KD, f)),
+        prev = run_pages(([(CLOSE_S, lambda last, f: page_closeup(last, KD, f))] if KD['cu'] else []) +
+                         [(KICK_S, lambda last, f: page_kick(last, KD, f)),
                           (PHYS_S, lambda last, f: page_physics(last, PH, f))], prev)
     prev = run_pages(pages[5:], prev)
     # the move explained: replay at double speed, frozen on each beat
