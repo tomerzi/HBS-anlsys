@@ -119,6 +119,7 @@ BEYOND_N = 3
 OUT_MAX = 300                 # frames (30 s) out without a restart: the normal restart rules apply again
 STILL_M, STILL_N = 0.5, 3     # a restart ball lies still (< 0.5 m) for 3 frames
 AIR_STEP, AIR_RMAX, AIR_MISS, AIR_COST = 15.0, 150.0, 25, 1.0   # air mode: window +15 px per unseen frame, 2.5 s
+SPEED_R = 0.4                 # search window grows by 0.4 x the ball's speed (px per frame)
 KICK_V = 90.0                 # after a kick the ball may leave in any direction at up to 90 px per 0.1 s
 NET_MIN = 0.3                 # ball-network peaks (on the gap frames) used as candidates from this score
 TURN_COST = 4.0               # a sharp turn (> 120 deg) with no player at the ball
@@ -250,10 +251,11 @@ def track(frames, anchors):
                     kicked = kick(f, sx0, sy0) or touch      # a player at the ball (now or where it was last seen)
                 else:
                     kicked = False
+                sp = math.hypot(vx, vy)                      # a fast ball: the prediction errs more
                 if h.air:
-                    r = min(R0 + AIR_STEP * h.miss, AIR_RMAX)
+                    r = min(R0 + AIR_STEP * h.miss + SPEED_R * sp, AIR_RMAX)
                 else:
-                    r = R_MAX if touch else min(R0 + R_STEP * h.miss, R_MAX)
+                    r = R_MAX if touch else min(R0 + R_STEP * h.miss + SPEED_R * sp, R_MAX)
                 for i, (cx, cy, cf, st, still_c) in enumerate(cands):
                     dd = math.hypot(cx - px, cy - py)
                     if dd > r and st != 'label':
