@@ -77,7 +77,7 @@ def analyse(POSE, ball_px, k_contact, fps, m_ball=0.43, v_ball=None):
 def foot_part(kmh, launch, rpm, side_rpm):
     """Which part of the foot, from what the ball did (the keypoints have no toes or laces)."""
     if kmh >= 60 and side_rpm >= 250:
-        return 'גב כף הרגל, בצד הפנימי', 'מכה חזקה עם סיבוב צד: הכדור נפגע מעט מחוץ למרכזו'
+        return 'החלק הפנימי של גב כף הרגל', 'מכה חזקה עם סיבוב צד: הכדור נפגע מעט מחוץ למרכזו'
     if kmh >= 55 and side_rpm < 250:
         return 'גב כף הרגל (השרוכים)', 'מהירות גבוהה וכמעט בלי סיבוב צד: מכה ישרה דרך מרכז הכדור'
     if side_rpm >= 250 and kmh < 75:

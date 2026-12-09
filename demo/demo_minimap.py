@@ -175,7 +175,7 @@ def find_touches(ball, tr):
         if a['Y'] > 0 >= b['Y']:
             w = a['Y'] / (a['Y'] - b['Y'])
             h = a['h'] + (b['h'] - a['h']) * w; u = a['X'] + (b['X'] - a['X']) * w
-            ev.append(dict(t=a['t'] + w * (b['t'] - a['t']), name='הכדור בקו השער', v=a['v'], h=h, top=h, dist=0.0,
+            ev.append(dict(t=a['t'] + w * (b['t'] - a['t']), name='הכדור פוגע במשקוף', v=a['v'], h=h, top=h, dist=0.0,
                            team=None, X=u, Y=0.0, kind='goalline', inside=abs(u) < 3.66))
     ev.sort(key=lambda e: e['t'])
     for n, e in enumerate(ev, 1):
@@ -391,7 +391,7 @@ def draw_video(img, st, t, ev, t0, t1):
         who = {'red': 'אדום', 'green': 'ירוק'}.get(e['team'])
         ui.text(e['name'] + (f'  ·  {who}' if who else ''), (x1 - 114, y1 + 52), 42, WHITE, True, 'rm', alpha)
         if e['kind'] == 'goalline':
-            sub = 'בגובה המשקוף, כ-2.4 מטר, בין הקורות'
+            sub = 'פגיעה במשקוף'
         elif e['top'] > AIR_M and e['name'] != 'נגיעה באוויר':
             sub = f'{e["v"]:.0f} קמ״ש  ·  עד {e["top"]:.1f} מטר באוויר  ·  {e["dist"]:.0f} מטר מהשער'
         else:
@@ -594,7 +594,7 @@ class MiniMap:
         if st['last_def'] is not None:
             a = P.px(U1 - 1, st['last_def'])
             pill(ui, (a[0] + 4, a[1]), 'קו ההגנה', 15, INK, GREEN, 'lm', (9, 4))
-        ui.text('שער B', P.px(0, -2.6), 15, WHITE, True, 'mm')
+        ui.text('השער', P.px(0, -2.6), 15, WHITE, True, 'mm')
         # header
         ui.text('מבט מלמעלה', (PW - 32, 44), 40, WHITE, True, 'rm')
         ui.text('השער למעלה, ההתקפה עולה אליו  ·  מקווקו: לא נראה במצלמה', (PW - 32, 90), 20, MUTED, False, 'rm')
@@ -647,7 +647,7 @@ class MiniMap:
             col = TEAM.get(e['team'], WHITE) if e['kind'] == 'touch' else BALL
             ui.d.ellipse((gx(e['t']) - 4, gb - 4, gx(e['t']) + 4, gb + 4), fill=(*col, 255))
         # legend, one row
-        items = [('dot', RED, 'אדום'), ('dot', GREEN, 'ירוק'), ('dot', GREY, 'שוער/שופט'), ('ball', BALL, 'הכדור'),
+        items = [('dot', RED, 'אדום'), ('dot', GREEN, 'ירוק'), ('dot', GREY, 'שוער או שופט'), ('ball', BALL, 'הכדור'),
                  ('ring', WHITE, 'על הכדור'), ('num', WHITE, 'נגיעה'), ('zone', ZONE, 'אזור Assist'), ('dash', GREEN, 'קו ההגנה')]
         x = x2 - 4; y = VH - 34
         for kind, col, lab in items:
@@ -929,13 +929,13 @@ def qa_items(A, ev, ball):
            'ההגנה הירוקה, עם יתרון מספרי ברור על התוקפים' if gb > rb + 1 else
            ('היה שוויון מספרי ברחבה' if abs(gb - rb) <= 1 else 'התוקפים האדומים')),
           ('האם היה לחץ על הבועט?',
-           'כן. מגן ירוק היה צמוד לכדור כשנבעט' if press < 1.5 else
+           'כן. מגן ירוק היה צמוד לבועט ברגע הבעיטה' if press < 1.5 else
            ('לחץ חלקי: מגן היה קרוב אבל לא צמוד' if press < 4 else 'לא. הבועט היה חופשי')),
           ('איך ההגנה הגיבה?',
            f'נסוגה לאורך כל המהלך עד קרוב לקו השער, והתרכזה {where_most(greenS)}' if ln and ln[0] - ln[-1] > 8
            else f'החזיקה את הקו והתרכזה {where_most(greenS)}'),
           ('איך המהלך נגמר?',
-           'בעיטה גבוהה שהגיעה לקו השער בגובה המשקוף. מהמצלמה אי אפשר לקבוע בוודאות אם נכנסה' if gl
+           'בעיטה חזקה שפגעה במשקוף, עפה גבוה למעלה ונחתה ליד קו השער' if gl
            else 'הכדור לא הגיע לקו השער'),
           ('מה אפשר ללמוד מזה?',
            'ההגנה הצליחה להציף את הרחבה, אבל השאירה את אזור ה-Assist פתוח למסירה. לתוקפים חסרו שחקנים ברחבה'
@@ -1029,7 +1029,7 @@ def page_analyst(bg, A, ev, ball, mm_shot, f, P=None):
     ln = [r['line'] for r in s if r['line'] is not None]
     rb, gb = sh.get('red_box', 0), sh.get('green_box', 0)
     notes = [(f'{rb} מול {gb} ברחבה ברגע הבעיטה', 'יתרון מספרי להגנה הירוקה' if gb > rb else 'התוקפים לא בנחיתות מספרית', RED),
-             (f'לחץ צמוד: {sh.get("press") or 0:.1f} מטר', 'המרחק של הירוק הקרוב מהכדור, בבעיטה', GREEN),
+             (f'לחץ על הבועט: {sh.get("press") or 0:.1f} מטר', 'המרחק של המגן הקרוב מהכדור, ברגע הבעיטה', GREEN),
              (f'{100 * A["air"]:.0f}% מהזמן הכדור באוויר', 'משחק ישיר, הרבה כדורים גבוהים' if A['air'] > 0.35 else 'משחק על הדשא', BALL)]
     if ln:
         notes.append((f'קו ההגנה נסוג {ln[0] - ln[-1]:.0f} מטר', f'{ln[0]:.0f} מטר מהשער בהתחלה, {ln[-1]:.0f} בסוף', GREEN))
@@ -1045,8 +1045,8 @@ def page_analyst(bg, A, ev, ball, mm_shot, f, P=None):
     tiles = [(f'{100 * A["poss"]["red"]:.0f}%', 'החזקה של האדומים', RED),
              (f'{100 * A["poss"]["green"]:.0f}%', 'החזקה של הירוקים', GREEN),
              (f'{100 * A["air"]:.0f}%', 'מהזמן הכדור באוויר', BALL),
-             (f'{sh.get("press") or 0:.1f} מטר', 'הירוק הקרוב לכדור, בבעיטה', GREEN),
-             (f'{rb} מול {gb}', 'אדום מול ירוק ברחבה, בבעיטה', WHITE),
+             (f'{sh.get("press") or 0:.1f} מטר', 'המגן הקרוב לכדור, ברגע הבעיטה', GREEN),
+             (f'{rb} מול {gb}', 'אדום מול ירוק ברחבה, ברגע הבעיטה', WHITE),
              (f'{A["line_avg"]:.0f} מטר' if A['line_avg'] else '-', 'גובה ממוצע של קו ההגנה', GREEN)]
     tw = (R - L - 5 * 20) // 6
     for k, (val, lab, col) in enumerate(tiles):
