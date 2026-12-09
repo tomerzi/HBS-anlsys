@@ -128,6 +128,27 @@ def cone_pts(u, d, v, radius, n=9):
     return pts
 
 
+def gaze_len(u, d, v, players, R, half=30):
+    """How far a player's gaze mark may reach before it runs into another player: half the way to the nearest one ahead."""
+    a0 = math.atan2(v[1], v[0]); L = R
+    for _, _, u2, d2, *_ in players:
+        dx, dy = u2 - u, d2 - d; dist = math.hypot(dx, dy)
+        if dist < 0.3:
+            continue
+        da = abs((math.atan2(dy, dx) - a0 + math.pi) % (2 * math.pi) - math.pi)
+        if da < math.radians(half):
+            L = min(L, 0.5 * dist)
+    return max(L, 0.9)
+
+
+def arrow_pts(u, d, v, L, w=0.22, hw=0.6, hl=0.8):
+    """A flat arrow on the grass: a thin shaft and a head, L metres from the feet."""
+    n = math.hypot(*v) or 1; ex, ey = v[0] / n, v[1] / n; nx, ny = -ey, ex
+    s0 = 0.35; s1 = max(L - hl, s0 + 0.1)
+    P_ = [(s0, -w), (s1, -w), (s1, -hw), (L, 0), (s1, hw), (s1, w), (s0, w)]
+    return [(u + a * ex + b * nx, d + a * ey + b * ny) for a, b in P_]
+
+
 # ------------------------------------------------------------------ the match video: only what is on the pitch
 def draw_video(img, st, t):
     if not st:
@@ -149,20 +170,18 @@ def draw_video(img, st, t):
         if v is not None and tm != 'other':
             looks.append((np.array([(box[0] + box[2]) / 2, box[3]]), dm.to_img(st['W2I'], u, d), u, d, v, tm,
                           st.get('looks_at', {}).get(tid) == 'ball'))
-    for on_ball, scale in ((False, 0.45), (True, 1.0)):   # looking at the ball: solid; elsewhere: faint
-        for rad, al in ((CONE_M, 0.18), (CONE_M * 0.66, 0.18), (CONE_M * 0.33, 0.22)):
-            cones = img.copy(); any_ = False
-            for foot, base_, u, d, v, tm, ob in looks:
-                if ob != on_ball:
-                    continue
-                p = np.array([foot + dm.to_img(st['W2I'], a, b_) - base_ for a, b_ in cone_pts(u, d, v, rad)], np.int32)
-                cv2.fillPoly(cones, [p], bgr(TEAM[tm]), cv2.LINE_AA); any_ = True
-            if any_:
-                blend(img, cones, al * scale)
-    for foot, base_, u, d, v, tm, ob in looks:
-        if ob:
-            p = np.array([foot + dm.to_img(st['W2I'], a, b_) - base_ for a, b_ in cone_pts(u, d, v, CONE_M)], np.int32)
-            cv2.polylines(img, [p], True, bgr(TEAM[tm]), 2, cv2.LINE_AA)
+    for on_ball in (False, True):                      # looking at the ball: solid; elsewhere: faint
+        arr = img.copy(); outl = []
+        for foot, base_, u, d, v, tm, ob in looks:
+            if ob != on_ball:
+                continue
+            L = gaze_len(u, d, v, st['players'], CONE_M)
+            p = np.array([foot + dm.to_img(st['W2I'], a, b_) - base_ for a, b_ in arrow_pts(u, d, v, L)], np.int32)
+            cv2.fillPoly(arr, [p], bgr(TEAM[tm]), cv2.LINE_AA); outl.append(p)
+        if outl:
+            blend(img, arr, 0.85 if on_ball else 0.4)
+            if on_ball:
+                cv2.polylines(img, outl, True, bgr(INK), 1, cv2.LINE_AA)
     b = st['b']
     if b:
         pts = [(int(r['x']), int(r['y'])) for r in st['trail']]; n = len(pts)
@@ -199,7 +218,7 @@ def draw_video(img, st, t):
             pill(ui, (VW_R - 24, 44), 'הכדור באזור ה-Assist', 26, INK, ZONE, 'rm', (18, 9))
         img = ui.done()
     ui = UI(img)
-    pill(ui, (24, 1080 - 34), 'משולש: לאן השחקן מסתכל  ·  מלא: על הכדור  ·  שקוף: למקום אחר (הערכה מתנוחת הגוף)', 20, WHITE, (12, 15, 22), 'lm',
+    pill(ui, (24, 1080 - 34), 'חץ על הדשא: לאן השחקן מסתכל  ·  מלא: על הכדור  ·  שקוף: למקום אחר (הערכה מתנוחת הגוף)', 20, WHITE, (12, 15, 22), 'lm',
          (14, 7), alpha=215)
     return ui.done()
 
@@ -396,7 +415,7 @@ class Panel:
             if v is None or tm == 'other' or not (U0 <= u <= U1 and D0 <= d <= D1):
                 continue
             col = LOOK_COL.get(st.get('looks_at', {}).get(tid), GREY) if by_target else TEAM[tm]
-            cv2.fillPoly(ov, [np.array([P.px(a, b_) for a, b_ in cone_pts(u, d, v, 7.0 if by_target else 5.5)], np.int32)],
+            cv2.fillPoly(ov, [np.array([P.px(a, b_) for a, b_ in cone_pts(u, d, v, gaze_len(u, d, v, st['players'], 7.0 if by_target else 5.5, CONE_DEG + 8))], np.int32)],
                          bgr(col), cv2.LINE_AA)
         blend(img, ov, 0.62 if by_target else 0.42)
         for tid, tm, u, d, _ in sorted(st['players'], key=lambda p: p[1] == 'red'):
@@ -1330,7 +1349,7 @@ def main():
         tb = beats[3]['t']; im, st = at(tb)
         c = dm.to_img(st['W2I'], 0, 12)
         out.append(dict(img=vcrop(im, c[0], c[1], 900, asp), name='כיוון מבט', col=RED,
-                        without='לא רואים לאן כל שחקן מסתכל', **{'with': 'משולש מבט לכל שחקן: מי עוקב אחרי הכדור'}))
+                        without='לא רואים לאן כל שחקן מסתכל', **{'with': 'חץ מבט לכל שחקן: מי עוקב אחרי הכדור'}))
         P = panel.P
         mp = im[P.oy - 8:P.oy + P.ph + 8, P.ox - 8:P.ox + P.pw + 8]
         hh = int(mp.shape[1] / asp); mp = mp[max(0, mp.shape[0] // 2 - hh // 2 - 40):][:hh]
