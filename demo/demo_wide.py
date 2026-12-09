@@ -37,9 +37,9 @@ SY0, SY1 = VY + VHT + 24, CH - M                      # strip under the video
 CARD = (20, 25, 34, 240)
 CARD_HI = (28, 34, 46, 255)
 TRANS_S = 0.45
-OUTRO_S, HEAT_S, ANALYST_S, QA_S, GAZE_S = 4.0, 7.0, 8.0, 12.0, 9.0
+OUTRO_S, HEAT_S, ANALYST_S, QA_S, GAZE_S, VISION_S = 4.0, 7.0, 8.0, 12.0, 9.0, 10.0
 SR_CLIP = os.environ.get('SR_CLIP', '')                 # the clip after Real-ESRGAN, 1920x1080 (sr_frames.py)
-CHAPTERS = ['המהלך', 'במספרים', 'איפה', 'ניתוח', 'מבט', 'שאלות', 'הסיפור', 'הערך']
+CHAPTERS = ['המהלך', 'במספרים', 'איפה', 'ניתוח', 'מבט', 'לוח', 'שאלות', 'הסיפור', 'הערך']
 
 
 def back_out(x, s=1.7):
@@ -871,7 +871,7 @@ def page_gaze(last, G, gmap, f):
 def page_qa(last, A, ev, ball, f):
     img = page_bg(last); W = CW
     ui = UI(img); a = int(255 * ease(f / 0.1))
-    title(ui, 5, 'מה הסרטון מראה לנו', 'השאלות שאנליסט שואל, והתשובות שעולות מהנתונים', a)
+    title(ui, 6, 'מה הסרטון מראה לנו', 'השאלות שאנליסט שואל, והתשובות שעולות מהנתונים', a)
     qa = dm.qa_items(A, ev, ball)
     w = A.get('watch') or {}
     if w.get('green') is not None:
@@ -1114,7 +1114,7 @@ def story_frame(img720, t, beats, bi, fz, ctx, P2):
             x, y = pm.px(e['X'], e['Y']); col = TEAM.get(e['team'], WHITE) if e['kind'] == 'touch' else BALL
             ui.d.ellipse((x - 14, y - 14, x + 14, y + 14), fill=(*col, 240), outline=(*INK, 255), width=2)
             ui.text(str(e['n']), (x, y), 16, INK, True, 'mm')
-    title(ui, 6, 'מה ראינו', 'המהלך צעד אחר צעד, ומה הניתוח הוסיף בכל רגע', 255)
+    title(ui, 7, 'מה ראינו', 'המהלך צעד אחר צעד, ומה הניתוח הוסיף בכל רגע', 255)
     ui.text('שחזור מלמעלה', (CW - 60, pm.oy - 30), 24, MUTED, True, 'rm')
     # what the analysis added here
     fx0, fx1, fy0, fy1 = pm.ox - 8, CW - 60, pm.oy + pm.ph + 40, SYV + STORY_H + 250
@@ -1158,6 +1158,302 @@ def story_frame(img720, t, beats, bi, fz, ctx, P2):
     return ui.done()
 
 
+
+# ------------------------------------------------------------------ the move on a game board
+import demo_board as db
+
+BLIND_R, BLIND_DEG, DANGER_D = 35.0, 40.0, 30.0
+BOARD_SPEED, BOARD_FREEZE = 1, 2.6
+BX0, BY0, BW, BH = 40, 180, 1760, 1150
+_BGLOW = None                 # where the board sits on the canvas
+
+
+def blind(st):
+    """Attackers within DANGER_D of the goal that no defender is looking towards (defenders with a known gaze)."""
+    if not st:
+        return [], 0
+    gzd = st.get('gaze', {})
+    defs = [(u, d, gzd[tid]) for tid, tm, u, d, _ in st['players'] if tm == 'green' and tid in gzd]
+    out = []
+    for tid, tm, u, d, _ in st['players']:
+        if tm != 'red' or d > DANGER_D:
+            continue
+        seen = False
+        for gu, gd, v in defs:
+            dx, dy = u - gu, d - gd; dist = math.hypot(dx, dy)
+            if dist > BLIND_R:
+                continue
+            da = abs((math.atan2(dy, dx) - math.atan2(v[1], v[0]) + math.pi) % (2 * math.pi) - math.pi)
+            if da < math.radians(BLIND_DEG):
+                seen = True; break
+        if not seen:
+            out.append(tid)
+    return out, len(defs)
+
+
+LESSON = {'בנייה': 'הכדור רחוק מהשער. המגינים מסתכלים לכל הכיוונים ושומרים על המבנה',
+          'הרמה': 'כדור גבוה מושך את העיניים: רוב המגינים מסתכלים למעלה, על הכדור',
+          'אזור Assist': 'הכדור נכנס לאזור המסוכן וההגנה נסגרת לעברו',
+          'הרחבה': 'הרבה מגינים ברחבה, אבל לא כולם רואים את התוקף שלידם',
+          'בעיטה': 'ברגע הבעיטה: מי עוקב אחרי הכדור, ומי מאבד את התוקף שלו',
+          'קו השער': 'הכדור מגיע לקו השער בגובה המשקוף'}
+
+
+def board_cam(st, fz, bt):
+    """Where the board camera looks: the whole half by default, closer in on a frozen beat."""
+    b = st['b'] if st else None
+    wide = (0.3 * b['X'], 0.5 * 20.0 + 0.5 * min(max(b['Y'], 8.0), 36.0), 44.0, 44.0) if b else (0.0, 20.0, 44.0, 44.0)
+    if fz is None or not st or not bt:
+        return wide
+    if bt['focus'] == 'box':
+        c = (0.0, 9.0)
+    else:
+        b = st['b']; c = (b['X'], b['Y']) if b else (0.0, 15.0)
+    close = (0.55 * c[0], max(6.0, min(c[1], 26.0)), 40.0, 30.0)
+    k = ease(fz / 0.25) * (1 - ease((fz - 0.82) / 0.18))
+    return db.lerp_cam(wide, close, k)
+
+
+def board_frame(t, beats, bi, fz, ctx, B):
+    tr, ball, ev = ctx['tr'], ctx['ball'], ctx['ev']
+    st = state(tr, ball, ev, t)
+    bt = beats[bi] if bi is not None else None
+    fu, fd, dist, hgt = board_cam(st, fz, bt)
+    cam = db.Camera(BW, BH, (fu, fd), dist, hgt, 44.0, BX0, BY0)
+    img = base()
+    global _BGLOW
+    if _BGLOW is None:
+        yy_, xx_ = np.mgrid[0:CH, 0:CW]
+        g_ = np.exp(-(((xx_ - BX0 - BW / 2) / (BW * 0.6)) ** 2 + ((yy_ - BY0 - BH * 0.45) / (BH * 0.6)) ** 2))
+        _BGLOW = np.clip(img + g_[..., None] * np.array([26, 22, 16]), 0, 255).astype(np.uint8)
+    img[:] = _BGLOW
+    P = B.P; layer = B.tex.copy()
+    zones = dm.make_zones_B()
+    if st and st.get('ball_zone'):
+        ov = layer.copy()
+        P.zones(ov, zones, active=st.get('inside', ()), fill=True)
+        blend(layer, ov, 0.5)
+    P.lines(layer, th=3)
+    # the ball's path so far
+    rows = [r for r in ball.rows if r['t'] <= t]
+    if len(rows) > 1:
+        pts = np.int32([P.px(r['X'], r['Y']) for r in rows])
+        cv2.polylines(layer, [pts], False, bgr(BALL), 5, cv2.LINE_AA)
+    pulse = 0.5 + 0.5 * math.sin(t * 7)
+    bl, ndef = blind(st)
+    if st:
+        # shadows, then where everyone looks
+        sh = layer.copy()
+        for tid, tm, u, d, _ in st['players']:
+            c = P.px(u - 0.5, d - 0.3)
+            cv2.ellipse(sh, c, (int(1.0 * db.TEX_S), int(0.75 * db.TEX_S)), 0, 0, 360, (10, 18, 14), -1, cv2.LINE_AA)
+        b = st['b']
+        if b:
+            r_ = 0.45 + 0.08 * b['h']
+            cv2.ellipse(sh, P.px(b['X'], b['Y']), (int(r_ * db.TEX_S), int(r_ * db.TEX_S)), 0, 0, 360, (10, 18, 14), -1, cv2.LINE_AA)
+        blend(layer, cv2.GaussianBlur(sh, (0, 0), 6), 0.5)
+        gzd = st.get('gaze', {}); la = st.get('looks_at', {})
+        for on_ball, al in ((False, 0.22), (True, 0.55)):
+            ov = layer.copy(); any_ = False
+            for tid, tm, u, d, _ in st['players']:
+                v = gzd.get(tid)
+                if v is None or tm == 'other' or (la.get(tid) == 'ball') != on_ball:
+                    continue
+                L = gaze_len(u, d, v, st['players'], 7.5, CONE_DEG + 8)
+                cv2.fillPoly(ov, [np.int32([P.px(a, b_) for a, b_ in cone_pts(u, d, v, L)])], bgr(TEAM[tm]), cv2.LINE_AA)
+                any_ = True
+            if any_:
+                blend(layer, ov, al)
+        for tid, tm, u, d, _ in st['players']:
+            if tid in bl:
+                cv2.circle(layer, P.px(u, d), int((1.5 + 0.3 * pulse) * db.TEX_S), bgr(RED), 4, cv2.LINE_AA)
+    B.ground(cam, layer, img)
+    ui_marks = []
+    if st:
+        items = []
+        for tid, tm, u, d, _ in st['players']:
+            x0, y0, h, z = B.pawn_h(cam, u, d, db.PAWN_H)
+            items.append((z, 'p', tid, tm, x0, y0, h))
+        b = st['b']
+        if b:
+            (bx, by), z = cam.project(b['X'], b['Y'], b['h'] + db.BALL_R)
+            (gx, gy), _ = cam.project(b['X'], b['Y'], 0)
+            (_, ty), _ = cam.project(b['X'], b['Y'], b['h'] + 2 * db.BALL_R)
+            (_, ly), _ = cam.project(b['X'], b['Y'], b['h'])
+            items.append((z - 0.01, 'b', bx, by, ly - ty, gx, gy, b['h']))
+        for it in sorted(items, key=lambda q: -q[0]):
+            if it[1] == 'p':
+                _, _, tid, tm, x0, y0, h = it
+                spr = (B.sprites_hi if tid == st['holder'] else B.sprites)[tm]
+                db.paste(img, spr, x0, y0 + h * (45 / 320) / (275 / 320), h / (275 / 320))
+                if tid in bl:
+                    ui_marks.append((x0, y0 - h * 1.05 / (275 / 320) * (275 / 320) - 10))
+            else:
+                _, _, bx, by, hs, gx, gy, hh = it
+                if hh > 0.8:
+                    dashed(img, (int(gx), int(gy)), (int(bx), int(by + hs / 2)), bgr(BALL), 2, 8, 7)
+                db.paste(img, B.ball, bx, by + hs / 2, hs)
+    ui = UI(img)
+    if True and st and fz is not None and st['b']:
+        # frozen: who is watching the ball, drawn as sight lines from the defenders' heads
+        b = st['b']; bc = cam.px(b['X'], b['Y'], b['h'] + db.BALL_R)
+        k = ease(fz / 0.3)
+        for tid, tm, u, d, _ in st['players']:
+            if tm == 'green' and st.get('looks_at', {}).get(tid) == 'ball':
+                hc = cam.px(u, d, db.PAWN_H * 0.9)
+                ui.d.line((hc, (int(hc[0] + (bc[0] - hc[0]) * k), int(hc[1] + (bc[1] - hc[1]) * k))),
+                          fill=(*BALL, 170), width=3)
+    for x, y in ui_marks:
+        pill(ui, (int(x), int(y)), 'אף מגין לא רואה אותו', 20, WHITE, RED, 'mb', (12, 6), alpha=int(200 + 55 * pulse))
+    for e in ev:
+        if e['t'] <= t and e['kind'] == 'touch':
+            x, y = cam.px(e['X'], e['Y'])
+            col = TEAM.get(e['team'], WHITE)
+            ui.d.ellipse((x - 15, y - 15, x + 15, y + 15), fill=(*col, 235), outline=(*INK, 255), width=2)
+            ui.text(str(e['n']), (x, y), 16, INK, True, 'mm')
+    bimg = ui.done()
+    img = base(); put_at(img, bimg[BY0:BY0 + BH, BX0:BX0 + BW].copy(), BX0, BY0, BW, BH, r=28)
+    ui = UI(img)
+    title(ui, 5, 'המהלך על לוח המשחק', 'כל שחקן הוא כלי משחק. המשולש על הדשא: לאן הוא מסתכל', 255)
+    # the side column: the beats, what we saw, what the eyes tell
+    xr, xl = CW - 60, BX0 + BW + 40
+    y = 200
+    for i, b_ in enumerate(beats):
+        on = i == bi; done = bi is not None and i < bi
+        ui.card((xl, y, xr, y + 54), fill=(*b_['col'], 255) if on else ((40, 46, 58, 255) if done else (26, 31, 42, 255)), r=27)
+        ui.text(f'{i + 1}  {b_["step"]}', (xr - 26, y + 27), 24, INK if on else (WHITE if done else MUTED), True, 'rm')
+        y += 64
+    y += 20
+    ui.card((xl, y, xr, CH - 110), fill=(22, 27, 36, 245), r=24)
+    if bt:
+        al = 255 if fz is None or fz > 0.12 else int(255 * fz / 0.12)
+        ui.text(bt['head'], (xr - 30, y + 50), 36, WHITE, True, 'rm', al)
+        ui.text(bt['sub'], (xr - 30, y + 98), 24, (200, 206, 214), False, 'rm', al)
+        ui.text('מה ראינו', (xr - 30, y + 160), 22, MUTED, True, 'rm', al)
+        words = LESSON.get(bt['step'], '').split(' '); lines, cur = [], ''
+        for wd in words:
+            t_ = (cur + ' ' + wd).strip()
+            if font(28).getlength(t_) > (xr - xl - 60) and cur:
+                lines.append(cur); cur = wd
+            else:
+                cur = t_
+        lines.append(cur)
+        for j, l_ in enumerate(lines[:3]):
+            ui.text(l_, (xr - 30, y + 204 + j * 40), 28, WHITE, False, 'rm', al)
+    else:
+        ui.text('המהלך מתחיל', (xr - 30, y + 50), 36, MUTED, True, 'rm')
+    yy = y + 350
+    ui.d.line((xl + 30, yy - 24, xr - 30, yy - 24), fill=(52, 58, 70, 255), width=2)
+    ui.text('העיניים, עכשיו', (xr - 30, yy + 10), 22, MUTED, True, 'rm')
+    n, of = st['watch']['green'] if st else (0, 0)
+    ui.text(f'{n} מתוך {of}', (xr - 30, yy + 64), 44, GREEN, True, 'rm')
+    ui.text('מגינים מסתכלים על הכדור', (xr - 30, yy + 108), 24, (200, 206, 214), False, 'rm')
+    for k_ in range(of):
+        cx = xr - 40 - k_ * 34
+        ui.d.ellipse((cx - 12, yy + 140 - 12, cx + 12, yy + 140 + 12), fill=(*GREEN, 255) if k_ < n else (46, 52, 64, 255))
+    ui.text(f'{len(bl)}', (xr - 30, yy + 210), 44, RED, True, 'rm')
+    ui.text('תוקפים קרובים לשער שאף מגין לא מסתכל לכיוונם', (xr - 30, yy + 254), 22, (200, 206, 214), False, 'rm')
+    pill(ui, (BX0, CH - 52), EST + '  ·  כיוון המבט: מתנוחת הגוף', 20, EST_C, EST_BG, 'lm', (14, 7), outline=(*EST_C, 200))
+    x = CW - 60
+    for lab, col in (('תוקף', RED), ('מגין', GREEN), ('הכדור', BALL)):
+        ui.d.ellipse((x - 22, CH - 64, x - 2, CH - 44), fill=(*col, 255))
+        ui.text(lab, (x - 32, CH - 54), 22, (206, 212, 220), False, 'rm')
+        x -= 32 + 22 * len(lab) // 2 + 50
+    return ui.done()
+
+
+
+def page_vision(last, VS, beats, f):
+    """What the eyes teach: over the move, how many defenders watched the ball and how many attackers no one watched."""
+    img = page_bg(last); ui = UI(img); a = int(255 * ease(f / 0.1))
+    title(ui, 4, 'מה המבט מלמד אותנו', 'לאורך כל המהלך: כמה מגינים הסתכלו על הכדור, וכמה תוקפים נשארו מחוץ לשדה הראייה', a)
+    VS = [v for v in VS if v[0] <= beats[-1]['t'] + 0.2]
+    t0, t1 = VS[0][0], VS[-1][0]
+    x0, x1, y0, y1 = 200, CW - 200, 330, 820
+    X = lambda t: x1 - (t - t0) / (t1 - t0) * (x1 - x0)          # time runs right to left
+    ui.card((60, 210, CW - 60, 960), fill=(18, 22, 30, 235), r=26)
+    ui.text('אחוז המגינים שמסתכלים על הכדור', (CW - 90, 250), 26, GREEN, True, 'rm', a)
+    ui.text('עמודות: תוקפים קרובים לשער שאף מגין לא מסתכל לכיוונם', (110, 250), 24, RED, True, 'lm', a)
+    for pc in (0, 50, 100):
+        y = y1 - (y1 - y0) * pc / 100
+        ui.d.line((x0, y, x1, y), fill=(52, 58, 72, a), width=1 if pc else 2)
+        ui.text(f'{pc}%', (x1 + 70, y), 22, MUTED, False, 'rm', a)
+    mb = max(3, max(v[3] for v in VS))
+    for k in range(1, mb + 1):
+        y = y1 - (y1 - y0) * k / mb
+        ui.text(str(k), (x0 - 40, y), 22, (200, 110, 120), False, 'mm', a)
+    g = ease((f - 0.08) / 0.5); tcut = t0 + (t1 - t0) * g
+    # green line: share of defenders watching the ball, smoothed
+    sm = []
+    for i in range(len(VS)):
+        w_ = [VS[j] for j in range(max(0, i - 3), min(len(VS), i + 4)) if VS[j][2]]
+        sm.append((VS[i][0], 100 * sum(v[1] for v in w_) / max(sum(v[2] for v in w_), 1)))
+    pts = [(X(t), y1 - (y1 - y0) * p / 100) for t, p in sm if t <= tcut]
+    if len(pts) > 1:
+        ui.d.polygon(pts + [(pts[-1][0], y1), (pts[0][0], y1)], fill=(*GREEN, int(a * 0.16)))
+    # red bars: attackers in the blind side
+    bw = (x1 - x0) / len(VS) * 0.8
+    for t, n, of, nb in VS:
+        if t > tcut or nb == 0:
+            continue
+        x = X(t); h = (y1 - y0) * nb / mb
+        ui.d.rectangle((x - bw / 2, y1 - h, x + bw / 2, y1), fill=(*RED, int(a * 0.8)))
+    if len(pts) > 1:
+        ui.d.line(pts, fill=(*GREEN, a), width=6, joint='curve')
+    # the beats
+    lastx, row = None, 0
+    for i, b in enumerate(beats):
+        x = X(b['t'])
+        row = 1 - row if lastx is not None and abs(lastx - x) < 190 else 0; lastx = x
+        if b['t'] > tcut:
+            continue
+        for yy in range(y0 - 10, y1 + 18 + 44 * row, 18):
+            ui.d.line((x, yy, x, yy + 9), fill=(*b['col'], 150), width=2)
+        pill(ui, (x, y1 + 40 + 44 * row), f'{i + 1} {b["step"]}', 21, INK, b['col'], 'mm', (12, 6), alpha=a)
+    # the moment with the most attackers unseen
+    pk = max(VS, key=lambda v: (v[3], -abs(v[0] - beats[-2]['t'])))
+    if pk[3] and pk[0] <= tcut:
+        x = min(max(X(pk[0]), x0 + 330), x1 - 330); y = max(y1 - (y1 - y0) * pk[3] / mb - 40, y0 + 10)
+        pill(ui, (x, y), f'כאן {pk[3]} תוקפים לא היו בשדה הראייה של אף מגין', 22, WHITE, RED, 'mm', (14, 7), alpha=a)
+    ui.text('תחילת המהלך', (x1, y1 + 120), 20, MUTED, False, 'rm', a); ui.text('קו השער', (x0, y1 + 120), 20, MUTED, False, 'lm', a)
+    # what it teaches, in three cards
+    w_all = 100 * sum(v[1] for v in VS) / max(sum(v[2] for v in VS), 1)
+    share_bl = 100 * np.mean([v[3] > 0 for v in VS])
+    hi_ = [v[3] for v in VS if v[2] and v[1] / v[2] >= 0.6]; lo_ = [v[3] for v in VS if v[2] and v[1] / v[2] < 0.4]
+    seg = []
+    for k in range(len(beats) - 1):
+        w_ = [v[3] > 0 for v in VS if beats[k]['t'] <= v[0] < beats[k + 1]['t']]
+        seg.append((np.mean(w_) if w_ else 0, k))
+    sv, sk = max(seg)
+    seg_txt = f'בעיקר בין "{beats[sk]["step"]}" ל"{beats[sk + 1]["step"]}" ({100 * sv:.0f}% מהזמן שם)' if sv else ''
+    lob = next((b for b in beats if b['step'] == 'הרמה'), None)
+    ln, lo = lob['st']['watch']['green'] if lob else (0, 0)
+    shot = next((b for b in beats if b['step'] == 'בעיטה'), None)
+    sn, so = shot['st']['watch']['green'] if shot else (0, 0)
+    sb = len(blind(shot['st'])[0]) if shot else 0
+    cards = [('עין על הכדור', GREEN, f'{w_all:.0f}% מהזמן',
+              ['בממוצע, מגין הסתכל על הכדור פחות ממחצית הזמן' if w_all < 50 else 'בממוצע, רוב המגינים הסתכלו על הכדור',
+               f'בהרמה: {ln} מתוך {lo}. כדור גבוה מושך את כל העיניים' if lo else '']),
+             ('הצד העיוור', RED, f'{share_bl:.0f}% מהזמן',
+              ['היה תוקף, עד 30 מטר מהשער, שאף מגין לא הסתכל לכיוונו', seg_txt]),
+             ('רגע הבעיטה', BALL, f'{sn} מתוך {so} מגינים',
+              ['הסתכלו על הכדור כשהבעיטה יצאה', f'ו-{sb} תוקפים היו מחוץ לשדה הראייה' if sb else 'וכל התוקפים הקרובים היו בשדה הראייה של מגין'])]
+    cw = (CW - 120 - 2 * 40) // 3; yc = 1000; hc = 300
+    for k, (head, col, big, lines) in enumerate(cards):
+        ak = int(255 * ease((f - 0.45 - 0.07 * k) / 0.2)); dy = int((1 - back_out((f - 0.45 - 0.07 * k) / 0.25)) * 40)
+        xr = CW - 60 - k * (cw + 40); xl = xr - cw
+        ui.card((xl, yc + dy, xr, yc + hc + dy), fill=(22, 27, 36, ak), r=24)
+        ui.d.rounded_rectangle((xr - 12, yc + dy, xr, yc + hc + dy), 6, fill=(*col, ak))
+        ui.text(head, (xr - 36, yc + 46 + dy), 28, col, True, 'rm', ak)
+        ui.text(big, (xr - 36, yc + 116 + dy), 56, WHITE, True, 'rm', ak)
+        for j, l_ in enumerate(lines):
+            ui.text(l_, (xr - 36, yc + 190 + j * 42 + dy), 26, (200, 206, 214), False, 'rm', ak)
+    ag = int(255 * ease((f - 0.5) / 0.2))
+    pill(ui, (60, CH - 52), 'שדה ראייה: 40° לכל צד ועד 35 מטר  ·  כיוון המבט מתנוחת הגוף  ·  ' + EST, 20, EST_C, EST_BG,
+         'lm', (14, 7), alpha=ag, outline=(*EST_C, ag))
+    return ui.done()
+
+
 def features_page(last, tiles, f):
     """What the analysis adds: each tool, a real piece of the video, before and after."""
     img = page_bg(last)
@@ -1180,7 +1476,7 @@ def features_page(last, tiles, f):
             img[y1 + 16:y1 + 16 + ih, x1 + 16:x1 + 16 + iw] = (roi * (1 - g) + cimg * g).astype(np.uint8)
         boxes.append((x1, x2, y1, g))
     ui = UI(img); a = int(255 * ease(f / 0.1))
-    title(ui, 7, 'מה הניתוח מוסיף', 'כל כלי, על הסרטון עצמו: מה רואים בלעדיו, ומה יודעים איתו', a)
+    title(ui, 8, 'מה הניתוח מוסיף', 'כל כלי, על הסרטון עצמו: מה רואים בלעדיו, ומה יודעים איתו', a)
     for (x1, x2, y1, g), tl in zip(boxes, tiles):
         ak = int(255 * g)
         if ak <= 0:
@@ -1222,7 +1518,7 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--slow', type=float, default=1.0)
     ap.add_argument('--height', type=int, default=1440)
-    ap.add_argument('--still', type=float, default=None, help='video time (s), or -2 rotate, -1 intro, 1e4 numbers, 2e4 where, 3e4 analyst, 4e4 gaze, 5e4 questions, 7e4+i story beat i, 8e4 value')
+    ap.add_argument('--still', type=float, default=None, help='video time (s), or -2 rotate, -1 intro, 1e4 numbers, 2e4 where, 3e4 analyst, 4e4 gaze, 5e4 vision, 6e4 questions, 7e4+i story beat i, 8e4 value, 9e4+i board beat i (+0.6: not frozen)')
     a = ap.parse_args()
 
     ball = dm.Ball()
@@ -1271,6 +1567,15 @@ def main():
             zone_t = tt
     share = {tm: (n / of if of else None) for tm, (n, of) in wsum.items()}
     A['watch'] = share
+    VS = []                                                   # the eyes over the move: (t, watching, of, blind attackers)
+    for k in range(0, len(dm.PER or []), 2):
+        tt = t_start + k / FPS; st = state(tr, ball, ev, tt)
+        if st:
+            n_, of_ = st['watch']['green']; bl_, _ = blind(st)
+            VS.append((tt, n_, of_, len(bl_)))
+    hi_ = [b for _, n, o, b in VS if o and n / o >= 0.6]; lo_ = [b for _, n, o, b in VS if o and n / o < 0.4]
+    print('blind: mean', np.mean([v[3] for v in VS]), 'share>0', np.mean([v[3] > 0 for v in VS]),
+          'when watching', np.mean(hi_) if hi_ else None, len(hi_), 'when not', np.mean(lo_) if lo_ else None, len(lo_))
 
     def word(p):
         return '-' if p is None else ('רוב הזמן' if p > 0.6 else 'בערך חצי מהזמן' if p > 0.4 else 'פחות מחצי מהזמן')
@@ -1380,13 +1685,18 @@ def main():
     panel.map(gimg, state(tr, ball, ev, sh_t), sh_t, by_target=True)
     Pg = panel.P; gmap = gimg[Pg.oy - 8:Pg.oy + Pg.ph + 8, Pg.ox - 8:Pg.ox + Pg.pw + 8].copy(); panel.P = P_old
     pages.insert(3, (GAZE_S, lambda last, f: page_gaze(last, G, gmap, f)))
+    pages.insert(4, (VISION_S, lambda last, f: page_vision(last, VS, beats, f)))
 
     if a.still is not None:
+        if 9e4 <= a.still < 10e4:
+            i = int(a.still - 9e4); bt = beats[i]
+            out = board_frame(bt['t'], beats, i, None if a.still - 9e4 - i > 0.5 else 0.5, ctx, db.Board(BW, BH, BX0, BY0))
+            cv2.imwrite(a.out, cv2.resize(out, size, interpolation=cv2.INTER_AREA)); return
         if 7e4 <= a.still < 8e4:
             i = int(a.still - 7e4); bt = beats[i]
             out = story_frame(read(bt['t']), bt['t'], beats, i, 0.6, ctx, P2)
             cv2.imwrite(a.out, cv2.resize(out, size, interpolation=cv2.INTER_AREA)); return
-        if a.still >= 8e4:
+        if 8e4 <= a.still < 9e4:
             last = frame_of(read(t_end - 0.05), t_end - 0.05, ctx)
             out = features_page(last, feature_tiles(read), 0.97)
             cv2.imwrite(a.out, cv2.resize(out, size, interpolation=cv2.INTER_AREA)); return
@@ -1437,12 +1747,36 @@ def main():
         for _ in range(rep):
             put(last)
     prev = last
-    for secs, page in pages:
-        n = int(secs * FPS)
-        for i in range(nT):
-            put(whip(prev, page(last, 0.6 * i / nT / max(secs, 1)), (i + 1) / nT))
-        for i in range(n):
-            prev = page(last, i / n); put(prev)
+
+    def run_pages(pp, prev):
+        for secs, page in pp:
+            n = int(secs * FPS)
+            for i in range(nT):
+                put(whip(prev, page(last, 0.6 * i / nT / max(secs, 1)), (i + 1) / nT))
+            for i in range(n):
+                prev = page(last, i / n); put(prev)
+        return prev
+    prev = run_pages(pages[:5], prev)
+    # the move on the game board: real time, frozen on each beat
+    B = db.Board(BW, BH, BX0, BY0)
+    bseq = []; bi = None; nfb = int(BOARD_FREEZE * FPS); k = 0
+    t_stop = beats[-1]['t'] + 0.6
+    while t_start + k / FPS <= t_stop:
+        t = t_start + k / FPS
+        for j, b in enumerate(beats):
+            if (bi is None or j > bi) and b['t'] <= t:
+                bi = j
+                for i in range(nfb):
+                    bseq.append((b['t'], j, i / nfb))
+        bseq.append((t, bi, None)); k += BOARD_SPEED
+    first_b = board_frame(bseq[0][0], beats, bseq[0][1], bseq[0][2], ctx, B)
+    for i in range(nT):
+        put(whip(prev, first_b, (i + 1) / nT))
+    for t, j, fz in bseq:
+        prev = board_frame(t, beats, j, fz, ctx, B); put(prev)
+    for _ in range(int(0.8 * FPS)):
+        put(prev)
+    prev = run_pages(pages[5:], prev)
     # the move explained: replay at double speed, frozen on each beat
     def frame_at(t):
         return frames[min(max(int(round((t - t_start) * FPS)), 0), len(frames) - 1)]
