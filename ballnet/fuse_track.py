@@ -358,7 +358,65 @@ def track(frames, anchors):
         p, x, y, st, cf = nodes[k][j]
         out[k] = (frames[k]['t'], x, y, st, cf)
         j = p if p is not None and p >= 0 else 0
-    return fill_gaps(frames, out)
+    return fill_gaps(frames, extend_back(frames, out))
+
+
+BACK_OUT = 30                 # going back in time, the ball may be past a line for at most 3 s (then brought in)
+
+
+def extend_back(frames, out):
+    """From the first sighting after a loss, follow the ball back in time: predict where it was one frame
+    earlier (its velocity reversed, camera-compensated) and take the nearest ball box / ball-network peak in a
+    window that widens while nothing is found. Past a line it is kept for at most BACK_OUT frames (a ball
+    brought in by a player - 'held'); spare balls lying still are not taken."""
+    seen = ('label', 'detected', 'held')
+    for k in range(1, len(out)):
+        if out[k][3] not in seen or out[k - 1][3] not in ('lost', 'out'):
+            continue
+        x, y = out[k][1], out[k][2]
+        if k + 1 < len(out) and out[k + 1][3] in seen and frames[k + 1]['t'] - frames[k]['t'] < 0.5:
+            x1, y1 = to_frame(frames[k + 1], frames[k], out[k + 1][1], out[k + 1][2])
+            vx, vy = x1 - x, y1 - y
+        else:
+            vx, vy = 0.0, 0.0
+        path, miss, nout, j = [], 0, 0, k - 1
+        while j >= 0 and out[j][3] in ('lost', 'out') and miss < MAX_MISS and frames[j + 1]['t'] - frames[j]['t'] < 0.5:
+            f = frames[j]
+            x0, y0 = to_frame(frames[j + 1], f, x, y)          # the last position, in this frame
+            px, py = x0 - vx, y0 - vy
+            r = min(R0 + R_STEP * miss, 2 * R0)
+            cands = [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[4]) for i, b in enumerate(f['balls'])
+                     if not f['static'][i]] + [q for q in f.get('net', ()) if q[2] >= NET_MIN]
+            best = min(((math.hypot(cx - px, cy - py) / r - cf, cx, cy, cf) for cx, cy, cf in cands
+                        if math.hypot(cx - px, cy - py) <= r), default=None)
+            if best:
+                _, cx, cy, cf = best
+                vx, vy = (x0 - cx) / (miss + 1), (y0 - cy) / (miss + 1)
+                bl = beyond(f, cx, cy)
+                nout = nout + 1 if bl else 0
+                if nout > BACK_OUT or (bl and not at_player(f, cx, cy)):
+                    break                                  # out of play: a ball lying past a line is not followed
+                if out[j][3] == 'out' and not bl:
+                    break                                  # the tracker had the ball out: a box on the pitch then is another ball
+                path.append((j, cx, cy, 'held' if bl else 'detected', cf)); miss = 0; x, y = cx, cy
+            else:
+                path.append((j, px, py, 'predicted', 0.0)); miss += 1; x, y = px, py
+            j -= 1
+        while path:
+            while path and path[-1][3] == 'predicted':       # no guesses beyond the earliest sighting
+                path.pop()
+            if not path:
+                break
+            j0 = path[-1][0] - 1                             # joins a track before it: only if physically possible
+            if j0 < 0 or out[j0][3] not in seen:
+                break
+            ax, ay = to_frame(frames[j0], frames[path[-1][0]], out[j0][1], out[j0][2])
+            if math.hypot(ax - path[-1][1], ay - path[-1][2]) <= KICK_V:
+                break
+            path.pop()
+        for j, cx, cy, st, cf in path:
+            out[j] = (frames[j]['t'], cx, cy, st, cf)
+    return out
 
 
 def fill_gaps(frames, out, max_run=AIR_MISS):
@@ -374,7 +432,11 @@ def fill_gaps(frames, out, max_run=AIR_MISS):
             e += 1
         s = k - 1
         if s >= 0 and e < len(out) and out[s][3] in seen and out[e][3] in seen and e - s - 1 <= max_run:
+            ax, ay = to_frame(frames[s], frames[e], out[s][1], out[s][2])
+            fast = math.hypot(out[e][1] - ax, out[e][2] - ay) > KICK_V * (e - s)
             for i in range(k, e):
+                if fast:                                     # no ball covers that: not one ball - unknown in between
+                    out[i] = (out[i][0], None, None, 'lost', 0.0); continue
                 ax, ay = to_frame(frames[s], frames[i], out[s][1], out[s][2])
                 bx, by = to_frame(frames[e], frames[i], out[e][1], out[e][2])
                 a = (i - s) / (e - s)
@@ -413,6 +475,7 @@ def main():
     ap.add_argument('--balls', required=True); ap.add_argument('--players', required=True)
     ap.add_argument('--holdout', action='store_true', help='anchor only on training labels, score the held-out ones')
     ap.add_argument('--out', default='results/ballnet/fused')
+    ap.add_argument('--extra', nargs='*', default=[], help='hole frames pkl.gz (fill_holes.py)')
     ap.add_argument('--net', nargs='*', default=[], help='ball-network csv(s) frame,x,y,score (net_frames.py)')
     a = ap.parse_args()
     fb = pickle.load(gzip.open(a.balls))['frames']
@@ -421,6 +484,10 @@ def main():
     for f in fb:                                   # players from the player file (same analysed frames)
         k = min(bisect.bisect_left(tp, f['t']), len(tp) - 1)
         f['persons'] = fp[k]['persons'] if abs(tp[k] - f['t']) < 0.02 else []
+    for p in a.extra:                              # frames detected in the holes (fill_holes.py)
+        ex = pickle.load(gzip.open(p))['frames']
+        fb = sorted(fb + ex, key=lambda f: f['t'])
+        print(f'{len(ex)} hole frames added from {p}', flush=True)
     fb = [f for f in fb if D.in_play(f['t'])]
     netp = {}
     for p in a.net:
