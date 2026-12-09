@@ -18,7 +18,7 @@ import common as C
 import track as K
 
 FONT = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
-he = lambda s: s[::-1]                                   # PIL draws left to right
+he = lambda s: s                                          # Pillow with libraqm lays out Hebrew right to left itself
 
 
 def main():
@@ -66,7 +66,7 @@ def main():
             d.text((14, 6), he(msg), font=f2, fill=(90, 220, 120) if good else (255, 80, 70))
         split = bool(p) != bool(v2) or (p and v2 and ((p[0] - v2[0]) ** 2 + (p[1] - v2[1]) ** 2) ** 0.5 > K.TRACK_HIT)
         if split:                                            # the model and tracker v2 point at different places
-            msg = he('חלוקים') + ' v2-' + he('המודל ו'); w = d.textlength(msg, font=f2)
+            msg = 'המודל ו-v2 חלוקים'; w = d.textlength(msg, font=f2)
             d.rectangle([W - w - 28, H - 48, W, H], fill=(0, 0, 0)); d.text((W - w - 14, H - 42), msg, font=f2, fill=(255, 220, 40))
         d.rectangle([0, H - 40, 330, H], fill=(0, 0, 0))
         d.text((12, H - 34), f'{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}  {sid}', font=f1, fill=(255, 255, 255))
