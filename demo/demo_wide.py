@@ -1870,15 +1870,32 @@ def move_frame(t, MV, ball, ev, KI, fz):
         w_ = (bx1 - bx0) * min(v_ / 34, 1)
         ui.d.rounded_rectangle((bx1 - w_, yy - 10, bx1, yy + 10), 10, fill=(*col, 255 if on else 150))
     y += 350
-    ui.card((xl, y, xr, y + 250), fill=(22, 27, 36, 245), r=24)
-    ui.text('צורת הקבוצות: מההתחלה ועד הבעיטה', (xr - 30, y + 42), 26, WHITE, True, 'rm')
-    for j, (tm, name) in enumerate((('red', 'תוקפים'), ('green', 'מגנים'))):
+    ui.card((xl, y, xr, y + 400), fill=(22, 27, 36, 245), r=24)
+    ui.text('איך הקבוצות השתנו עד הבעיטה', (xr - 30, y + 42), 26, WHITE, True, 'rm')
+    for j, (tm, name) in enumerate((('red', 'ההתקפה'), ('green', 'ההגנה'))):
         (w0, d0), (w1, d1) = S_['shape'][tm]
-        yy = y + 96 + j * 80
-        ui.text(name, (xr - 30, yy), 26, TEAM[tm], True, 'rm')
-        ui.text(f'רוחב: מ-{w0:.0f} ל-{w1:.0f} מ׳', (xr - 150, yy), 23, (206, 212, 220), False, 'rm')
-        ui.text(f'עומק: מ-{d0:.0f} ל-{d1:.0f} מ׳', (xr - 150, yy + 34), 21, MUTED, False, 'rm')
-    y += 270
+        yc = y + 150 + j * 130; col = TEAM[tm]
+        # a picture, not numbers: dashed = the shape at the start, filled = at the kick (same scale for both teams)
+        sc_ = 2.2; cx_ = xl + 100
+        ui.d.rounded_rectangle((cx_ - w0 * sc_ / 2, yc - d0 * sc_ / 2, cx_ + w0 * sc_ / 2, yc + d0 * sc_ / 2), 6,
+                               outline=(*col, 170), width=3)
+        ui.d.rounded_rectangle((cx_ - w1 * sc_ / 2, yc - d1 * sc_ / 2, cx_ + w1 * sc_ / 2, yc + d1 * sc_ / 2), 6,
+                               fill=(*col, 210))
+        a0, a1 = w0 * d0, w1 * d1
+        if w1 < 0.75 * w0:
+            head = f'{name} התכנסה פנימה'
+            sub = 'התוקפים נכנסו למרכז, מול השער' if tm == 'red' else 'המגנים נסגרו למרכז'
+        elif a1 < 0.75 * a0:
+            head = f'{name} נדחסה'
+            sub = 'המגנים סגרו את המרווחים ביניהם' if tm == 'green' else 'התוקפים התקרבו זה לזה'
+        elif a1 > 1.3 * a0:
+            head, sub = f'{name} נפתחה', 'השחקנים התרחקו זה מזה'
+        else:
+            head, sub = f'{name} שמרה על צורתה', 'כמעט בלי שינוי'
+        ui.text(head, (xr - 30, yc - 18), 30, col, True, 'rm')
+        ui.text(sub, (xr - 30, yc + 22), 22, (206, 212, 220), False, 'rm')
+    ui.text('מקווקו: בתחילת המהלך  ·  מלא: ברגע הבעיטה', (xr - 30, y + 370), 18, MUTED, False, 'rm')
+    y += 420
     ui.card((xl, y, xr, CH - 110), fill=(22, 27, 36, 245), r=24)
     if fz is not None and KI:
         al = int(255 * ease(fz / 0.2))
@@ -1890,7 +1907,7 @@ def move_frame(t, MV, ball, ev, KI, fz):
         l0, l1 = KI['line']
         if l0 is not None and l1 is not None:
             lines.append(f'קו ההגנה: מ-{l0:.0f} ל-{l1:.0f} מ׳ מהשער')
-        lines.append(f'{KI["static"]} מתוך {KI["n"]} שחקנים כמעט עמדו במקום (פחות מ-{STATIC_KMH:.0f} קמ״ש)')
+        lines.append(f'{KI["static"]} מתוך {KI["n"]} שחקנים כמעט לא זזו')
         for j, l_ in enumerate(lines):
             ui.text(l_, (xr - 30, y + 160 + j * 44), 24, (206, 212, 220), False, 'rm', al)
     else:
