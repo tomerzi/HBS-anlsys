@@ -39,7 +39,7 @@ CARD_HI = (28, 34, 46, 255)
 TRANS_S = 0.45
 OUTRO_S, HEAT_S, ANALYST_S, QA_S, GAZE_S, VISION_S = 4.0, 7.0, 8.0, 12.0, 9.0, 10.0
 SR_CLIP = os.environ.get('SR_CLIP', '')                 # the clip after Real-ESRGAN, 1920x1080 (sr_frames.py)
-CHAPTERS = ['המהלך', 'במספרים', 'איפה', 'ניתוח', 'מבט', 'לוח', 'שאלות', 'הסיפור', 'הערך']
+CHAPTERS = ['המהלך', 'במספרים', 'איפה', 'ניתוח', 'מבט', 'לוח', 'תנועה', 'שאלות', 'הסיפור', 'הערך']
 
 
 def back_out(x, s=1.7):
@@ -871,7 +871,7 @@ def page_gaze(last, G, gmap, f):
 def page_qa(last, A, ev, ball, f):
     img = page_bg(last); W = CW
     ui = UI(img); a = int(255 * ease(f / 0.1))
-    title(ui, 6, 'מה הסרטון מראה לנו', 'השאלות שאנליסט שואל, והתשובות שעולות מהנתונים', a)
+    title(ui, 7, 'מה הסרטון מראה לנו', 'השאלות שאנליסט שואל, והתשובות שעולות מהנתונים', a)
     qa = dm.qa_items(A, ev, ball)
     w = A.get('watch') or {}
     if w.get('green') is not None:
@@ -1114,7 +1114,7 @@ def story_frame(img720, t, beats, bi, fz, ctx, P2):
             x, y = pm.px(e['X'], e['Y']); col = TEAM.get(e['team'], WHITE) if e['kind'] == 'touch' else BALL
             ui.d.ellipse((x - 14, y - 14, x + 14, y + 14), fill=(*col, 240), outline=(*INK, 255), width=2)
             ui.text(str(e['n']), (x, y), 16, INK, True, 'mm')
-    title(ui, 7, 'מה ראינו', 'המהלך צעד אחר צעד, ומה הניתוח הוסיף בכל רגע', 255)
+    title(ui, 8, 'מה ראינו', 'המהלך צעד אחר צעד, ומה הניתוח הוסיף בכל רגע', 255)
     ui.text('שחזור מלמעלה', (CW - 60, pm.oy - 30), 24, MUTED, True, 'rm')
     # what the analysis added here
     fx0, fx1, fy0, fy1 = pm.ox - 8, CW - 60, pm.oy + pm.ph + 40, SYV + STORY_H + 250
@@ -1291,7 +1291,7 @@ def board_frame(t, beats, bi, fz, ctx, B):
             else:
                 _, _, bx, by, hs, gx, gy, hh = it
                 if hh > 0.8:
-                    dashed(img, (int(gx), int(gy)), (int(bx), int(by + hs / 2)), bgr(BALL), 2, 8, 7)
+                    dashed(img, (int(gx), int(gy)), (int(bx), int(by + hs / 2)), BALL, 3, 8, 7)
                 db.paste(img, B.ball, bx, by + hs / 2, hs)
     ui = UI(img)
     if True and st and fz is not None and st['b']:
@@ -1454,6 +1454,259 @@ def page_vision(last, VS, beats, f):
     return ui.done()
 
 
+
+# ------------------------------------------------------------------ the movement, from above
+MOVE_FREEZE, TAIL_S, STATIC_KMH, FAST_KMH = 3.4, 1.4, 7.0, 18.0
+MX0, MY0 = 60, 196                                    # the top-down pitch of the movement chapter
+MS = (CH - 110 - MY0) / (D1 - D0)
+
+
+class Moves:
+    """Every tracked player as a smooth path in metres, with a speed at any time."""
+
+    def __init__(self, PER, t_start, fps, t_end):
+        raw = {}
+        for k, per in enumerate(PER):
+            t = t_start + k / fps
+            for tid, tm, u, d, *_ in per:
+                raw.setdefault(tid, []).append((t, u, d, tm))
+        self.tr = {}
+        for tid, rows in raw.items():
+            if len(rows) < 8:
+                continue
+            T = np.array([r[0] for r in rows]); U = np.array([r[1] for r in rows]); Dd = np.array([r[2] for r in rows])
+            tms = [r[3] for r in rows]; tm = max(set(tms), key=tms.count)
+            # a running median removes single-frame jumps (a box on the wrong player, a bad foot point)
+            Um = np.array([np.median(U[max(0, i - 4):i + 5]) for i in range(len(U))])
+            Dm = np.array([np.median(Dd[max(0, i - 4):i + 5]) for i in range(len(Dd))])
+            U, Dd = Um, Dm
+            # then gaussian smoothing in time (handles gaps), sigma 0.4 s
+            W = np.exp(-0.5 * ((T[:, None] - T[None, :]) / 0.4) ** 2)
+            Us, Ds = (W @ U) / W.sum(1), (W @ Dd) / W.sum(1)
+            self.tr[tid] = dict(T=T, U=Us, D=Ds, tm=tm)
+        self.t0, self.t1 = t_start, t_end
+
+    def at(self, tid, t):
+        r = self.tr[tid]
+        if t < r['T'][0] - 0.05 or t > r['T'][-1] + 0.05:
+            return None
+        return float(np.interp(t, r['T'], r['U'])), float(np.interp(t, r['T'], r['D']))
+
+    def speed(self, tid, t, h=0.4):
+        a, b = self.at(tid, t - h), self.at(tid, t + h)
+        if a is None or b is None:
+            return None
+        return min(3.6 * math.dist(a, b) / (2 * h), 34.0)
+
+    def team(self, t, tm):
+        out = []
+        for tid, r in self.tr.items():
+            if r['tm'] == tm:
+                p = self.at(tid, t)
+                if p:
+                    out.append((tid, p))
+        return out
+
+    def centroid(self, t, tm, ids=None):
+        ps = [p for tid, p in self.team(t, tm) if ids is None or tid in ids]
+        return (float(np.mean([p[0] for p in ps])), float(np.mean([p[1] for p in ps]))) if ps else None
+
+    def shift(self, ta, tb, tm):
+        """How the team's centre moved from ta to tb, over the players seen at both times."""
+        ids = {i for i, _ in self.team(ta, tm)} & {i for i, _ in self.team(tb, tm)}
+        if len(ids) < 3:
+            return None, None
+        return self.centroid(ta, tm, ids), self.centroid(tb, tm, ids)
+
+
+def key_run(MV, t_a, t_b):
+    """The fastest sustained attacking run between t_a and t_b: (tid, time of peak, km/h)."""
+    best = None
+    for tid, r in MV.tr.items():
+        if r['tm'] != 'red':
+            continue
+        for t in np.arange(max(t_a, r['T'][0] + 0.3), min(t_b, r['T'][-1] - 0.3), 0.1):
+            v = [MV.speed(tid, t + dt) for dt in (-0.3, 0, 0.3)]
+            if None in v:
+                continue
+            s = min(v)                                    # sustained: the slowest of the three
+            if best is None or s > best[2]:
+                best = (tid, float(t), s)
+    return best
+
+
+def dir_word(du, dd):
+    if abs(dd) >= abs(du):
+        return 'לכיוון השער' if dd < 0 else 'הרחק מהשער'
+    return 'שמאלה' if du > 0 else 'ימינה'
+
+
+def move_info(MV, KR, ev):
+    """What the key run did to both teams, measured over the same two seconds."""
+    tid, tp, v = KR
+    ta, tb = tp - 1.0, tp + 1.0
+    out = dict(tid=tid, tp=tp, v=v, ta=ta, tb=tb)
+    for tm in ('green', 'red'):
+        c0, c1 = MV.shift(ta, tb, tm)
+        out[tm] = (c0, c1, math.dist(c0, c1) if c0 and c1 else 0.0)
+    ga, gb = [p[1] for _, p in MV.team(ta, 'green')], [p[1] for _, p in MV.team(tb, 'green')]
+    out['line'] = (min(ga) if ga else None, min(gb) if gb else None)
+    sp = [MV.speed(t_, tp) for t_ in MV.tr]
+    sp = [s for s in sp if s is not None]
+    out['static'] = sum(s < STATIC_KMH for s in sp); out['n'] = len(sp)
+    return out
+
+
+def hull(pts):
+    if len(pts) < 3:
+        return None
+    return cv2.convexHull(np.array(pts, np.float32)).reshape(-1, 2)
+
+
+def move_frame(t, MV, ball, ev, KI, fz):
+    img = base()
+    P = dm.Pitch(MX0, MY0, MS)
+    cv2.rectangle(img, (P.ox - 10, P.oy - 10), (P.ox + P.pw + 10, P.oy + P.ph + 10), bgr((24, 30, 40)), -1)
+    P.grass(img); P.lines(img)
+    pulse = 0.5 + 0.5 * math.sin(t * 7)
+    # team shapes: the area each team covers, its centre and where the centre is heading
+    ov = img.copy()
+    shapes = {}
+    for tm in ('green', 'red'):
+        pts = [P.px(*p) for _, p in MV.team(t, tm)]
+        h = hull(pts); shapes[tm] = h
+        if h is not None:
+            cv2.fillPoly(ov, [h.astype(np.int32)], bgr(TEAM[tm]), cv2.LINE_AA)
+    blend(img, ov, 0.14)
+    for tm, h in shapes.items():
+        if h is not None:
+            cv2.polylines(img, [h.astype(np.int32)], True, bgr(TEAM[tm]), 2, cv2.LINE_AA)
+    g = [p for _, p in MV.team(t, 'green')]
+    if g:
+        ln = min(p[1] for p in g)
+        dashed(img, P.px(U1 - 1, ln), P.px(U0 + 1, ln), GREEN, 2, 14, 10)
+    # the ball's trail
+    rows = [r for r in ball.rows if t - 2.0 <= r['t'] <= t]
+    for a_, b_ in zip(rows, rows[1:]):
+        cv2.line(img, P.px(a_['X'], a_['Y']), P.px(b_['X'], b_['Y']), bgr(BALL), 3, cv2.LINE_AA)
+    # tails: the last TAIL_S seconds of each player; a long tail is a fast run
+    items = []
+    for tid, r in MV.tr.items():
+        p = MV.at(tid, t)
+        if p is None:
+            continue
+        sp = MV.speed(tid, t) or 0.0
+        tail = [MV.at(tid, t - TAIL_S * k / 12) for k in range(13)]
+        tail = [P.px(*q) for q in tail if q]
+        col = TEAM.get(r['tm'], GREY)
+        for k in range(len(tail) - 1):
+            w = max(1, int(9 * (1 - k / 12)))
+            ov = img.copy(); cv2.line(ov, tail[k], tail[k + 1], bgr(col), w, cv2.LINE_AA); blend(img, ov, 0.75 * (1 - k / 12))
+        items.append((tid, r['tm'], p, sp))
+    ui_l = []
+    for tid, tm, p, sp in items:
+        c = P.px(*p); col = TEAM.get(tm, GREY)
+        rr = 13 if sp >= STATIC_KMH else 10
+        if sp >= FAST_KMH and tm != 'other':
+            cv2.circle(img, c, int(22 + 4 * pulse), bgr(heat(min(sp / 30, 1))), 3, cv2.LINE_AA)
+        cv2.circle(img, c, rr + 2, bgr(INK), -1, cv2.LINE_AA)
+        cv2.circle(img, c, rr, bgr(col) if sp >= STATIC_KMH else tuple(int(v * 0.6) for v in bgr(col)), -1, cv2.LINE_AA)
+        if sp >= FAST_KMH and tm != 'other':
+            ui_l.append((c, sp))
+    b = ball.at(t)
+    if b:
+        c = P.px(b['X'], b['Y']); cv2.circle(img, c, 11, bgr(INK), -1, cv2.LINE_AA); cv2.circle(img, c, 9, bgr(BALL), -1, cv2.LINE_AA)
+    # team centres, with where they head over the next second
+    for tm in ('green', 'red'):
+        c0, c1 = MV.shift(t, min(t + 1.0, MV.t1), tm)
+        if c0 and c1:
+            p0 = P.px(*c0); p1 = P.px(c0[0] + 2.5 * (c1[0] - c0[0]), c0[1] + 2.5 * (c1[1] - c0[1]))
+            cv2.arrowedLine(img, p0, p1, bgr(WHITE), 6, cv2.LINE_AA, tipLength=0.3)
+            cv2.arrowedLine(img, p0, p1, bgr(TEAM[tm]), 3, cv2.LINE_AA, tipLength=0.3)
+            cv2.drawMarker(img, p0, bgr(WHITE), cv2.MARKER_DIAMOND, 26, 3, cv2.LINE_AA)
+    # frozen on the key run: its path, and what both teams did meanwhile
+    k = None
+    if fz is not None and KI:
+        k = ease(fz / 0.25)
+        path = [MV.at(KI['tid'], KI['ta'] + (KI['tb'] - KI['ta']) * j / 20) for j in range(21)]
+        path = [P.px(*q) for q in path if q]
+        for a_, b_ in zip(path, path[1:]):
+            cv2.line(img, a_, b_, bgr(BALL), 5, cv2.LINE_AA)
+        if len(path) > 2:
+            (x0_, y0_), (x1_, y1_) = path[-3], path[-1]; ang = math.atan2(y1_ - y0_, x1_ - x0_)
+            tri = [(x1_ + 22 * math.cos(ang), y1_ + 22 * math.sin(ang)),
+                   (x1_ + 14 * math.cos(ang + 2.4), y1_ + 14 * math.sin(ang + 2.4)),
+                   (x1_ + 14 * math.cos(ang - 2.4), y1_ + 14 * math.sin(ang - 2.4))]
+            cv2.fillPoly(img, [np.int32(tri)], bgr(BALL), cv2.LINE_AA)
+        for tm in ('green', 'red'):
+            c0, c1, _ = KI[tm]
+            if c0 and c1:
+                dashed(img, P.px(*c0), P.px(*c1), TEAM[tm], 4, 10, 6)
+    ui = UI(img)
+    if fz is not None and KI:
+        q = MV.at(KI['tid'], t)
+        if q:
+            c = P.px(*q)
+            pill(ui, (c[0], c[1] - 34), f'הריצה המהירה: {KI["v"]:.0f} קמ״ש', 22, INK, BALL, 'mb', (12, 6))
+    else:
+        for c, sp in sorted(ui_l, key=lambda q: -q[1])[:3]:
+            pill(ui, (c[0], c[1] - 34), f'{sp:.0f} קמ״ש', 20, INK, heat(min(sp / 30, 1)), 'mb', (10, 5), alpha=235)
+    title(ui, 6, 'התנועה מלמעלה', 'כולם נעים באותו זמן אמיתי. זנב ארוך: ריצה מהירה. נקודה כהה: כמעט עומד. הצורה: השטח שכל קבוצה תופסת', 255)
+    # the side panel
+    xl, xr = P.ox + P.pw + 50, CW - 60
+    y = 200
+    ui.card((xl, y, xr, y + 330), fill=(22, 27, 36, 245), r=24)
+    ui.text('הכי מהירים עכשיו', (xr - 30, y + 42), 26, WHITE, True, 'rm')
+    top = sorted((q for q in items if q[1] != 'other'), key=lambda q: -q[3])[:4]
+    for j, (tid, tm, p, sp) in enumerate(top):
+        yy = y + 100 + j * 56; col = TEAM.get(tm, GREY)
+        ui.text(f'{sp:.0f}', (xr - 30, yy), 30, col, True, 'rm')
+        bx1 = xr - 110; bx0 = xl + 40
+        ui.d.rounded_rectangle((bx0, yy - 10, bx1, yy + 10), 10, fill=(40, 46, 58, 255))
+        w_ = (bx1 - bx0) * min(sp / 32, 1)
+        ui.d.rounded_rectangle((bx1 - w_, yy - 10, bx1, yy + 10), 10, fill=(*col, 255))
+    ui.text('קמ״ש', (xl + 40, y + 42), 20, MUTED, False, 'lm')
+    y += 350
+    ui.card((xl, y, xr, y + 250), fill=(22, 27, 36, 245), r=24)
+    ui.text('צורת הקבוצות', (xr - 30, y + 42), 26, WHITE, True, 'rm')
+    for j, (tm, name) in enumerate((('red', 'תוקפים'), ('green', 'מגינים'))):
+        ps = [p for _, p in MV.team(t, tm)]
+        if len(ps) > 2:
+            wdt = max(p[0] for p in ps) - min(p[0] for p in ps); dep = max(p[1] for p in ps) - min(p[1] for p in ps)
+            c0, c1 = MV.shift(t - 0.5, t + 0.5, tm)
+            vv = 3.6 * math.dist(c0, c1) if c0 and c1 else 0
+            yy = y + 96 + j * 80
+            ui.text(name, (xr - 30, yy), 26, TEAM[tm], True, 'rm')
+            ui.text(f'רוחב {wdt:.0f} מ׳  ·  עומק {dep:.0f} מ׳', (xr - 150, yy), 23, (206, 212, 220), False, 'rm')
+            ui.text(f'הקבוצה כולה זזה {vv:.0f} קמ״ש', (xr - 150, yy + 34), 21, MUTED, False, 'rm')
+    y += 270
+    ui.card((xl, y, xr, CH - 110), fill=(22, 27, 36, 245), r=24)
+    if fz is not None and KI:
+        al = int(255 * ease(fz / 0.2))
+        ui.text('הריצה המהירה במהלך', (xr - 30, y + 44), 26, BALL, True, 'rm', al)
+        ui.text(f'תוקף ב-{KI["v"]:.0f} קמ״ש', (xr - 30, y + 102), 44, WHITE, True, 'rm', al)
+        c0, c1, dg = KI['green']; _, _, dr = KI['red']
+        lines = [f'באותן 2 שניות, מרכז ההגנה זז {dg:.1f} מ׳ {dir_word(c1[0] - c0[0], c1[1] - c0[1]) if c0 and c1 else ""}',
+                 f'ומרכז ההתקפה זז {dr:.1f} מ׳']
+        l0, l1 = KI['line']
+        if l0 is not None and l1 is not None:
+            lines.append(f'קו ההגנה: מ-{l0:.0f} ל-{l1:.0f} מ׳ מהשער')
+        lines.append(f'{KI["static"]} מתוך {KI["n"]} שחקנים כמעט עמדו (פחות מ-{STATIC_KMH:.0f} קמ״ש)')
+        for j, l_ in enumerate(lines):
+            ui.text(l_, (xr - 30, y + 160 + j * 44), 24, (206, 212, 220), False, 'rm', al)
+    else:
+        ui.text('איך לקרוא', (xr - 30, y + 44), 26, MUTED, True, 'rm')
+        for j, l_ in enumerate(['הזנב מראה איפה השחקן היה בשנייה וחצי האחרונה',
+                                'טבעת וזמן ליד שחקן: ריצה מעל 18 קמ״ש',
+                                'החץ הלבן ממרכז הקבוצה: לאן כל הקבוצה זזה',
+                                'הקו הירוק המקווקו: קו ההגנה']):
+            ui.text(l_, (xr - 30, y + 100 + j * 44), 23, (206, 212, 220), False, 'rm')
+    ui.text(f'{t - MV.t0:04.1f} שנ׳', (P.ox + 24, P.oy + 30), 26, WHITE, True, 'lm')
+    pill(ui, (60, CH - 52), EST + '  ·  המהירויות מוחלקות על פני חצי שנייה', 20, EST_C, EST_BG, 'lm', (14, 7),
+         outline=(*EST_C, 200))
+    return ui.done()
+
+
 def features_page(last, tiles, f):
     """What the analysis adds: each tool, a real piece of the video, before and after."""
     img = page_bg(last)
@@ -1476,7 +1729,7 @@ def features_page(last, tiles, f):
             img[y1 + 16:y1 + 16 + ih, x1 + 16:x1 + 16 + iw] = (roi * (1 - g) + cimg * g).astype(np.uint8)
         boxes.append((x1, x2, y1, g))
     ui = UI(img); a = int(255 * ease(f / 0.1))
-    title(ui, 8, 'מה הניתוח מוסיף', 'כל כלי, על הסרטון עצמו: מה רואים בלעדיו, ומה יודעים איתו', a)
+    title(ui, 9, 'מה הניתוח מוסיף', 'כל כלי, על הסרטון עצמו: מה רואים בלעדיו, ומה יודעים איתו', a)
     for (x1, x2, y1, g), tl in zip(boxes, tiles):
         ak = int(255 * g)
         if ak <= 0:
@@ -1518,7 +1771,7 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--slow', type=float, default=1.0)
     ap.add_argument('--height', type=int, default=1440)
-    ap.add_argument('--still', type=float, default=None, help='video time (s), or -2 rotate, -1 intro, 1e4 numbers, 2e4 where, 3e4 analyst, 4e4 gaze, 5e4 vision, 6e4 questions, 7e4+i story beat i, 8e4 value, 9e4+i board beat i (+0.6: not frozen)')
+    ap.add_argument('--still', type=float, default=None, help='video time (s), or -2 rotate, -1 intro, 1e4 numbers, 2e4 where, 3e4 analyst, 4e4 gaze, 5e4 vision, 6e4 questions, 7e4+i story beat i, 8e4 value, 9e4+i board beat i (+0.6: not frozen), 1e5 movement at the key run, 1e5+s movement at second s')
     a = ap.parse_args()
 
     ball = dm.Ball()
@@ -1687,7 +1940,16 @@ def main():
     pages.insert(3, (GAZE_S, lambda last, f: page_gaze(last, G, gmap, f)))
     pages.insert(4, (VISION_S, lambda last, f: page_vision(last, VS, beats, f)))
 
+    MV = Moves(dm.PER, t_start, FPS, t_end)
+    shot_t = A['shot']['t'] if A['shot'] else beats[-1]['t']
+    KR = key_run(MV, t_start + 0.5, shot_t)
+    KI = move_info(MV, KR, ev) if KR else None
+    print('key run', KR, KI and {k: KI[k] for k in ('green', 'red', 'line', 'static', 'n')})
     if a.still is not None:
+        if 10e4 <= a.still < 11e4:
+            tt = KI['tp'] if a.still - 10e4 < 0.5 and KI else t_start + (a.still - 10e4)
+            out = move_frame(tt, MV, ball, ev, KI, 0.6 if a.still == 10e4 else None)
+            cv2.imwrite(a.out, cv2.resize(out, size, interpolation=cv2.INTER_AREA)); return
         if 9e4 <= a.still < 10e4:
             i = int(a.still - 9e4); bt = beats[i]
             out = board_frame(bt['t'], beats, i, None if a.still - 9e4 - i > 0.5 else 0.5, ctx, db.Board(BW, BH, BX0, BY0))
@@ -1774,6 +2036,21 @@ def main():
         put(whip(prev, first_b, (i + 1) / nT))
     for t, j, fz in bseq:
         prev = board_frame(t, beats, j, fz, ctx, B); put(prev)
+    for _ in range(int(0.8 * FPS)):
+        put(prev)
+    # the movement from above: real time, frozen on the key run
+    mseq = []; done_ = False; k = 0
+    while t_start + k / FPS <= t_stop:
+        t = t_start + k / FPS
+        if KI and not done_ and t >= KI['tp']:
+            done_ = True
+            mseq += [(KI['tp'], i / int(MOVE_FREEZE * FPS)) for i in range(int(MOVE_FREEZE * FPS))]
+        mseq.append((t, None)); k += 1
+    first_m = move_frame(mseq[0][0], MV, ball, ev, KI, mseq[0][1])
+    for i in range(nT):
+        put(whip(prev, first_m, (i + 1) / nT))
+    for t, fz in mseq:
+        prev = move_frame(t, MV, ball, ev, KI, fz); put(prev)
     for _ in range(int(0.8 * FPS)):
         put(prev)
     prev = run_pages(pages[5:], prev)
