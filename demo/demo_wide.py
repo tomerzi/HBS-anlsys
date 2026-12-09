@@ -38,7 +38,7 @@ CARD = (20, 25, 34, 240)
 CARD_HI = (28, 34, 46, 255)
 TRANS_S = 0.45
 OUTRO_S, HEAT_S, ANALYST_S, QA_S = 4.0, 7.0, 8.0, 12.0
-CHAPTERS = ['המהלך', 'במספרים', 'איפה', 'ניתוח', 'שאלות']
+CHAPTERS = ['המהלך', 'במספרים', 'איפה', 'ניתוח', 'שאלות', 'הסיפור', 'הערך']
 
 
 def back_out(x, s=1.7):
@@ -78,6 +78,23 @@ def put_video(img, frame):
     v = cv2.resize(frame, (VWD, VHT), interpolation=cv2.INTER_AREA).astype(np.float32)
     roi = img[VY:VY + VHT, VX:VX + VWD].astype(np.float32)
     img[VY:VY + VHT, VX:VX + VWD] = (roi * (1 - _MASK) + v * _MASK).astype(np.uint8)
+
+
+_CLAHE = cv2.createCLAHE(clipLimit=1.8, tileGridSize=(8, 8))
+_LIFT = np.clip(255 * (np.arange(256) / 255) ** 0.8, 0, 255).astype(np.uint8)      # open up the shade
+
+
+def light(img):
+    """Make the match easy to see: lift the shaded half of the pitch, local contrast, vivid shirts, less orange."""
+    lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+    L = cv2.LUT(lab[..., 0], _LIFT)
+    L = cv2.addWeighted(_CLAHE.apply(L), 0.55, L, 0.45, 0).astype(np.float32)
+    lab = lab.astype(np.float32)
+    lab[..., 0] = np.clip((L - 120) * 1.15 + 120, 0, 255)
+    lab[..., 1:] = (lab[..., 1:] - 128) * 1.35 + 128                   # chroma up, hues kept
+    lab[..., 2] -= 5                                                    # cooler: late sun is very orange
+    img = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR)
+    return img
 
 
 def state(tr, ball, ev, t):
@@ -127,23 +144,20 @@ def draw_video(img, st, t):
             p = np.array([foot + dm.to_img(st['W2I'], a, b_) - base_ for a, b_ in cone_pts(u, d, v, rad)], np.int32)
             cv2.fillPoly(cones, [p], bgr(TEAM[tm]), cv2.LINE_AA)
         blend(img, cones, al)
-    sh = img.copy()
-    for tid, tm, u, d, box in pl:
-        x1, y1, x2, y2 = map(int, box); w = max(18, int((x2 - x1) * 0.75))
-        if tid not in st.get('filled', ()):
-            cv2.ellipse(sh, ((x1 + x2) // 2, y2), (w, max(7, int(w * 0.32))), 0, 0, 360, bgr(TEAM[tm]), -1, cv2.LINE_AA)
-    blend(img, sh, 0.28)
-    for tid, tm, u, d, box in pl:
-        x1, y1, x2, y2 = map(int, box)
-        cx, w = (x1 + x2) // 2, max(18, int((x2 - x1) * 0.75)); ax = (w, max(7, int(w * 0.32)))
+    for tid, tm, u, d, box in pl:                     # a small marker over each head, nothing on the grass
+        x1, y1, x2, y2 = map(int, box); cx = (x1 + x2) // 2
+        hold = tid == st['holder']
+        s_ = 15 if hold else 11; top = y1 - 12 - (int(5 * pulse) if hold else 0)
+        tri = np.array([(cx - s_, top - int(s_ * 1.3)), (cx + s_, top - int(s_ * 1.3)), (cx, top)], np.int32)
+        cv2.fillPoly(img, [tri], (12, 14, 18), cv2.LINE_AA)
+        cv2.polylines(img, [tri], True, (12, 14, 18), 5, cv2.LINE_AA)
+        col = bgr(WHITE) if hold else bgr(TEAM[tm])
         if tid in st.get('filled', ()):
-            for a0 in range(0, 360, 30):
-                cv2.ellipse(img, (cx, y2), ax, 0, a0, a0 + 18, bgr(TEAM[tm]), 3, cv2.LINE_AA)
+            cv2.polylines(img, [tri], True, col, 2, cv2.LINE_AA)
         else:
-            cv2.ellipse(img, (cx, y2), ax, 0, 0, 360, bgr(TEAM[tm]), 4, cv2.LINE_AA)
-        if tid == st['holder']:
-            m = int(8 + 6 * pulse)
-            cv2.ellipse(img, (cx, y2), (ax[0] + m, ax[1] + m // 2), 0, 0, 360, bgr(WHITE), 3, cv2.LINE_AA)
+            cv2.fillPoly(img, [tri], col, cv2.LINE_AA)
+            if hold:
+                cv2.polylines(img, [tri], True, bgr(TEAM[tm]), 3, cv2.LINE_AA)
     b = st['b']
     if b:
         pts = [(int(r['x']), int(r['y'])) for r in st['trail']]; n = len(pts)
@@ -234,38 +248,99 @@ def strip(ui, st, t, ev, ball):
         ui.text(lab, (r - 22, y0 + 32), 22, MUTED, False, 'rm')
         ui.text(val, (l + 24, y0 + 92), 62, col, True, 'lm')
         ui.text(unit, (r - 22, y0 + 112), 22, MUTED, False, 'rm')
-    # timeline: the ball's height over the move with the touches, the assist-zone stretches and now
-    ty0, ty1 = y0 + 172, SY1
+    timeline(ui, t, ev, ball, y0 + 150 + 22)
+
+
+_PHASES = None
+
+
+def phases(ev, ball):
+    """The move in chapters: build-up, the assist zone, the shot."""
+    global _PHASES
+    if _PHASES is None:
+        zones = dm.make_zones_B(); rows = ball.rows
+        shot = next((e['t'] for e in ev if 'בעיטה' in e['name']), None)
+        out = []
+        for r in rows:
+            if shot is not None and r['t'] >= shot:
+                name = 'הבעיטה'
+            elif dm.zone_of(r['X'], r['Y'], zones):
+                name = 'באזור ה-Assist'
+            else:
+                name = 'בנייה' if not any(p[0] == 'באזור ה-Assist' for p in out) else 'מעבר'
+            if out and out[-1][0] == name:
+                out[-1][2] = r['t']
+            else:
+                out.append([name, r['t'], r['t']])
+        _PHASES = [p for p in out if p[2] - p[1] > 0.25]
+    return _PHASES
+
+
+PHASE_COL = {'בנייה': GOLD, 'באזור ה-Assist': ZONE, 'מעבר': GREY, 'הבעיטה': BALL}
+
+
+def heat(c):
+    """Closeness to goal 0..1 -> cool blue to hot red."""
+    stops = [(0.0, (92, 156, 255)), (0.5, (255, 228, 60)), (1.0, (255, 77, 109))]
+    for (a, ca), (b, cb) in zip(stops, stops[1:]):
+        if c <= b:
+            f = (c - a) / (b - a)
+            return tuple(int(x + (y - x) * f) for x, y in zip(ca, cb))
+    return stops[-1][1]
+
+
+def timeline(ui, t, ev, ball, ty0):
+    """The move as a story: its phases, how close to goal the ball is, and every touch by name."""
+    x0, x1, ty1 = VX, VX + VWD, SY1
+    t0, t1 = ball.rows[0]['t'], ball.rows[-1]['t']
     ui.card((x0, ty0, x1, ty1), fill=CARD, r=22)
-    ui.text('ציר המהלך', (x1 - 24, ty0 + 30), 24, WHITE, True, 'rm')
-    ui.text('גובה הכדור, נגיעות ואזור ה-Assist', (x1 - 170, ty0 + 31), 20, MUTED, False, 'rm')
-    ui.text(fmt(t), (x0 + 24, ty0 + 30), 26, WHITE, True, 'lm')
-    gx0, gx1, ga, gb = x0 + 60, x1 - 40, ty0 + 58, ty1 - 40
+    gx0, gx1 = x0 + 40, x1 - 40
     X = lambda tt: gx0 + (tt - t0) / (t1 - t0) * (gx1 - gx0)
-    Y = lambda hh: gb - min(hh, 8) / 8 * (gb - ga)
-    zones = dm.make_zones_B(); rows = ball.rows
-    inz = [dm.zone_of(r['X'], r['Y'], zones) is not None for r in rows]
-    for (r0, z0), (r1_, _) in zip(zip(rows, inz), list(zip(rows, inz))[1:]):
-        if z0:
-            ui.d.rectangle((X(r0['t']), ga, X(r1_['t']) + 1, gb), fill=(*ZONE, 46))
-    for k in range(int(gx0), int(gx1), 14):
-        ui.d.line((k, Y(BAR), k + 7, Y(BAR)), fill=(*WHITE, 120), width=2)
-    ui.text('משקוף', (gx1, Y(BAR) - 12), 16, MUTED, False, 'rm')
-    pts = [(X(r['t']), Y(r['h'])) for r in rows]
-    ui.d.line(pts, fill=(62, 68, 80, 255), width=3)
-    done = [p for p, r in zip(pts, rows) if r['t'] <= t]
-    if len(done) > 1:
-        ui.d.polygon(done + [(done[-1][0], gb), (done[0][0], gb)], fill=(*BALL, 52))
-        ui.d.line(done, fill=(*BALL, 255), width=4)
-    ui.d.line((gx0, gb, gx1, gb), fill=(70, 76, 88, 255), width=2)
+    # phases, as a band of labelled segments; the current one lit
+    by = ty0 + 16
+    for name, a, b in phases(ev, ball):
+        on = a <= t <= b + 0.05; col = PHASE_COL.get(name, GREY); xa, xb = X(a) + 3, X(b) - 3
+        ui.d.rounded_rectangle((xa, by, xb, by + 34), 17, fill=(*col, 255 if on else 60) if t >= a else (40, 46, 58, 255))
+        if xb - xa > ui.d.textlength(name, font=font(19, True)) + 20:
+            ui.text(name, ((xa + xb) / 2, by + 17), 19, INK if on else (WHITE if t >= a else MUTED), True, 'mm')
+    # closeness to goal: an area that warms as the ball gets near
+    ca, cb = by + 50, ty1 - 64
+    rows = ball.rows
+    close = [max(0.0, min(1.0, (34 - math.hypot(r['X'], r['Y'])) / 28)) for r in rows]
+    Y = lambda c: cb - c * (cb - ca)
+    for r0, r1, c0, c1 in zip(rows, rows[1:], close, close[1:]):
+        xa, xb = X(r0['t']), X(r1['t'])
+        if r0['t'] <= t:
+            col = heat(c0)
+            ui.d.polygon([(xa, Y(c0)), (xb + 0.6, Y(c1)), (xb + 0.6, cb), (xa, cb)], fill=(*col, 70))
+            ui.d.line((xa, Y(c0), xb, Y(c1)), fill=(*col, 255), width=4)
+        else:
+            ui.d.line((xa, Y(c0), xb, Y(c1)), fill=(58, 64, 78, 255), width=2)
+    ui.text('קרבה לשער', (gx1, ca - 2), 16, MUTED, False, 'rm')
+    ui.d.line((gx0, cb, gx1, cb), fill=(70, 76, 88, 255), width=2)
+    # touches, named; when names would collide the latest touch keeps its name
+    cur = max((q for q in ev if q['t'] <= t), key=lambda q: q['t'], default=None)
+    order = ([cur] if cur else []) + sorted((e for e in ev if e is not cur), key=lambda e: -e['t'] if e['t'] <= t else e['t'] - 1e3)
+    taken = []
+    for e in order:
+        lab = 'קו השער' if e['kind'] == 'goalline' else e['name']; x = X(e['t'])
+        w = ui.d.textlength(lab, font=font(17, e is cur)) / 2 + 10
+        if all(x + w < a or x - w > b for a, b in taken):
+            taken.append((x - w, x + w)); on = e['t'] <= t
+            ui.text(lab, (x, cb + 34), 17, WHITE if on else MUTED, e is cur, 'mm', 255 if on else 150)
     for e in ev:
         col = TEAM.get(e['team'], WHITE) if e['kind'] == 'touch' else BALL
-        on = e['t'] <= t; rr = 14 if on else 11; x = X(e['t'])
-        ui.d.ellipse((x - rr, gb - rr, x + rr, gb + rr), fill=(*col, 255) if on else (30, 35, 46, 255), outline=(*col, 255), width=3)
-        ui.text(str(e['n']), (x, gb), 15 if on else 13, INK if on else col, True, 'mm')
-    xn = X(min(t, t1))
-    ui.d.line((xn, ga - 6, xn, gb), fill=(*WHITE, 255), width=2)
-    ui.d.ellipse((xn - 7, ga - 13, xn + 7, ga + 1), fill=(*WHITE, 255))
+        on = e['t'] <= t; x = X(e['t']); rr = 13 if on else 10
+        ui.d.ellipse((x - rr, cb - rr, x + rr, cb + rr), fill=(*col, 255) if on else (30, 35, 46, 255), outline=(*col, 255), width=3)
+        ui.text(str(e['n']), (x, cb), 14 if on else 12, INK if on else col, True, 'mm')
+    # now
+    if t0 <= t <= t1:
+        k = min(range(len(rows)), key=lambda i: abs(rows[i]['t'] - t)); c = close[k]; xn = X(t)
+        ui.d.line((xn, by + 40, xn, cb), fill=(*WHITE, 230), width=2)
+        ui.d.ellipse((xn - 9, Y(c) - 9, xn + 9, Y(c) + 9), fill=(*heat(c), 255), outline=(*WHITE, 255), width=3)
+        d_ = math.hypot(rows[k]['X'], rows[k]['Y'])
+        pill(ui, (xn + (18 if xn < gx1 - 200 else -18), Y(c) + 2), f'{d_:.0f} מ׳ מהשער', 18, INK, heat(c),
+             'lm' if xn < gx1 - 200 else 'rm', (10, 4))
 
 
 # ------------------------------------------------------------------ the right panel
@@ -368,7 +443,7 @@ class Panel:
         if st['holder'] is not None:
             hold = next((tm for tid, tm, *_ in st['players'] if tid == st['holder']), None)
         ui.card((x0, y, x1, y + 84), fill=CARD, r=18)
-        txt = {'red': ('האדומים', RED), 'green': ('הירוקים', GREEN)}.get(hold, ('אף אחד, הכדור חופשי', MUTED))
+        txt = {'red': ('האדומים', RED), 'green': ('הירוקים', GREEN)}.get(hold, ('אף שחקן, הכדור בתנועה', MUTED))
         ui.text('הכדור אצל', (x1 - 18, y + 42), 22, MUTED, False, 'rm')
         ui.text(txt[0], (x1 - 150, y + 42), 30, txt[1], True, 'rm')
         if st.get('ball_zone'):
@@ -404,7 +479,7 @@ class Panel:
 def frame_of(img720, t, ctx):
     tr, ball, ev, panel = ctx['tr'], ctx['ball'], ctx['ev'], ctx['panel']
     st = state(tr, ball, ev, t)
-    v = dm.grade(cv2.resize(img720, (1920, 1080), interpolation=cv2.INTER_CUBIC))
+    v = light(cv2.resize(img720, (1920, 1080), interpolation=cv2.INTER_CUBIC))
     v = draw_video(v, st, t)
     img = base()
     put_video(img, v)
@@ -538,7 +613,7 @@ def moment_lines(st, ev, t):
     elif b and b['h'] > AIR_M:
         out.append((f'הכדור באוויר, כ-{b["h"]:.1f} מטר', BALL))
     else:
-        out.append(('הכדור חופשי', BALL))
+        out.append(('הכדור בתנועה, אף שחקן לא שולט בו', BALL))
     c = dac.tactics.counts({**st, 'ball': (b['X'], b['Y']) if b else None})
     out.append((f'ברחבה: {c["red_in_box"]} אדומים מול {c["green_in_box"]} ירוקים', WHITE))
     if st['last_def'] is not None:
@@ -643,6 +718,36 @@ def page_qa(last, A, ev, ball, f):
     return ui.done()
 
 
+def rotate_page(first, f):
+    """Before anything: turn the phone. A phone turns from portrait to landscape, with the words."""
+    img = cv2.GaussianBlur((first * 0.22).astype(np.uint8), (0, 0), 16)
+    cx, cy = CW // 2, 560
+    ang = 90 * back_out((f - 0.15) / 0.4)                       # degrees, portrait -> landscape
+    a = math.radians(ang); ca, sa = math.cos(a), math.sin(a)
+    def rot(pts):
+        return np.array([(cx + x * ca - y * sa, cy + x * sa + y * ca) for x, y in pts], np.int32)
+    w, h, r = 150, 290, 34                                      # the phone, as a rounded outline
+    out = []
+    for qx, qy, a0 in ((w - r, -h + r, -90), (w - r, h - r, 0), (-w + r, h - r, 90), (-w + r, -h + r, 180)):
+        out += [(qx + r * math.cos(math.radians(a0 + i * 9)), qy + r * math.sin(math.radians(a0 + i * 9))) for i in range(11)]
+    ov = img.copy(); cv2.fillPoly(ov, [rot(out)], bgr((26, 32, 44)), cv2.LINE_AA); blend(img, ov, 0.9)
+    cv2.polylines(img, [rot(out)], True, bgr(BALL), 10, cv2.LINE_AA)
+    cv2.polylines(img, [rot([(-40, -h + 30), (40, -h + 30)])], False, bgr(BALL), 8, cv2.LINE_AA)
+    # the curved arrow around it
+    k = ease((f - 0.1) / 0.35)
+    arc = [(cx + 420 * math.cos(math.radians(-150 + i * 1.2 * k)), cy + 420 * math.sin(math.radians(-150 + i * 1.2 * k)))
+           for i in range(51)]
+    cv2.polylines(img, [np.array(arc, np.int32)], False, bgr(WHITE), 7, cv2.LINE_AA)
+    if k > 0.3:
+        e = arc[-1]; p = arc[-4]; v = np.subtract(e, p); v = v / max(np.hypot(*v), 1e-6); n = (-v[1], v[0])
+        tri = np.array([np.add(e, v * 30), np.add(e, np.multiply(n, 20)), np.subtract(e, np.multiply(n, 20))], np.int32)
+        cv2.fillPoly(img, [tri], bgr(WHITE), cv2.LINE_AA)
+    ui = UI(img); ak = int(255 * min(1, f / 0.15))
+    ui.text('סובבו את הטלפון', (cx, 1080), 110, WHITE, True, 'mm', ak)
+    ui.text('הסרטון בנוי למסך לרוחב', (cx, 1200), 44, (200, 206, 214), False, 'mm', ak)
+    return ui.done()
+
+
 def intro_page(first, f):
     """Kinetic title over the blurred first frame, words up one by one."""
     img = cv2.GaussianBlur((first * 0.28).astype(np.uint8), (0, 0), 14)
@@ -670,6 +775,229 @@ def intro_page(first, f):
         x -= w + 24
     fk = (f - 0.6) / 0.2
     ui.text(EST, (CW // 2, 1030), 30, EST_C, False, 'mm', int(255 * min(1, max(0, fk))))
+    return ui.done()
+
+
+# ------------------------------------------------------------------ the ending: the move explained, step by step
+STORY_W, STORY_H = 1600, 900
+SX, SYV = 60, 200
+FREEZE_S, STORY_SPEED, FEAT_S = 1.7, 2, 9.0
+_MASKS = {}
+
+
+def put_at(img, v, x, y, w, h, r=24):
+    """A picture into a rounded slot."""
+    if (w, h) not in _MASKS:
+        m = np.zeros((h, w), np.uint8)
+        cv2.rectangle(m, (r, 0), (w - r, h), 255, -1); cv2.rectangle(m, (0, r), (w, h - r), 255, -1)
+        for c in ((r, r), (w - r - 1, r), (r, h - r - 1), (w - r - 1, h - r - 1)):
+            cv2.circle(m, c, r, 255, -1, cv2.LINE_AA)
+        _MASKS[(w, h)] = (m.astype(np.float32) / 255)[..., None]
+    mk = _MASKS[(w, h)]
+    v = cv2.resize(v, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32)
+    img[y:y + h, x:x + w] = (img[y:y + h, x:x + w] * (1 - mk) + v * mk).astype(np.uint8)
+
+
+def telestrate(v, st, t, ev):
+    """Pass arrows drawn on the grass of the real picture: on the ground white, through the air yellow and lifted."""
+    if not st:
+        return v
+    pts = [e for e in ev if e['kind'] == 'touch']
+    ov = v.copy()
+    for a, b in zip(pts, pts[1:] + [e for e in ev if e['kind'] == 'goalline']):
+        if b['t'] > t:
+            break
+        p = dm.to_img(st['W2I'], a['X'], a['Y']); q = dm.to_img(st['W2I'], b['X'], b['Y'])
+        air = a['top'] > AIR_M
+        lift = min(a['top'], 4) * 28 if air else 0
+        mid = (p + q) / 2 - [0, lift + 0.08 * np.linalg.norm(q - p)]
+        curve = [tuple(((1 - s_) ** 2 * p + 2 * (1 - s_) * s_ * mid + s_ ** 2 * q).astype(int)) for s_ in np.linspace(0, 1, 30)]
+        col = bgr(BALL) if air else bgr(WHITE)
+        for c0, c1 in zip(curve, curve[1:]):
+            cv2.line(ov, c0, c1, (10, 12, 16), 9, cv2.LINE_AA)
+        for c0, c1 in zip(curve, curve[1:]):
+            cv2.line(ov, c0, c1, col, 4, cv2.LINE_AA)
+        e_ = np.array(curve[-1], float); d_ = e_ - np.array(curve[-4], float); d_ /= max(np.linalg.norm(d_), 1e-6)
+        n_ = np.array([-d_[1], d_[0]])
+        tri = np.array([e_ + d_ * 16, e_ - d_ * 8 + n_ * 12, e_ - d_ * 8 - n_ * 12], np.int32)
+        cv2.fillPoly(ov, [tri], col, cv2.LINE_AA)
+    blend(v, ov, 0.9)
+    return v
+
+
+def spotlight(v, c, k):
+    """Dim everything but the place that matters."""
+    if k <= 0:
+        return v
+    h, w = v.shape[:2]
+    m = np.zeros((h // 4, w // 4), np.float32)
+    cv2.circle(m, (int(c[0] / 4), int(c[1] / 4)), 85, 1.0, -1)
+    m = cv2.GaussianBlur(m, (0, 0), 22)
+    m = cv2.resize(m, (w, h))[..., None]
+    return (v * (1 - k * 0.55 * (1 - m))).astype(np.uint8)
+
+
+def zoom(v, c, z):
+    if z <= 1.001:
+        return v
+    h, w = v.shape[:2]; cw_, ch_ = int(w / z), int(h / z)
+    x = int(min(max(c[0] - cw_ / 2, 0), w - cw_)); y = int(min(max(c[1] - ch_ / 2, 0), h - ch_))
+    return cv2.resize(v[y:y + ch_, x:x + cw_], (w, h), interpolation=cv2.INTER_LINEAR)
+
+
+EYE = {'בנייה': 'שחקנים קטנים במצלמה רחבה, חלקם מוסתרים',
+       'הרמה': 'כדור קטן באוויר, בלי גובה ובלי מהירות',
+       'אזור Assist': 'אין על הדשא סימן לאן מסוכן להגיע',
+       'הרחבה': 'ערימת שחקנים מול השער, קשה לספור',
+       'בעיטה': 'לא רואים לאן המגינים מסתכלים',
+       'קו השער': 'לא ברור אם הכדור מעל המשקוף או מתחתיו'}
+
+
+def make_beats(ctx, A, zone_t):
+    """The six moments of the move, each with what the analysis added there."""
+    tr, ball, ev = ctx['tr'], ctx['ball'], ctx['ev']
+    E = {e['n']: e for e in ev}
+    shot = next((e for e in ev if e['name'] == 'בעיטה'), None)
+    gl = next((e for e in ev if e['kind'] == 'goalline'), None)
+    lob = max((r for r in ball.rows if E[2]['t'] <= r['t'] <= (zone_t or E[3]['t'])), key=lambda r: r['h'])
+    out = []
+
+    def add(t, step, head, sub, feat, value, col, focus='ball'):
+        st = state(tr, ball, ev, t)
+        out.append(dict(t=t, step=step, head=head, sub=sub, feat=feat, value=value, col=col, focus=focus, st=st,
+                        eye=EYE.get(step, '')))
+    st0 = state(tr, ball, ev, E[1]['t'] + 0.3)
+    nr = sum(p[1] == 'red' for p in st0['players']); ng = sum(p[1] == 'green' for p in st0['players'])
+    add(E[1]['t'] + 0.3, 'בנייה', 'האדומים בונים מהאגף', 'מסירה ראשונה, הירוקים עוד מאורגנים גבוה',
+        'זיהוי ומעקב שחקנים', f'{nr} אדומים ו-{ng} ירוקים מזוהים בפריים הזה, וכך בכל פריים, גם כשמישהו מוסתר לרגע', WHITE)
+    add(lob['t'], 'הרמה', 'הרמה מעל ההגנה', f'הכדור עף {E[2]["v"]:.0f} קמ״ש מעל השחקנים',
+        'מסלול הכדור בתלת-ממד', f'גובה {lob["h"]:.1f} מטר ומהירות בכל רגע, נתונים שהמצלמה לבדה לא נותנת', BALL)
+    if zone_t:
+        add(zone_t + 0.15, 'אזור Assist', 'הכדור נכנס לאזור ה-Assist', 'האזור שממנו מגיעים רוב הבישולים',
+            'אזורים מסוכנים', 'המערכת מסמנת את האזור על המגרש האמיתי, ומדליקה אותו ברגע שהכדור נכנס', ZONE)
+    tb = (shot['t'] - 0.6) if shot else E[8]['t']
+    stb = state(tr, ball, ev, tb)
+    c = dac.tactics.counts({**stb, 'ball': (stb['b']['X'], stb['b']['Y']) if stb['b'] else None})
+    ln = stb['last_def']
+    add(tb, 'הרחבה', 'ההגנה מציפה את הרחבה', f'{c["red_in_box"]} אדומים מול {c["green_in_box"]} ירוקים לפני הבעיטה',
+        'ספירה ברחבה וקו ההגנה', f'קו ההגנה ירד ל-{ln:.0f} מטר מהשער' + (f', אחרי שהתחיל ב-{A["series"][0]["line"]:.0f}' if A['series'][0]['line'] else ''),
+        GREEN, focus='box')
+    if shot:
+        sts = state(tr, ball, ev, shot['t'] + 0.15); n, of = sts['watch']['green']
+        add(shot['t'] + 0.15, 'בעיטה', 'בעיטה גבוהה לשער', f'{shot["v"]:.0f} קמ״ש מגובה הרחבה',
+            'כיוון מבט', f'רק {n} מתוך {of} מגינים ירוקים הסתכלו על הכדור ברגע הבעיטה' if of else 'כיוון המבט של כל שחקן, מתנוחת הגוף', RED)
+    if gl:
+        add(gl['t'], 'קו השער', 'הכדור מגיע לקו השער', 'בגובה המשקוף בדיוק',
+            'גובה בקו השער', f'כ-{gl["top"] if gl["top"] > 0 else 2.4:.1f} מטר, והמשקוף ב-2.44. מהמצלמה אי אפשר לקבוע בוודאות אם נכנס', BALL)
+    return out
+
+
+def story_frame(img720, t, beats, bi, fz, ctx, P2):
+    """One frame of the replay. bi: the last beat reached; fz: 0..1 while frozen on it, else None."""
+    tr, ball, ev = ctx['tr'], ctx['ball'], ctx['ev']
+    st = state(tr, ball, ev, t)
+    v = light(cv2.resize(img720, (1920, 1080), interpolation=cv2.INTER_CUBIC))
+    v = draw_video(v, st, t)
+    v = telestrate(v, st, t, ev)
+    bt = beats[bi] if bi is not None else None
+    if fz is not None and st:
+        if bt['focus'] == 'box':
+            c = dm.to_img(st['W2I'], 0, 10)
+        else:
+            b = st['b']; c = (b['x'], b['y']) if b else (960, 540)
+        k = ease(fz / 0.25) * (1 - ease((fz - 0.85) / 0.15))
+        v = spotlight(v, c, k)
+        v = zoom(v, c, 1 + 0.22 * k)
+    img = base()
+    put_at(img, v, SX, SYV, STORY_W, STORY_H)
+    # the reconstruction, top-down
+    pm = P2
+    P_old = ctx['panel'].P; ctx['panel'].P = pm
+    ctx['panel'].map(img, st, t)
+    ctx['panel'].P = P_old
+    ui = UI(img)
+    for e in ev:
+        if e['t'] <= t:
+            x, y = pm.px(e['X'], e['Y']); col = TEAM.get(e['team'], WHITE) if e['kind'] == 'touch' else BALL
+            ui.d.ellipse((x - 14, y - 14, x + 14, y + 14), fill=(*col, 240), outline=(*INK, 255), width=2)
+            ui.text(str(e['n']), (x, y), 16, INK, True, 'mm')
+    title(ui, 5, 'מה ראינו', 'המהלך צעד אחר צעד, ומה הניתוח הוסיף בכל רגע', 255)
+    ui.text('שחזור מלמעלה', (CW - 60, pm.oy - 30), 24, MUTED, True, 'rm')
+    # what the analysis added here
+    fx0, fx1, fy0, fy1 = pm.ox - 8, CW - 60, pm.oy + pm.ph + 40, SYV + STORY_H + 250
+    if bt:
+        g = back_out(fz / 0.3) if fz is not None else 1.0; dx = int((1 - g) * 60); al = 255 if fz is None or fz > 0.1 else int(255 * fz / 0.1)
+        ui.card((fx0 + dx, fy0, fx1 + dx, fy1), fill=(22, 27, 36, 245), r=24)
+        ui.d.rounded_rectangle((fx1 + dx - 12, fy0, fx1 + dx, fy1), 6, fill=(*bt['col'], al))
+        ui.text('מה הניתוח הוסיף כאן', (fx1 + dx - 34, fy0 + 40), 22, MUTED, False, 'rm', al)
+        ui.text(bt['feat'], (fx1 + dx - 34, fy0 + 92), 42, bt['col'], True, 'rm', al)
+        words = bt['value'].split(' '); lines, cur = [], ''
+        for wd in words:
+            t_ = (cur + ' ' + wd).strip()
+            if font(28).getlength(t_) > (fx1 - fx0 - 70) and cur:
+                lines.append(cur); cur = wd
+            else:
+                cur = t_
+        lines.append(cur)
+        for j, l_ in enumerate(lines[:4]):
+            ui.text(l_, (fx1 + dx - 34, fy0 + 152 + j * 42), 28, WHITE, False, 'rm', al)
+        if bt['eye']:
+            ye = fy1 - 120
+            ui.d.line((fx0 + dx + 30, ye - 30, fx1 + dx - 34, ye - 30), fill=(52, 58, 70, al), width=2)
+            ui.text('בעין, בלי הניתוח', (fx1 + dx - 34, ye + 6), 22, MUTED, False, 'rm', al)
+            ui.text(bt['eye'], (fx1 + dx - 34, ye + 52), 28, (170, 178, 192), False, 'rm', al)
+    # steps, and the caption of the current one
+    y = SYV + STORY_H + 30
+    n = len(beats); gap = 14; cwid = (STORY_W - (n - 1) * gap) / n
+    for i, b in enumerate(beats):
+        x2 = SX + STORY_W - i * (cwid + gap); x1 = x2 - cwid
+        on = i == bi; done = bi is not None and i < bi
+        ui.card((x1, y, x2, y + 60), fill=(*b['col'], 255) if on else ((40, 46, 58, 255) if done else (26, 31, 42, 255)), r=30)
+        ui.text(f'{i + 1}  {b["step"]}', ((x1 + x2) / 2, y + 30), 22, INK if on else (WHITE if done else MUTED), True, 'mm')
+    if bt:
+        al = 255 if fz is None or fz > 0.12 else int(255 * fz / 0.12)
+        ui.text(bt['head'], (SX + STORY_W, y + 130), 54, WHITE, True, 'rm', al)
+        ui.text(bt['sub'], (SX + STORY_W, y + 196), 32, (200, 206, 214), False, 'rm', al)
+    else:
+        ui.text('המהלך, שוב, במהירות כפולה', (SX + STORY_W, y + 130), 54, MUTED, True, 'rm')
+    pill(ui, (SX + 20, SYV + STORY_H - 30), 'חיצים: לאן הכדור עבר  ·  צהוב: באוויר', 20, WHITE, (12, 15, 22), 'lm', (14, 7), alpha=215)
+    pill(ui, (CW - 60, CH - 52), EST, 20, EST_C, EST_BG, 'rm', (14, 7), outline=(*EST_C, 200))
+    return ui.done()
+
+
+def features_page(last, tiles, f):
+    """What the analysis adds: each tool, a real piece of the video, before and after."""
+    img = page_bg(last)
+    cols, rows_ = 3, 2; gx, gy = 36, 30
+    tw = (CW - 120 - (cols - 1) * gx) / cols; th = (CH - 230 - 90 - (rows_ - 1) * gy) / rows_
+    ih = int(th - 200)
+    boxes = []
+    for i, tl in enumerate(tiles):
+        c, r = i % cols, i // cols
+        x2 = int(CW - 60 - c * (tw + gx)); x1 = int(x2 - tw); y1 = int(230 + r * (th + gy))
+        fk = (f - 0.05 - 0.07 * i) / 0.2; g = ease(fk)
+        if g > 0:
+            cv2.rectangle(img, (x1, y1), (x2, int(y1 + th)), bgr((22, 27, 36)), -1)
+            crop = tl['img']; iw = int(tw - 32)
+            sc_ = min(iw / crop.shape[1], ih / crop.shape[0])           # fit, never stretch
+            fw, fh = int(crop.shape[1] * sc_), int(crop.shape[0] * sc_)
+            cimg = np.full((ih, iw, 3), bgr((14, 17, 24)), np.uint8)
+            cimg[(ih - fh) // 2:(ih - fh) // 2 + fh, (iw - fw) // 2:(iw - fw) // 2 + fw] = cv2.resize(crop, (fw, fh), interpolation=cv2.INTER_AREA)
+            roi = img[y1 + 16:y1 + 16 + ih, x1 + 16:x1 + 16 + iw]
+            img[y1 + 16:y1 + 16 + ih, x1 + 16:x1 + 16 + iw] = (roi * (1 - g) + cimg * g).astype(np.uint8)
+        boxes.append((x1, x2, y1, g))
+    ui = UI(img); a = int(255 * ease(f / 0.1))
+    title(ui, 6, 'מה הניתוח מוסיף', 'כל כלי, על הסרטון עצמו: מה רואים בלעדיו, ומה יודעים איתו', a)
+    for (x1, x2, y1, g), tl in zip(boxes, tiles):
+        ak = int(255 * g)
+        if ak <= 0:
+            continue
+        yt = y1 + 16 + ih
+        ui.d.rounded_rectangle((x1, y1 + th - 8, x2, y1 + th), 4, fill=(*tl['col'], ak))
+        ui.text(tl['name'], (x2 - 22, yt + 40), 34, tl['col'], True, 'rm', ak)
+        ui.text('בלי: ' + tl['without'], (x2 - 22, yt + 92), 24, MUTED, False, 'rm', ak)
+        ui.text('עם: ' + tl['with'], (x2 - 22, yt + 136), 26, WHITE, True, 'rm', ak)
+    pill(ui, (60, CH - 52), 'כל הערכים הם ' + EST, 22, EST_C, EST_BG, 'lm', (16, 8), alpha=a, outline=(*EST_C, a))
     return ui.done()
 
 
@@ -793,8 +1121,56 @@ def main():
              (HEAT_S, lambda last, f: page_where(last, A, f)),
              (ANALYST_S, lambda last, f: page_analyst(last, A, moments, f)),
              (QA_S, lambda last, f: page_qa(last, A, ev, ball, f))]
+    P2 = dm.Pitch(SX + STORY_W + 48, SYV + 40, (CW - 60 - (SX + STORY_W + 48) - 16) / (U1 - U0))
+    beats = make_beats(ctx, A, zone_t)
+
+    def vcrop(img, x, y, w, aspect):
+        """A piece of the video slot of a rendered frame, given in 1920x1080 video pixels."""
+        sc = VWD / 1920; h = w / aspect
+        x0 = min(max(x - w / 2, 0), 1920 - w); y0 = min(max(y - h / 2, 0), 1080 - h)
+        return img[int(VY + y0 * sc):int(VY + (y0 + h) * sc), int(VX + x0 * sc):int(VX + (x0 + w) * sc)].copy()
+
+    def feature_tiles(read_frame):
+        asp = 2.29; out = []
+        def at(t):
+            return frame_of(read_frame(t), t, ctx), state(tr, ball, ev, t)
+        im, st = at(932.0)
+        fx = [((p[4][0] + p[4][2]) / 2, p[4][3]) for p in st['players']]
+        mx, my = np.median([p[0] for p in fx]), np.median([p[1] for p in fx])
+        out.append(dict(img=vcrop(im, mx, my - 40, 1150, asp), name='זיהוי שחקנים', col=WHITE,
+                        without='שחקנים קטנים במצלמה רחבה', **{'with': 'כל שחקן מסומן וממוקם, בכל פריים'}))
+        b = beats[1]; im, st = at(b['t'])
+        out.append(dict(img=vcrop(im, st['b']['x'], st['b']['y'], 760, asp), name='הכדור בתלת-ממד', col=BALL,
+                        without='כדור קטן שנבלע ברקע', **{'with': 'מסלול, גובה ומהירות בכל רגע'}))
+        tz = (zone_t or b['t']) + 0.3; im, st = at(tz)
+        out.append(dict(img=vcrop(im, st['b']['x'], st['b']['y'], 1200, asp), name='אזורי Assist', col=ZONE,
+                        without='לא ברור מתי ההתקפה מסוכנת', **{'with': 'האזור מסומן ונדלק כשהכדור נכנס'}))
+        tb = beats[3]['t']; im, st = at(tb)
+        c = dm.to_img(st['W2I'], 0, 12)
+        out.append(dict(img=vcrop(im, c[0], c[1], 900, asp), name='כיוון מבט', col=RED,
+                        without='לא רואים לאן כל שחקן מסתכל', **{'with': 'משולש מבט לכל שחקן: מי עוקב אחרי הכדור'}))
+        P = panel.P
+        mp = im[P.oy - 8:P.oy + P.ph + 8, P.ox - 8:P.ox + P.pw + 8]
+        hh = int(mp.shape[1] / asp); mp = mp[max(0, mp.shape[0] // 2 - hh // 2 - 40):][:hh]
+        out.append(dict(img=mp.copy(), name='מבט מלמעלה', col=GREEN,
+                        without='זווית אחת, העומק מעוות', **{'with': 'מפה טקטית: מרווחים, קו הגנה, מסלול'}))
+        stp = im[SY0 + 150 + 22:SY1, VX:VX + int(VWD * 0.62)]
+        out.append(dict(img=stp.copy(), name='ציר המהלך', col=GOLD,
+                        without='רק תחושה של מהלך מהיר', **{'with': 'שלבים, נגיעות וקרבה לשער על ציר אחד'}))
+        return out
+
     if a.still is not None:
-        if a.still < 0:
+        if 5e4 <= a.still < 6e4:
+            i = int(a.still - 5e4); bt = beats[i]
+            out = story_frame(read(bt['t']), bt['t'], beats, i, 0.6, ctx, P2)
+            cv2.imwrite(a.out, cv2.resize(out, size, interpolation=cv2.INTER_AREA)); return
+        if a.still >= 6e4:
+            last = frame_of(read(t_end - 0.05), t_end - 0.05, ctx)
+            out = features_page(last, feature_tiles(read), 0.97)
+            cv2.imwrite(a.out, cv2.resize(out, size, interpolation=cv2.INTER_AREA)); return
+        if a.still <= -2:
+            out = rotate_page(frame_of(read(t_start), t_start, ctx), 0.9)
+        elif a.still < 0:
             out = intro_page(frame_of(read(t_start), t_start, ctx), 0.9)
         elif a.still >= 1e4:
             last = frame_of(read(t_end - 0.05), t_end - 0.05, ctx)
@@ -819,7 +1195,13 @@ def main():
     rd.wait()
     nT = int(TRANS_S * FPS)
     first = frame_of(frames[0], t_start, ctx)
+    n_rot = int(1.8 * FPS)
+    rot_last = None
+    for i in range(n_rot):
+        rot_last = rotate_page(first, i / n_rot); put(rot_last)
     n_in = int(2.4 * FPS)
+    for i in range(nT):
+        put(whip(rot_last, intro_page(first, 0), (i + 1) / nT))
     title_last = None
     for i in range(n_in):
         title_last = intro_page(first, i / n_in); put(title_last)
@@ -838,6 +1220,32 @@ def main():
             put(whip(prev, page(last, 0.6 * i / nT / max(secs, 1)), (i + 1) / nT))
         for i in range(n):
             prev = page(last, i / n); put(prev)
+    # the move explained: replay at double speed, frozen on each beat
+    def frame_at(t):
+        return frames[min(max(int(round((t - t_start) * FPS)), 0), len(frames) - 1)]
+    seq = []                                                  # (t, beat index, freeze progress)
+    bi = None; nf = int(FREEZE_S * FPS); k = 0
+    while k < len(frames):
+        t = t_start + k / FPS
+        for j, b in enumerate(beats):
+            if (bi is None or j > bi) and b['t'] <= t:
+                bi = j
+                for i in range(nf):
+                    seq.append((b['t'], j, i / nf))
+        seq.append((t, bi, None)); k += STORY_SPEED
+    first_story = story_frame(frame_at(seq[0][0]), seq[0][0], beats, seq[0][1], seq[0][2], ctx, P2)
+    for i in range(nT):
+        put(whip(prev, first_story, (i + 1) / nT))
+    for t, j, fz in seq:
+        prev = story_frame(frame_at(t), t, beats, j, fz, ctx, P2); put(prev)
+    for _ in range(int(0.6 * FPS)):
+        put(prev)
+    tiles = feature_tiles(frame_at)
+    n = int(FEAT_S * FPS)
+    for i in range(nT):
+        put(whip(prev, features_page(last, tiles, 0.6 * i / nT / FEAT_S), (i + 1) / nT))
+    for i in range(n):
+        put(features_page(last, tiles, i / n))
     wr.stdin.close(); wr.wait()
     print(a.out, len(frames), 'video frames')
 

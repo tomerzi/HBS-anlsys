@@ -226,7 +226,30 @@ def build(video, dets, t_start, fps, state_at, U=(-38, 38), D=(-4, 70), vlm=None
                 drop = sorted(mine, key=lambda p: p[6])[:len(mine) - 10]
                 keep = [p for p in keep if p not in drop]
         per[k] = keep
-    return per, tracks
+    return bridge(per), tracks
+
+
+def bridge(per, R=1.5, LOOK=8):
+    """A player gone for a few frames and back in the same place (often another track id): fill the gap.
+    Matching is on the pitch, with the distance a runner can cover growing with the gap."""
+    per = [list(f) for f in per]
+    for k in range(1, len(per) - 1):
+        for p in per[k - 1]:
+            if any(math.hypot(p[2] - q[2], p[3] - q[3]) < R for q in per[k]):
+                continue
+            for j in range(1, LOOK + 1):
+                if k + j >= len(per):
+                    break
+                lim = R + 8.0 * j / 30
+                m = [q for q in per[k + j] if math.hypot(p[2] - q[2], p[3] - q[3]) < lim and (q[1] == p[1] or 'other' in (p[1], q[1]))]
+                if m:
+                    q = min(m, key=lambda q: math.hypot(p[2] - q[2], p[3] - q[3]))
+                    for i in range(j):
+                        f = (i + 1) / (j + 1)
+                        per[k + i].append((p[0], p[1], p[2] + f * (q[2] - p[2]), p[3] + f * (q[3] - p[3]), None,
+                                           (p[5][0] + f * (q[5][0] - p[5][0]), p[5][1] + f * (q[5][1] - p[5][1])), True))
+                    break
+    return per
 
 
 def add(tk, k, o):
