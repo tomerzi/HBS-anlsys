@@ -39,7 +39,7 @@ CARD_HI = (28, 34, 46, 255)
 TRANS_S = 0.45
 OUTRO_S, HEAT_S, ANALYST_S, QA_S, GAZE_S, VISION_S = 4.0, 7.0, 8.0, 12.0, 9.0, 10.0
 SR_CLIP = os.environ.get('SR_CLIP', '')                 # the clip after Real-ESRGAN, 1920x1080 (sr_frames.py)
-CHAPTERS = ['המהלך', 'במספרים', 'איפה', 'ניתוח', 'מבט', 'לוח', 'תנועה', 'שאלות', 'הסיפור', 'הערך']
+CHAPTERS = ['המהלך', 'במספרים', 'איפה', 'ניתוח', 'מבט', 'לוח', 'תנועה', 'בעיטה', 'שאלות', 'הסיפור', 'הערך']
 
 
 def back_out(x, s=1.7):
@@ -114,6 +114,9 @@ def state(tr, ball, ev, t):
     k = int(round((t - dm.T_START) * FPS))
     st['gaze'] = GAZE[k] if GAZE is not None and 0 <= k < len(GAZE) else {}
     b = st['b']
+    if b and SHOT is not None and SHOT['tk'] <= t <= SHOT['sim']['T'][-1]:
+        p, v, w, turn = shot_at(t)
+        b = st['b'] = dict(b, X=float(p[0]), Y=float(p[1]), h=float(max(p[2] - sp.R, 0)), turn=turn)
     st['watch'] = gz.watching(st['players'], st['gaze'], (b['X'], b['Y']) if b else None)
     st['looks_at'] = gz.targets(st['players'], st['gaze'], (b['X'], b['Y']) if b else None)
     return st
@@ -150,7 +153,7 @@ def arrow_pts(u, d, v, L, w=0.22, hw=0.6, hl=0.8):
 
 
 # ------------------------------------------------------------------ the match video: only what is on the pitch
-def draw_video(img, st, t):
+def draw_video(img, st, t, calm=False):
     if not st:
         return img
     ov = img.copy()
@@ -170,7 +173,7 @@ def draw_video(img, st, t):
         if v is not None and tm != 'other':
             looks.append((np.array([(box[0] + box[2]) / 2, box[3]]), dm.to_img(st['W2I'], u, d), u, d, v, tm,
                           st.get('looks_at', {}).get(tid) == 'ball'))
-    for on_ball in (False, True):                      # looking at the ball: solid; elsewhere: faint
+    for on_ball in (() if calm else (False, True)):     # looking at the ball: solid; elsewhere: faint
         arr = img.copy(); outl = []
         for foot, base_, u, d, v, tm, ob in looks:
             if ob != on_ball:
@@ -218,7 +221,8 @@ def draw_video(img, st, t):
             pill(ui, (VW_R - 24, 44), 'הכדור באזור ה-Assist', 26, INK, ZONE, 'rm', (18, 9))
         img = ui.done()
     ui = UI(img)
-    pill(ui, (24, 1080 - 34), 'חץ על הדשא: לאן השחקן מסתכל  ·  מלא: על הכדור  ·  שקוף: למקום אחר (הערכה מתנוחת הגוף)', 20, WHITE, (12, 15, 22), 'lm',
+    if not calm:
+      pill(ui, (24, 1080 - 34), 'חץ על הדשא: לאן השחקן מסתכל  ·  מלא: על הכדור  ·  שקוף: למקום אחר (הערכה מתנוחת הגוף)', 20, WHITE, (12, 15, 22), 'lm',
          (14, 7), alpha=215)
     return ui.done()
 
@@ -314,10 +318,9 @@ def heat(c):
     return stops[-1][1]
 
 
-def timeline(ui, t, ev, ball, ty0):
+def timeline(ui, t, ev, ball, ty0, x0=VX, x1=VX + VWD, ty1=SY1):
     """The move on one line, read right to left like the text: its phases, how far the ball is from goal,
     and every touch by name. A line marks now."""
-    x0, x1, ty1 = VX, VX + VWD, SY1
     t0, t1 = ball.rows[0]['t'], ball.rows[-1]['t']
     ui.card((x0, ty0, x1, ty1), fill=CARD, r=22)
     gx0, gx1 = x0 + 150, x1 - 40
@@ -550,6 +553,103 @@ def frame_of(img720, t, ctx):
     return ui.done()
 
 
+
+# ------------------------------------------------------------------ the first look: calm, the mini map in front
+CVX, CVY, CVW, CVH = 28, 132, 1296, 729
+CP_S = min((CW - 28 - (CVX + CVW + 40) - 16) / (U1 - U0), (CVH - 16) / (D1 - D0))
+
+
+def gaze_method(ui, box, a=255):
+    """How the gaze ray is found, in four steps, with a small drawing."""
+    x0, y0, x1, y1 = box
+    ui.card(box, fill=CARD, r=22)
+    ui.text('איך נקבעת קרן המבט', (x1 - 26, y0 + 36), 26, WHITE, True, 'rm', a)
+    steps = ['מודל תנוחה מוצא בכל שחקן 17 נקודות גוף',
+             'האף, העיניים והאוזניים מול קו הכתפיים: לאן הפנים פונות',
+             'הכיוון מועבר מהתמונה אל המגרש, ומוחלק לאורך זמן',
+             'קרן מלאה: מסתכל על הכדור (עד 35°). שקופה: למקום אחר']
+    for i, l_ in enumerate(steps):
+        y = y0 + 76 + i * 34
+        ui.d.ellipse((x1 - 52, y - 13, x1 - 26, y + 13), fill=(*BALL, a))
+        ui.text(str(i + 1), (x1 - 39, y), 16, INK, True, 'mm', a)
+        ui.text(l_, (x1 - 64, y), 20, (206, 212, 220), False, 'rm', a)
+    # the drawing: shoulders, head, nose and the ray
+    cx, cy = x0 + 110, y0 + 100
+    ui.d.line((cx - 44, cy + 40, cx + 44, cy + 40), fill=(*WHITE, a), width=5)
+    for dx in (-44, 44):
+        ui.d.ellipse((cx + dx - 7, cy + 33, cx + dx + 7, cy + 47), fill=(*WHITE, a))
+    ui.d.ellipse((cx - 24, cy - 24, cx + 24, cy + 24), outline=(*WHITE, a), width=4)
+    for ex in (-10, 10):
+        ui.d.ellipse((cx + ex - 4 + 8, cy - 8, cx + ex + 4 + 8, cy), fill=(*WHITE, a))
+    ui.d.ellipse((cx + 22, cy + 2, cx + 32, cy + 12), fill=(*BALL, a))
+    ui.d.polygon([(cx + 30, cy + 7), (cx + 96, cy - 18), (cx + 96, cy + 32)], fill=(*GREEN, int(a * 0.6)))
+    ui.text('אף', (cx + 27, cy + 30), 15, BALL, True, 'mm', a)
+    ui.text('כתפיים', (cx, cy + 66), 15, MUTED, False, 'mm', a)
+
+
+def calm_card(ui, box, head, big, sub, col, a=255):
+    x0, y0, x1, y1 = box
+    ui.card(box, fill=CARD, r=22)
+    ui.d.rounded_rectangle((x1 - 10, y0, x1, y1), 5, fill=(*col, a))
+    ui.text(head, (x1 - 30, y0 + 36), 22, MUTED, False, 'rm', a)
+    ui.text(big, (x1 - 30, y0 + 98), 46, col, True, 'rm', a)
+    ui.text(sub, (x1 - 30, y0 + 152), 21, (200, 206, 214), False, 'rm', a)
+
+
+def frame_calm(img_src, t, ctx):
+    """The first time the real scene is shown: the video quiet, the map large, a few slow numbers."""
+    tr, ball, ev, panel = ctx['tr'], ctx['ball'], ctx['ev'], ctx['panel']
+    st = state(tr, ball, ev, t)
+    v = light(cv2.resize(img_src, (1920, 1080), interpolation=cv2.INTER_CUBIC))
+    v = draw_video(v, st, t, calm=True)
+    img = base()
+    put_at(img, v, CVX, CVY, CVW, CVH, r=22)
+    pw_ = int((U1 - U0) * CP_S)
+    P_old = panel.P; panel.P = dm.Pitch((CVX + CVW + 40 + CW - 28) // 2 - pw_ // 2, CVY + 8, CP_S)
+    P = panel.P
+    c = panel.map(img, st, t)
+    panel.P = P_old
+    ui = UI(img)
+    for e in ev:
+        if e['t'] <= t:
+            x, y = P.px(e['X'], e['Y']); col = TEAM.get(e['team'], WHITE) if e['kind'] == 'touch' else BALL
+            ui.d.ellipse((x - 14, y - 14, x + 14, y + 14), fill=(*col, 240), outline=(*INK, 255), width=2)
+            ui.text(str(e['n']), (x, y), 16, INK, True, 'mm')
+    if c:
+        dm.ball_icon(ui, c, 13)
+    if st and st['last_def'] is not None:
+        a_ = P.px(U1 - 1, st['last_def'])
+        pill(ui, (a_[0] + 4, a_[1]), 'קו ההגנה', 16, INK, GREEN, 'lm', (8, 4))
+    ui.text('שער B', P.px(0, -2.6), 16, WHITE, True, 'mm')
+    ui.text('המהלך, מלמעלה', (CW - 28, 56), 50, WHITE, True, 'rm')
+    ui.text('כל נקודה שחקן, והמשולש שלו: לאן הוא מסתכל  ·  השער למעלה  ·  מקווקו: אזור שהמצלמה לא רואה', (CW - 28, 104), 22,
+            (200, 206, 214), False, 'rm')
+    chapter_bar(ui, 0)
+    # slow numbers: they change twice a second, not every frame
+    tq = math.floor(t * 2) / 2
+    sq = state(tr, ball, ev, tq) or st
+    y0 = CVY + CVH + 22; y1 = y0 + 200
+    past = [e for e in ev if e['t'] <= t]
+    xs = [CW - 28]; wd = [560, 430, 430]
+    boxes = []
+    for w_ in wd:
+        boxes.append((xs[-1] - w_, y0, xs[-1], y1)); xs.append(xs[-1] - w_ - 20)
+    if past:
+        e = past[-1]; name, who, sub = event_text(e)
+        calm_card(ui, boxes[0], 'עכשיו', name, (who + '  ·  ' if who else '') + sub,
+                  TEAM.get(e['team'], WHITE) if e['kind'] == 'touch' else BALL)
+    else:
+        calm_card(ui, boxes[0], 'עכשיו', 'המהלך מתחיל', 'מסירה ראשונה באגף', WHITE)
+    n, of = sq['watch']['green'] if sq else (0, 0)
+    calm_card(ui, boxes[1], 'מגנים שמסתכלים על הכדור', f'{n} מתוך {of}',
+              'רוב ההגנה עוקבת אחרי הכדור' if of and n / of >= 0.6 else 'רוב ההגנה מסתכלת למקום אחר', GREEN)
+    if sq:
+        bq = sq['b']; cc = dac.tactics.counts({**sq, 'ball': (bq['X'], bq['Y']) if bq else None})
+        calm_card(ui, boxes[2], 'ברחבה עכשיו', f'{cc["red_in_box"]} מול {cc["green_in_box"]}', 'תוקפים מול מגנים', RED)
+    gaze_method(ui, (CVX, y0, xs[-1], y1))
+    timeline(ui, t, ev, ball, y1 + 22, CVX, CW - 28, CH - 28)
+    return ui.done()
+
 # ------------------------------------------------------------------ chapters
 def chapter_bar(ui, k, a=255):
     """Where we are: small chips at the top left, the current one lit."""
@@ -578,6 +678,8 @@ def page_numbers(last, f, ev, ball):
     touches = sum(e['kind'] == 'touch' for e in ev)
     vmax = max(r['v'] for r in rows if r['piece'] != rows[0]['piece'])
     hmax = max(r['h'] for r in rows)
+    if SHOT:
+        hmax = max(hmax, SHOT['apex'] - sp.R)                 # after the crossbar, from the physics
     dist = sum(math.dist((p['X'], p['Y']), (q['X'], q['Y'])) for p, q in zip(rows, rows[1:]) if p['piece'] == q['piece'])
     tiles = [(touches, '{:.0f}', 'נגיעות בכדור', WHITE), (vmax, '{:.0f}', 'קמ״ש, הבעיטה החזקה', BALL),
              (hmax, '{:.1f}', 'מטר, הגובה המרבי', BALL), (dist, '{:.0f}', 'מטר שהכדור עבר', WHITE)]
@@ -822,7 +924,7 @@ def page_gaze(last, G, gmap, f):
         lx += 60 + ui.d.textlength(gz.TARGET_HE[tg], font=font(22))
     # the two teams
     xr, xl = CW - 60, x0 + W_ + 50
-    for j, (tm, col, name, role) in enumerate((('green', GREEN, 'הירוקים', 'מגינים'), ('red', RED, 'האדומים', 'תוקפים'))):
+    for j, (tm, col, name, role) in enumerate((('green', GREEN, 'הירוקים', 'מגנים'), ('red', RED, 'האדומים', 'תוקפים'))):
         y = 230 + j * 300; fk = (f - 0.15 - 0.08 * j) / 0.2; g = ease(fk); dx = int((1 - back_out(fk)) * 60); al = int(255 * g)
         if al <= 0:
             continue
@@ -846,7 +948,7 @@ def page_gaze(last, G, gmap, f):
     # each beat: how many defenders watched the ball
     y = 860; fk = (f - 0.35) / 0.2; al = int(255 * ease(fk))
     if al > 0:
-        ui.text('בכל רגע: כמה מגינים ירוקים הסתכלו על הכדור', (xr, y), 30, WHITE, True, 'rm', al)
+        ui.text('בכל רגע: כמה מגנים ירוקים הסתכלו על הכדור', (xr, y), 30, WHITE, True, 'rm', al)
         n_ = len(G['beats']); gw = (xr - xl - (n_ - 1) * 16) / n_
         for i, (step, (k_, of)) in enumerate(G['beats']):
             x2 = xr - i * (gw + 16); x1 = x2 - gw; yy = y + 40
@@ -871,7 +973,7 @@ def page_gaze(last, G, gmap, f):
 def page_qa(last, A, ev, ball, f):
     img = page_bg(last); W = CW
     ui = UI(img); a = int(255 * ease(f / 0.1))
-    title(ui, 7, 'מה הסרטון מראה לנו', 'השאלות שאנליסט שואל, והתשובות שעולות מהנתונים', a)
+    title(ui, 8, 'מה הסרטון מראה לנו', 'השאלות שאנליסט שואל, והתשובות שעולות מהנתונים', a)
     qa = dm.qa_items(A, ev, ball)
     w = A.get('watch') or {}
     if w.get('green') is not None:
@@ -880,7 +982,7 @@ def page_qa(last, A, ev, ball, f):
                (', התוקפים פחות' if r < g - 0.1 else ', כמו התוקפים'))
         ws = (A.get('watch_shot') or {}).get('green')
         if ws and ws[1] and ws[0] / ws[1] < 0.5:
-            ans += '. ברגע הבעיטה רוב המגינים לא הסתכלו על הכדור'
+            ans += '. ברגע הבעיטה רוב המגנים לא הסתכלו על הכדור'
         qa = qa[1:6] + [('על מה השחקנים הסתכלו?', ans)] + qa[6:]
     cw, gx, gy = (W - 120 - 36) / 2, 36, 26
     chh = (CH - 130 - 220 - 3 * gy) / 4
@@ -1042,7 +1144,7 @@ EYE = {'בנייה': 'שחקנים קטנים במצלמה רחבה, חלקם מ
        'הרמה': 'כדור קטן באוויר, בלי גובה ובלי מהירות',
        'אזור Assist': 'אין על הדשא סימן לאן מסוכן להגיע',
        'הרחבה': 'ערימת שחקנים מול השער, קשה לספור',
-       'בעיטה': 'לא רואים לאן המגינים מסתכלים',
+       'בעיטה': 'לא רואים לאן המגנים מסתכלים',
        'קו השער': 'לא ברור אם הכדור מעל המשקוף או מתחתיו'}
 
 
@@ -1078,7 +1180,7 @@ def make_beats(ctx, A, zone_t):
     if shot:
         sts = state(tr, ball, ev, shot['t'] + 0.15); n, of = sts['watch']['green']
         add(shot['t'] + 0.15, 'בעיטה', 'בעיטה גבוהה לשער', f'{shot["v"]:.0f} קמ״ש מגובה הרחבה',
-            'כיוון מבט', f'רק {n} מתוך {of} מגינים ירוקים הסתכלו על הכדור ברגע הבעיטה' if of else 'כיוון המבט של כל שחקן, מתנוחת הגוף', RED)
+            'כיוון מבט', f'רק {n} מתוך {of} מגנים ירוקים הסתכלו על הכדור ברגע הבעיטה' if of else 'כיוון המבט של כל שחקן, מתנוחת הגוף', RED)
     if gl:
         add(gl['t'], 'קו השער', 'הכדור מגיע לקו השער', 'בגובה המשקוף בדיוק',
             'גובה בקו השער', f'כ-{gl["top"] if gl["top"] > 0 else 2.4:.1f} מטר, והמשקוף ב-2.44. מהמצלמה אי אפשר לקבוע בוודאות אם נכנס', BALL)
@@ -1114,7 +1216,7 @@ def story_frame(img720, t, beats, bi, fz, ctx, P2):
             x, y = pm.px(e['X'], e['Y']); col = TEAM.get(e['team'], WHITE) if e['kind'] == 'touch' else BALL
             ui.d.ellipse((x - 14, y - 14, x + 14, y + 14), fill=(*col, 240), outline=(*INK, 255), width=2)
             ui.text(str(e['n']), (x, y), 16, INK, True, 'mm')
-    title(ui, 8, 'מה ראינו', 'המהלך צעד אחר צעד, ומה הניתוח הוסיף בכל רגע', 255)
+    title(ui, 9, 'מה ראינו', 'המהלך צעד אחר צעד, ומה הניתוח הוסיף בכל רגע', 255)
     ui.text('שחזור מלמעלה', (CW - 60, pm.oy - 30), 24, MUTED, True, 'rm')
     # what the analysis added here
     fx0, fx1, fy0, fy1 = pm.ox - 8, CW - 60, pm.oy + pm.ph + 40, SYV + STORY_H + 250
@@ -1191,10 +1293,10 @@ def blind(st):
     return out, len(defs)
 
 
-LESSON = {'בנייה': 'הכדור רחוק מהשער. המגינים מסתכלים לכל הכיוונים ושומרים על המבנה',
-          'הרמה': 'כדור גבוה מושך את העיניים: רוב המגינים מסתכלים למעלה, על הכדור',
+LESSON = {'בנייה': 'הכדור רחוק מהשער. המגנים מסתכלים לכל הכיוונים ושומרים על המבנה',
+          'הרמה': 'כדור גבוה מושך את העיניים: רוב המגנים מסתכלים למעלה, על הכדור',
           'אזור Assist': 'הכדור נכנס לאזור המסוכן וההגנה נסגרת לעברו',
-          'הרחבה': 'הרבה מגינים ברחבה, אבל לא כולם רואים את התוקף שלידם',
+          'הרחבה': 'הרבה מגנים ברחבה, אבל לא כולם רואים את התוקף שלידם',
           'בעיטה': 'ברגע הבעיטה: מי עוקב אחרי הכדור, ומי מאבד את התוקף שלו',
           'קו השער': 'הכדור מגיע לקו השער בגובה המשקוף'}
 
@@ -1293,7 +1395,17 @@ def board_frame(t, beats, bi, fz, ctx, B):
                 if hh > 0.8:
                     dashed(img, (int(gx), int(gy)), (int(bx), int(by + hs / 2)), BALL, 3, 8, 7)
                 db.paste(img, B.ball, bx, by + hs / 2, hs)
+                tn = (st['b'] or {}).get('turn')
+                if tn is not None:
+                    r_ = hs * 0.42
+                    for dd in (0.0, math.pi / 2):
+                        cv2.ellipse(img, (int(bx), int(by)), (int(r_), max(1, int(r_ * abs(math.cos(tn + dd))))),
+                                    math.degrees(tn * 0.3), 0, 360, bgr(INK), max(1, int(hs / 28)), cv2.LINE_AA)
     ui = UI(img)
+    if SHOT and st and st['b'] and SHOT['bar_t'] <= t <= SHOT['land_t'] + 0.5:
+        b = st['b']; bc = cam.px(b['X'], b['Y'], b['h'] + db.BALL_R)
+        txt = (f'פגע במשקוף ועלה: {b["h"]:.1f} מ׳' if t < SHOT['land_t'] - 0.05 else 'נוחת על הדשא, מסתובב')
+        pill(ui, (bc[0] + 26, bc[1]), txt, 22, INK, BALL, 'lm', (12, 6))
     if True and st and fz is not None and st['b']:
         # frozen: who is watching the ball, drawn as sight lines from the defenders' heads
         b = st['b']; bc = cam.px(b['X'], b['Y'], b['h'] + db.BALL_R)
@@ -1304,7 +1416,7 @@ def board_frame(t, beats, bi, fz, ctx, B):
                 ui.d.line((hc, (int(hc[0] + (bc[0] - hc[0]) * k), int(hc[1] + (bc[1] - hc[1]) * k))),
                           fill=(*BALL, 170), width=3)
     for x, y in ui_marks:
-        pill(ui, (int(x), int(y)), 'אף מגין לא רואה אותו', 20, WHITE, RED, 'mb', (12, 6), alpha=int(200 + 55 * pulse))
+        pill(ui, (int(x), int(y)), 'אף מגן לא רואה אותו', 20, WHITE, RED, 'mb', (12, 6), alpha=int(200 + 55 * pulse))
     for e in ev:
         if e['t'] <= t and e['kind'] == 'touch':
             x, y = cam.px(e['X'], e['Y'])
@@ -1347,15 +1459,15 @@ def board_frame(t, beats, bi, fz, ctx, B):
     ui.text('העיניים, עכשיו', (xr - 30, yy + 10), 22, MUTED, True, 'rm')
     n, of = st['watch']['green'] if st else (0, 0)
     ui.text(f'{n} מתוך {of}', (xr - 30, yy + 64), 44, GREEN, True, 'rm')
-    ui.text('מגינים מסתכלים על הכדור', (xr - 30, yy + 108), 24, (200, 206, 214), False, 'rm')
+    ui.text('מגנים מסתכלים על הכדור', (xr - 30, yy + 108), 24, (200, 206, 214), False, 'rm')
     for k_ in range(of):
         cx = xr - 40 - k_ * 34
         ui.d.ellipse((cx - 12, yy + 140 - 12, cx + 12, yy + 140 + 12), fill=(*GREEN, 255) if k_ < n else (46, 52, 64, 255))
     ui.text(f'{len(bl)}', (xr - 30, yy + 210), 44, RED, True, 'rm')
-    ui.text('תוקפים קרובים לשער שאף מגין לא מסתכל לכיוונם', (xr - 30, yy + 254), 22, (200, 206, 214), False, 'rm')
+    ui.text('תוקפים קרובים לשער שאף מגן לא מסתכל לכיוונם', (xr - 30, yy + 254), 22, (200, 206, 214), False, 'rm')
     pill(ui, (BX0, CH - 52), EST + '  ·  כיוון המבט: מתנוחת הגוף', 20, EST_C, EST_BG, 'lm', (14, 7), outline=(*EST_C, 200))
     x = CW - 60
-    for lab, col in (('תוקף', RED), ('מגין', GREEN), ('הכדור', BALL)):
+    for lab, col in (('תוקף', RED), ('מגן', GREEN), ('הכדור', BALL)):
         ui.d.ellipse((x - 22, CH - 64, x - 2, CH - 44), fill=(*col, 255))
         ui.text(lab, (x - 32, CH - 54), 22, (206, 212, 220), False, 'rm')
         x -= 32 + 22 * len(lab) // 2 + 50
@@ -1366,14 +1478,14 @@ def board_frame(t, beats, bi, fz, ctx, B):
 def page_vision(last, VS, beats, f):
     """What the eyes teach: over the move, how many defenders watched the ball and how many attackers no one watched."""
     img = page_bg(last); ui = UI(img); a = int(255 * ease(f / 0.1))
-    title(ui, 4, 'מה המבט מלמד אותנו', 'לאורך כל המהלך: כמה מגינים הסתכלו על הכדור, וכמה תוקפים נשארו מחוץ לשדה הראייה', a)
+    title(ui, 4, 'מה המבט מלמד אותנו', 'לאורך כל המהלך: כמה מגנים הסתכלו על הכדור, וכמה תוקפים נשארו מחוץ לשדה הראייה', a)
     VS = [v for v in VS if v[0] <= beats[-1]['t'] + 0.2]
     t0, t1 = VS[0][0], VS[-1][0]
     x0, x1, y0, y1 = 200, CW - 200, 330, 820
     X = lambda t: x1 - (t - t0) / (t1 - t0) * (x1 - x0)          # time runs right to left
     ui.card((60, 210, CW - 60, 960), fill=(18, 22, 30, 235), r=26)
-    ui.text('אחוז המגינים שמסתכלים על הכדור', (CW - 90, 250), 26, GREEN, True, 'rm', a)
-    ui.text('עמודות: תוקפים קרובים לשער שאף מגין לא מסתכל לכיוונם', (110, 250), 24, RED, True, 'lm', a)
+    ui.text('אחוז המגנים שמסתכלים על הכדור', (CW - 90, 250), 26, GREEN, True, 'rm', a)
+    ui.text('עמודות: תוקפים קרובים לשער שאף מגן לא מסתכל לכיוונם', (110, 250), 24, RED, True, 'lm', a)
     for pc in (0, 50, 100):
         y = y1 - (y1 - y0) * pc / 100
         ui.d.line((x0, y, x1, y), fill=(52, 58, 72, a), width=1 if pc else 2)
@@ -1414,7 +1526,7 @@ def page_vision(last, VS, beats, f):
     pk = max(VS, key=lambda v: (v[3], -abs(v[0] - beats[-2]['t'])))
     if pk[3] and pk[0] <= tcut:
         x = min(max(X(pk[0]), x0 + 330), x1 - 330); y = max(y1 - (y1 - y0) * pk[3] / mb - 40, y0 + 10)
-        pill(ui, (x, y), f'כאן {pk[3]} תוקפים לא היו בשדה הראייה של אף מגין', 22, WHITE, RED, 'mm', (14, 7), alpha=a)
+        pill(ui, (x, y), f'כאן {pk[3]} תוקפים לא היו בשדה הראייה של אף מגן', 22, WHITE, RED, 'mm', (14, 7), alpha=a)
     ui.text('תחילת המהלך', (x1, y1 + 120), 20, MUTED, False, 'rm', a); ui.text('קו השער', (x0, y1 + 120), 20, MUTED, False, 'lm', a)
     # what it teaches, in three cards
     w_all = 100 * sum(v[1] for v in VS) / max(sum(v[2] for v in VS), 1)
@@ -1432,12 +1544,12 @@ def page_vision(last, VS, beats, f):
     sn, so = shot['st']['watch']['green'] if shot else (0, 0)
     sb = len(blind(shot['st'])[0]) if shot else 0
     cards = [('עין על הכדור', GREEN, f'{w_all:.0f}% מהזמן',
-              ['בממוצע, מגין הסתכל על הכדור פחות ממחצית הזמן' if w_all < 50 else 'בממוצע, רוב המגינים הסתכלו על הכדור',
+              ['בממוצע, מגן הסתכל על הכדור פחות ממחצית הזמן' if w_all < 50 else 'בממוצע, רוב המגנים הסתכלו על הכדור',
                f'בהרמה: {ln} מתוך {lo}. כדור גבוה מושך את כל העיניים' if lo else '']),
              ('הצד העיוור', RED, f'{share_bl:.0f}% מהזמן',
-              ['היה תוקף, עד 30 מטר מהשער, שאף מגין לא הסתכל לכיוונו', seg_txt]),
-             ('רגע הבעיטה', BALL, f'{sn} מתוך {so} מגינים',
-              ['הסתכלו על הכדור כשהבעיטה יצאה', f'ו-{sb} תוקפים היו מחוץ לשדה הראייה' if sb else 'וכל התוקפים הקרובים היו בשדה הראייה של מגין'])]
+              ['היה תוקף, עד 30 מטר מהשער, שאף מגן לא הסתכל לכיוונו', seg_txt]),
+             ('רגע הבעיטה', BALL, f'{sn} מתוך {so} מגנים',
+              ['הסתכלו על הכדור כשהבעיטה יצאה', f'ו-{sb} תוקפים היו מחוץ לשדה הראייה' if sb else 'וכל התוקפים הקרובים היו בשדה הראייה של מגן'])]
     cw = (CW - 120 - 2 * 40) // 3; yc = 1000; hc = 300
     for k, (head, col, big, lines) in enumerate(cards):
         ak = int(255 * ease((f - 0.45 - 0.07 * k) / 0.2)); dy = int((1 - back_out((f - 0.45 - 0.07 * k) / 0.25)) * 40)
@@ -1669,7 +1781,7 @@ def move_frame(t, MV, ball, ev, KI, fz):
     y += 350
     ui.card((xl, y, xr, y + 250), fill=(22, 27, 36, 245), r=24)
     ui.text('צורת הקבוצות', (xr - 30, y + 42), 26, WHITE, True, 'rm')
-    for j, (tm, name) in enumerate((('red', 'תוקפים'), ('green', 'מגינים'))):
+    for j, (tm, name) in enumerate((('red', 'תוקפים'), ('green', 'מגנים'))):
         ps = [p for _, p in MV.team(t, tm)]
         if len(ps) > 2:
             wdt = max(p[0] for p in ps) - min(p[0] for p in ps); dep = max(p[1] for p in ps) - min(p[1] for p in ps)
@@ -1729,7 +1841,7 @@ def features_page(last, tiles, f):
             img[y1 + 16:y1 + 16 + ih, x1 + 16:x1 + 16 + iw] = (roi * (1 - g) + cimg * g).astype(np.uint8)
         boxes.append((x1, x2, y1, g))
     ui = UI(img); a = int(255 * ease(f / 0.1))
-    title(ui, 9, 'מה הניתוח מוסיף', 'כל כלי, על הסרטון עצמו: מה רואים בלעדיו, ומה יודעים איתו', a)
+    title(ui, 10, 'מה הניתוח מוסיף', 'כל כלי, על הסרטון עצמו: מה רואים בלעדיו, ומה יודעים איתו', a)
     for (x1, x2, y1, g), tl in zip(boxes, tiles):
         ak = int(255 * g)
         if ak <= 0:
@@ -1766,6 +1878,315 @@ def zoom_in(a, b, p):
 
 
 # ------------------------------------------------------------------ main
+
+# ------------------------------------------------------------------ the kick and the ball's physics
+import kick_bio as kb
+import shot_physics as sp
+KICK_S, PHYS_S = 13.0, 16.0
+SKEL = [(5, 7), (7, 9), (6, 8), (8, 10), (5, 6), (5, 11), (6, 12), (11, 12), (11, 13), (13, 15), (12, 14), (14, 16)]
+
+
+def kick_tile(frame, pose, ids, ball_xy, size):
+    """The shooter, cut from the sharpened frame, with the skeleton: kicking leg yellow, standing leg white."""
+    x1, y1, x2, y2 = pose['crop']
+    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2; h = (y2 - y1) * 0.42
+    X1, Y1 = int(max(cx - h, 0)), int(max(cy - h, 0)); X2, Y2 = int(min(cx + h, 1920)), int(min(cy + h, 1080))
+    sc = size / max(X2 - X1, Y2 - Y1)
+    t = cv2.resize(light(frame)[Y1:Y2, X1:X2], (int((X2 - X1) * sc), int((Y2 - Y1) * sc)), interpolation=cv2.INTER_CUBIC)
+    kp = pose['kp'].copy(); kp[:, 0] = (kp[:, 0] - X1) * sc; kp[:, 1] = (kp[:, 1] - Y1) * sc
+    H_, K_, A_, pH, pK, pA = ids
+    for a_, b_ in SKEL:
+        col = BALL if {a_, b_} <= {H_, K_, A_} else (WHITE if {a_, b_} <= {pH, pK, pA} else (170, 180, 196))
+        th = 5 if col != (170, 180, 196) else 3
+        cv2.line(t, tuple(int(v) for v in kp[a_, :2]), tuple(int(v) for v in kp[b_, :2]), bgr(INK), th + 3, cv2.LINE_AA)
+        cv2.line(t, tuple(int(v) for v in kp[a_, :2]), tuple(int(v) for v in kp[b_, :2]), bgr(col), th, cv2.LINE_AA)
+    for j in (H_, K_, A_, pH, pK, pA):
+        cv2.circle(t, tuple(int(v) for v in kp[j, :2]), 6, bgr(INK), -1, cv2.LINE_AA)
+        cv2.circle(t, tuple(int(v) for v in kp[j, :2]), 4, bgr(BALL if j in (H_, K_, A_) else WHITE), -1, cv2.LINE_AA)
+    if ball_xy is not None:
+        bx, by = (ball_xy[0] - X1) * sc, (ball_xy[1] - Y1) * sc
+        if 0 <= bx < t.shape[1] and 0 <= by < t.shape[0]:
+            cv2.circle(t, (int(bx), int(by)), int(7 * sc), bgr(BALL), 3, cv2.LINE_AA)
+    out = np.full((size, size, 3), 18, np.uint8)
+    oy, ox = (size - t.shape[0]) // 2, (size - t.shape[1]) // 2
+    out[oy:oy + t.shape[0], ox:ox + t.shape[1]] = t
+    return out, (kp[K_, :2] + [ox, oy])
+
+
+def page_kick(last, KD, f):
+    img = page_bg(last)
+    n = len(KD['tiles']); gap = 26; size = int((CW - 120 - (n - 1) * gap) / n)
+    pos = []
+    for i in range(n):
+        x2 = CW - 60 - i * (size + gap); x1 = x2 - size; y1 = 230
+        g = ease((f - 0.05 - 0.09 * i) / 0.2)
+        if g > 0:
+            ti = KD['tiles'][i]['img']
+            img[y1:y1 + size, x1:x1 + size] = (img[y1:y1 + size, x1:x1 + size] * (1 - g) + ti * g).astype(np.uint8)
+        pos.append((x1, y1, x2))
+    ui = UI(img); a = int(255 * ease(f / 0.1))
+    title(ui, 7, 'הבעיטה, מהגוף אל הכדור',
+          'השלד של הבועט בכל פריים, מריצת ההכנה ועד המשך התנועה: הרגל הבועטת בצהוב, רגל התמיכה בלבן', a)
+    for i, (x1, y1, x2) in enumerate(pos):
+        ak = int(255 * ease((f - 0.1 - 0.09 * i) / 0.2)); tl = KD['tiles'][i]
+        if ak <= 0:
+            continue
+        ui.d.rounded_rectangle((x1, y1, x2, y1 + size), 18, outline=(*(BALL if tl['name'] == 'מגע בכדור' else (60, 68, 82)), ak),
+                               width=4 if tl['name'] == 'מגע בכדור' else 2)
+        pill(ui, (x2 - 14, y1 + 26), f'{i + 1}  {tl["name"]}', 22, INK, BALL if tl['name'] == 'מגע בכדור' else WHITE, 'rm',
+             (12, 6), alpha=ak)
+        kx, ky = tl['knee']
+        pill(ui, (int(x1 + kx), int(y1 + ky - 34)), f'ברך {tl["knee_deg"]:.0f}°', 20, INK, BALL, 'mb', (10, 5), alpha=ak)
+        ui.text(tl['sub'], (x2 - 6, y1 + size + 36), 23, (206, 212, 220), False, 'rm', ak)
+    # the knee through the kick
+    y0 = 230 + size + 80; x0c, x1c = 60, 1180
+    ag = int(255 * ease((f - 0.5) / 0.2))
+    ui.card((x0c, y0, x1c, CH - 110), fill=CARD, r=24)
+    ui.text('זווית הברך של הרגל הבועטת', (x1c - 30, y0 + 40), 26, WHITE, True, 'rm', ag)
+    ui.text('180° = רגל ישרה', (x0c + 30, y0 + 40), 20, MUTED, False, 'lm', ag)
+    ser = KD['series']; k0, k1 = ser[0]['k'], ser[-1]['k']
+    gx0, gx1, gy0, gy1 = x0c + 90, x1c - 40, y0 + 80, CH - 170
+    Xk = lambda k: gx1 - (k - k0) / max(k1 - k0, 1) * (gx1 - gx0)
+    Yd = lambda d: gy1 - (d - 90) / 90 * (gy1 - gy0)
+    for d in (90, 135, 180):
+        ui.d.line((gx0, Yd(d), gx1, Yd(d)), fill=(52, 58, 72, ag), width=1)
+        ui.text(f'{d}°', (gx0 - 14, Yd(d)), 18, MUTED, False, 'rm', ag)
+    gk = ease((f - 0.5) / 0.35)
+    pts = [(Xk(r['k']), Yd(max(90, r['knee']))) for r in ser if r['k'] <= k0 + (k1 - k0) * gk]
+    if len(pts) > 1:
+        ui.d.line(pts, fill=(*BALL, ag), width=5, joint='curve')
+    for i, (name, k) in enumerate(KD['phases']):
+        x = Xk(k); on = name == 'מגע בכדור'
+        ui.d.line((x, gy0, x, gy1), fill=(*(BALL if on else (90, 98, 116)), ag), width=2 if on else 1)
+        ui.d.ellipse((x - 15, gy1 + 12, x + 15, gy1 + 42), fill=(*(BALL if on else (60, 68, 82)), ag))
+        ui.text(str(i + 1), (x, gy1 + 27), 18, INK if on else WHITE, True, 'mm', ag)
+    ui.text('המספרים: השלבים שלמעלה  ·  הקו מוחלק על פני כמה פריימים', (x0c + 30, CH - 140), 17, MUTED, False, 'lm', ag)
+    # what the kick was
+    cards = KD['cards']
+    cw = (CW - 60 - (x1c + 30) - 20) / 2; ch = (CH - 110 - y0 - 20) / 2
+    for i, (head, big, sub, col) in enumerate(cards[:4]):
+        r_, c_ = i // 2, i % 2
+        xr = CW - 60 - c_ * (cw + 20); xl = xr - cw; yt = y0 + r_ * (ch + 20)
+        ak = int(255 * ease((f - 0.6 - 0.05 * i) / 0.2))
+        ui.card((xl, yt, xr, yt + ch), fill=CARD, r=22)
+        ui.d.rounded_rectangle((xr - 10, yt, xr, yt + ch), 5, fill=(*col, ak))
+        ui.text(head, (xr - 28, yt + 34), 21, MUTED, False, 'rm', ak)
+        ui.text(big, (xr - 28, yt + 86), 40, col, True, 'rm', ak)
+        ui.text(sub, (xr - 28, yt + 134), 19, (200, 206, 214), False, 'rm', ak)
+    ag2 = int(255 * ease((f - 0.7) / 0.2))
+    pill(ui, (60, CH - 52), 'זוויות: נמדדו בתמונה (מצלמה אחת, מהצד)  ·  כוח ומהירות רגל: מהכדור, לפי מחקרי בעיטה  ·  ' + EST, 19,
+         EST_C, EST_BG, 'lm', (14, 7), alpha=ag2, outline=(*EST_C, ag2))
+    return ui.done()
+
+
+def arrow(ui, p, q, col, w=5, a=255, head=16):
+    ui.d.line((p, q), fill=(*col, a), width=w)
+    ang = math.atan2(q[1] - p[1], q[0] - p[0])
+    ui.d.polygon([q, (q[0] - head * math.cos(ang - 0.45), q[1] - head * math.sin(ang - 0.45)),
+                  (q[0] - head * math.cos(ang + 0.45), q[1] - head * math.sin(ang + 0.45))], fill=(*col, a))
+
+
+def phys_time(PH, f):
+    """Page progress -> (simulation time, frozen-at-bar progress or None)."""
+    tk, tb, te = PH['tk'], PH['bar_t'], PH['sim']['T'][-1]
+    A, B, C = 0.12, 0.42, 0.56          # intro, flight to the bar, the freeze, then the rest
+    if f < A:
+        return tk, None
+    if f < B:
+        return tk + (tb - tk) * (f - A) / (B - A), None
+    if f < C:
+        return tb, (f - B) / (C - B)
+    return tb + (te - tb) * min(1.0, (f - C) / (0.97 - C)), None
+
+
+def page_physics(last, PH, f):
+    img = page_bg(last); ui = UI(img); a = int(255 * ease(f / 0.08))
+    title(ui, 7, 'הפיזיקה של הכדור',
+          'מסלול אחד שמציית לחוקי הפיזיקה, ונופל על הפיקסלים שהמצלמה ראתה: מהבעיטה, אל המשקוף, למעלה, ובחזרה לדשא', a)
+    s = PH['sim']; T, P, V, W = s['T'], s['P'], s['V'], s['W']
+    t, fz = phys_time(PH, f)
+    k = min(max(int(round((t - T[0]) / sp.DT)), 0), len(T) - 1)
+    # the flight unrolled: distance the ball travelled (along its path, on the ground) against height
+    x0, x1, y0, y1 = 60, 1640, 230, CH - 100
+    ui.card((x0, y0, x1, y1), fill=(16, 22, 28, 245), r=26)
+    SS = s['S']; smax = float(SS[-1]) + 1.0; zmax = 8.6
+    gx0, gx1, gz0, gz1 = x0 + 90, x1 - 50, y1 - 90, y0 + 90
+    sx = (gx1 - gx0) / smax; sz = (gz0 - gz1) / zmax
+    X = lambda d: gx0 + d * sx
+    Z = lambda z: gz0 - z * sz
+    ui.d.rectangle((gx0 - 30, Z(0), gx1 + 30, Z(0) + 10), fill=(40, 96, 70, a))
+    for z_ in (2, 4, 6):
+        ui.d.line((gx0, Z(z_), gx1, Z(z_)), fill=(40, 46, 58, a), width=1)
+        ui.text(f'{z_} מ׳', (gx0 - 14, Z(z_)), 18, MUTED, False, 'rm', a)
+    for d_ in range(0, int(smax), 5):
+        ui.text(f'{d_}', (X(d_), Z(0) + 30), 18, MUTED, False, 'mm', a)
+    ui.text('מטרים שהכדור עבר מהבעיטה', ((gx0 + gx1) / 2, Z(0) + 62), 19, MUTED, False, 'mm', a)
+    # the goal, where the ball met the crossbar
+    kb_ = int(round((PH['bar_t'] - T[0]) / sp.DT)); sb = float(SS[kb_])
+    rb = max(7, int(sp.BAR_R * sz * 1.3)); bx_, bz_ = X(sb) + rb * 0.7, Z(sp.BAR_Z)
+    ui.d.line((bx_, Z(0), bx_, bz_), fill=(*WHITE, a), width=7)
+    ui.d.ellipse((bx_ - rb, bz_ - rb, bx_ + rb, bz_ + rb), fill=(*WHITE, a))
+    ui.text('משקוף', (bx_ + 18, bz_ + 4), 20, WHITE, True, 'lm', a)
+    ui.d.line((X(0), Z(0) - 4, X(0), Z(0) + 14), fill=(*BALL, a), width=3)
+    ui.text('הבעיטה', (X(0), Z(0) - 22), 19, BALL, True, 'mm', a)
+    # where the camera saw it: the fitted path is drawn through these
+    for o_t in PH['obs_t']:
+        j = int(round((o_t - T[0]) / sp.DT))
+        if 0 <= j < len(T) and o_t <= t + 1e-6:
+            ui.d.ellipse((X(SS[j]) - 5, Z(P[j, 2]) - 5, X(SS[j]) + 5, Z(P[j, 2]) + 5), outline=(*WHITE, int(a * 0.8)), width=2)
+    pts = [(X(SS[j]), Z(P[j, 2])) for j in range(0, k + 1, 6)]
+    if len(pts) > 1:
+        ui.d.line(pts, fill=(*BALL, int(a * 0.8)), width=5, joint='curve')
+    for e in s['ev']:
+        if e['t'] <= t:
+            j = int(round((e['t'] - T[0]) / sp.DT)); ex, ez = X(SS[j]), Z(P[j, 2])
+            ui.d.ellipse((ex - 11, ez - 11, ex + 11, ez + 11), outline=(*RED, a), width=3)
+            if e['kind'] == 'ground':
+                ui.text('ניתור בדשא', (ex, ez - 30), 19, WHITE, True, 'mm', a)
+    if t >= PH['apex_t']:
+        j = int(round((PH['apex_t'] - T[0]) / sp.DT))
+        pill(ui, (X(SS[j]), Z(P[j, 2]) - 34), f'שיא: {PH["apex"] - sp.R:.1f} מ׳', 20, INK, BALL, 'mb', (10, 5), alpha=a)
+    # the ball, its spin, and the forces on it
+    p, v, w = P[k], V[k], W[k]
+    cx, cz = X(SS[k]), Z(p[2]); r_ = 15
+    ui.d.ellipse((cx - r_, cz - r_, cx + r_, cz + r_), fill=(*BALL, 255), outline=(*INK, 255), width=3)
+    spin_ang = float(s['spin'][k])
+    for dd in (0, math.pi / 2):
+        ang = spin_ang + dd
+        ui.d.line((cx - r_ * math.cos(ang), cz - r_ * math.sin(ang), cx + r_ * math.cos(ang), cz + r_ * math.sin(ang)),
+                  fill=(*INK, 220), width=2)
+    in_air = p[2] > sp.R + 0.02
+    if in_air and fz is None:
+        Fs = 34.0                                                   # pixels per newton
+        vh = np.array([v[0], v[1], 0.0]); uh = vh / (np.linalg.norm(vh) + 1e-9)
+        g = np.array([0, 0, -sp.M * sp.G])
+        sv = np.linalg.norm(v); drag = -0.5 * sp.RHO * sp.CD * sp.A * sv * v
+        mag = sp.accel(v, w, np.zeros(3)) * sp.M - g - drag
+        labs = []
+        for F, col, lab in ((g, WHITE, 'כוח המשיכה'), (drag, RED, 'גרר אוויר'), (mag, ZONE, 'מגנוס, מהסיבוב')):
+            Fp = np.array([F @ uh, -F[2]])
+            if np.linalg.norm(Fp) * Fs >= 10:
+                arrow(ui, (cx, cz), (cx + Fp[0] * Fs, cz + Fp[1] * Fs), col, 5)
+            labs.append((col, f'{lab}: {np.linalg.norm(F):.1f} נ׳'))
+        for i, (col, txt) in enumerate(labs):
+            ui.text(txt, (x0 + 40, y0 + 150 + 36 * i), 21, col, True, 'lm')
+        ui.text('החצים: הכוחות על הכדור ברגע זה', (x0 + 40, y0 + 112), 18, MUTED, False, 'lm')
+    ui.text(f'{3.6 * np.linalg.norm(v):.0f} קמ״ש  ·  גובה {p[2] - sp.R:.1f} מ׳  ·  סיבוב {np.linalg.norm(w) * 60 / (2 * math.pi):.0f} סל״ד',
+            (x1 - 30, y0 + 40), 26, WHITE, True, 'rm', a)
+    ui.text('עיגול לבן: איפה שהמצלמה ראתה את הכדור', (x1 - 30, y0 + 78), 18, MUTED, False, 'rm', a)
+    # the crossbar, frozen and magnified
+    if fz is not None:
+        b = PH['bar']; kk = ease(fz / 0.2)
+        ix0, iy0, iw = x0 + 40, y0 + 60, 520
+        ui.card((ix0, iy0, ix0 + iw, iy0 + iw), fill=(10, 14, 20, int(250 * kk)), r=22, outline=(*BALL, int(255 * kk)), width=3)
+        cxx, cyy = ix0 + iw / 2 + 40, iy0 + iw / 2 + 40; S_ = 700
+        ui.d.ellipse((cxx - sp.BAR_R * S_, cyy - sp.BAR_R * S_, cxx + sp.BAR_R * S_, cyy + sp.BAR_R * S_), fill=(*WHITE, int(255 * kk)))
+        n = b['n']; bc = (cxx - n[1] * (sp.R + sp.BAR_R) * S_, cyy - n[2] * (sp.R + sp.BAR_R) * S_)
+        ui.d.ellipse((bc[0] - sp.R * S_, bc[1] - sp.R * S_, bc[0] + sp.R * S_, bc[1] + sp.R * S_), outline=(*BALL, int(255 * kk)), width=5)
+        vi, vo = b['v_in'], b['v_out']
+        arrow(ui, (bc[0] + vi[1] * 11, bc[1] + vi[2] * 11), bc, RED, 7, int(255 * kk), 22)
+        arrow(ui, bc, (bc[0] - vo[1] * 11, bc[1] - vo[2] * 11), GREEN, 7, int(255 * kk), 22)
+        ui.text('פגיעה במשקוף', (ix0 + iw - 24, iy0 + 34), 26, BALL, True, 'rm', int(255 * kk))
+        ui.text(f'נכנס ב-{PH["bar_in"] * 3.6:.0f} קמ״ש, יוצא ב-{PH["bar_out"] * 3.6:.0f} קמ״ש', (ix0 + iw - 24, iy0 + iw - 76), 22,
+                WHITE, True, 'rm', int(255 * kk))
+        ui.text(f'{100 * PH["bar_loss"]:.0f}% מהאנרגיה נבלעה  ·  סיבוב אחרי: {PH["rpm_after"]:.0f} סל״ד', (ix0 + iw - 24, iy0 + iw - 40),
+                19, (206, 212, 220), False, 'rm', int(255 * kk))
+        ui.text('אדום: לפני  ·  ירוק: אחרי', (ix0 + 24, iy0 + 34), 18, MUTED, False, 'lm', int(255 * kk))
+    # the laws and the numbers
+    xl, xr = x1 + 30, CW - 60
+    ui.card((xl, y0, xr, y0 + 470), fill=CARD, r=24)
+    ui.text('החוקים בחישוב', (xr - 28, y0 + 40), 26, WHITE, True, 'rm', a)
+    laws = [('כוח המשיכה', '9.81 מ׳/ש׳² כלפי מטה'), ('גרר אוויר', f'צפיפות 1.2, מקדם {sp.CD:.2f}'),
+            ('אפקט מגנוס', 'סיבוב הכדור מסיט אותו'), ('רוח', f'לא נמדדה. רוח צד 5 מ׳/ש׳ = {PH["wind_shift"]:.1f} מ׳ הסטה'),
+            ('משקוף', f'ניתור {PH["e_bar"]:.2f}, חיכוך {PH["mu_bar"]:.2f}'), ('דשא', f'ניתור {PH["e_g"]:.2f}, חיכוך {PH["mu_g"]:.2f}'),
+            ('הכדור', '430 גרם, קוטר 22 ס״מ')]
+    for i, (h_, v_) in enumerate(laws):
+        yy = y0 + 96 + i * 52
+        ui.text(h_, (xr - 28, yy), 22, BALL, True, 'rm', a)
+        ui.text(v_, (xr - 180, yy), 20, (206, 212, 220), False, 'rm', a)
+    ui.card((xl, y0 + 490, xr, y1), fill=CARD, r=24)
+    ui.text('מה יצא', (xr - 28, y0 + 530), 26, WHITE, True, 'rm', a)
+    res = [('יציאה מהרגל', f'{PH["kmh"]:.0f} קמ״ש, {PH["launch"]:.0f}° מעל הדשא'),
+           ('עד המשקוף', f'{PH["flight_t"]:.2f} שנ׳, איבד {100 * PH["drag_loss"]:.0f}% ממהירותו באוויר'),
+           ('אחרי המשקוף', f'עלה ל-{PH["apex"] - sp.R:.1f} מ׳, ונחת אחרי {PH["land_t"] - PH["bar_t"]:.1f} שנ׳'),
+           ('בפגיעה במשקוף', f'כוח של כ-{PH["bar_force"]:.0f} נ׳, {100 * PH["bar_loss"]:.0f}% מהאנרגיה אבדה'),
+           ('התאמה למצלמה', f'סטייה ממוצעת {PH["rms_px"]:.0f} פיקסלים, {PH["n_obs"]} פריימים')]
+    for i, (h_, v_) in enumerate(res):
+        yy = y0 + 590 + i * 92
+        ui.text(h_, (xr - 28, yy), 22, BALL, True, 'rm', a)
+        ui.text(v_, (xr - 28, yy + 38), 21, (206, 212, 220), False, 'rm', a)
+    pill(ui, (60, CH - 52), 'נ׳ = ניוטון  ·  סל״ד = סיבובים לדקה  ·  ' + EST, 20, EST_C, EST_BG, 'lm', (14, 7), outline=(*EST_C, 200))
+    return ui.done()
+
+
+SHOT = None                                           # the fitted physical shot (shot_physics.summary_c)
+
+
+def load_shot(path):
+    """The crossbar shot as one physical path: fit_shot.py fitted it to the camera, here it is run again."""
+    global SHOT
+    if not os.path.exists(path):
+        return None
+    d = pickle.load(open(path, 'rb'))
+    obs = [dict(t=t, q=np.array(q), P=np.array(P)) for t, q, P in zip(d['obs_t'], d['obs_q'], d['obs_P'])]
+    sh = sp.ShotC(obs, d['p_kick'], d['t_end']); sh.x = np.array(d['x'])
+    SHOT = sp.summary_c(sh)
+    s = SHOT['sim']
+    s['S'] = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(s['P'][:, :2], axis=0), axis=1))])
+    SHOT['obs_t'] = d['obs_t']
+    s['spin'] = np.concatenate([[0], np.cumsum(np.linalg.norm(s['W'][:-1], axis=1) * sp.DT)])
+    SHOT['land_t'] = SHOT['ground'][0]['t'] if SHOT['ground'] else s['T'][-1]
+    return SHOT
+
+
+def shot_at(t):
+    """The simulated ball at time t: centre, velocity, spin vector and how far it has turned (radians)."""
+    s = SHOT['sim']; k = min(max(int(round((t - s['T'][0]) / sp.DT)), 0), len(s['T']) - 1)
+    return s['P'][k], s['V'][k], s['W'][k], s['spin'][k]
+
+
+def build_kick(frames_at, tr, ball, ev):
+    """The shooter's pose through the kick, the five phase tiles and the cards."""
+    POSE = pickle.load(open(os.path.join(dm.ROOT, 'demo', 'clip_kick_pose.pkl'), 'rb'))
+    kc = int(round((SHOT['tk'] - dm.T_START) * FPS))
+    bpx = {}
+
+    def ball_px(k):
+        if k not in bpx:
+            st = dm.state(tr, ball, ev, dm.T_START + k / FPS); b = st and st['b']
+            bpx[k] = np.array([b['x'], b['y']]) if b else np.array([0.0, 0.0])
+        return bpx[k]
+    R_ = kb.analyse(POSE, ball_px, kc, FPS, v_ball=SHOT['speed'])
+    w = SHOT['w0']; v = SHOT['v0']; vh = v / np.linalg.norm(v)
+    side = abs(w[2]) * 60 / (2 * math.pi)                    # spin about the vertical: it curls the ball sideways
+    top = abs(w @ np.cross(vh, [0, 0, 1])) * 60 / (2 * math.pi)
+    part, why = kb.foot_part(SHOT['kmh'], SHOT['launch'], SHOT['rpm'], side)
+    ks_ = [r['k'] for r in R_['series']]; kn_ = np.array([r['knee'] for r in R_['series']])
+    ser = []
+    for i, r in enumerate(R_['series']):                      # a running median: one bad skeleton should not spike it
+        if kc - 18 <= r['k'] <= kc + 9:
+            ser.append(dict(r, knee=float(np.median(kn_[max(i - 2, 0):i + 3]))))
+    S = {r['k']: r for r in R_['series']}
+    subs = {'ריצת הכנה': 'ריצה אל הכדור, הגוף זקוף',
+            'הצעד האחרון': 'צעד ארוך: רגל התמיכה בדרך אל הכדור',
+            'הנפה לאחור': 'הברך מקופלת: הרגל נטענת כמו קפיץ',
+            'מגע בכדור': f'רגל התמיכה ליד הכדור, ברך {R_["plant_knee"]:.0f}°',
+            'המשך התנועה': 'הרגל ממשיכה קדימה ולמעלה'}
+    tiles = []; size = int((CW - 120 - 4 * 26) / 5)
+    for name, k in R_['phases']:
+        im, kn = kick_tile(frames_at(k), R_['good'][k], R_['ids'], ball_px(k) if k <= kc + 1 else None, size)
+        tiles.append(dict(img=im, name=name, knee=kn, knee_deg=S[k]['knee'], sub=subs[name]))
+    leg = 'שמאל' if R_['kick'] == 'L' else 'ימין'
+    cards = [('הרגל הבועטת', leg, 'הקרסול שפוגש את הכדור, בשלד', WHITE),
+             ('החלק ברגל', part, why, BALL),
+             ('כוח ממוצע במגע', f'{R_["force"]:.0f} ניוטון', f'כמו משקל של {R_["force"] / 9.81:.0f} ק״ג, למשך כ-10 אלפיות שנייה', RED),
+             ('מהירות כף הרגל', f'{3.6 * R_["foot_speed"]:.0f} קמ״ש',
+              f'הכדור יצא מהר ממנה: {SHOT["kmh"]:.0f} קמ״ש, {SHOT["launch"]:.0f}° מעל הדשא', GREEN)]
+    print('kick', R_['kick'], 'phases', R_['phases'], 'back', round(R_['back_knee']), 'contact', round(R_['contact_knee']),
+          'force', round(R_['force']), 'side rpm', round(side), 'top rpm', round(top), part)
+    return dict(tiles=tiles, series=ser, phases=R_['phases'], cards=cards)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', required=True)
@@ -1775,6 +2196,8 @@ def main():
     a = ap.parse_args()
 
     ball = dm.Ball()
+    load_shot(os.path.join(dm.ROOT, 'demo', 'clip_shot.pkl'))
+    print('shot', SHOT and {k: round(float(SHOT[k]), 2) for k in ('kmh', 'launch', 'rpm', 'bar_t', 'apex', 'land_t', 'rms_px')})
     d = ae.load(dm.DET); d = dict(d, frames=[f for f in d['frames'] if 920 < f['t'] < 945])
     tr = dac.Track(d)
     ev = dm.find_touches(ball, tr)
@@ -1929,8 +2352,8 @@ def main():
                           'הסתכלו גם קדימה, לשער ולמקום פנוי לקבל את הכדור' if rf >= 20 else 'עקבו בעיקר אחרי הכדור']}
     G['beats'] = [(b['step'], tuple(b['st']['watch']['green'])) for b in beats]
     low = min((b for b in G['beats'] if b[1][1] and b[0] != 'בנייה'), key=lambda b: b[1][0] / b[1][1], default=None)
-    G['finding'] = ([f'ברגע ה{low[0]} רק {low[1][0]} מתוך {low[1][1]} מגינים הסתכלו על הכדור',
-                     'מגין שלא רואה את הכדור עלול להגיב מאוחר, וזה בדיוק מה שאנליסט יבדוק בווידאו']
+    G['finding'] = ([f'ברגע ה{low[0]} רק {low[1][0]} מתוך {low[1][1]} מגנים הסתכלו על הכדור',
+                     'מגן שלא רואה את הכדור עלול להגיב מאוחר, וזה בדיוק מה שאנליסט יבדוק בווידאו']
                     if low else ['אין מספיק כיווני מבט לממצא'])
     sh_t = A['shot']['t'] if A['shot'] else t_end - 1
     gimg = base(); P_old = panel.P
@@ -1945,13 +2368,25 @@ def main():
     KR = key_run(MV, t_start + 0.5, shot_t)
     KI = move_info(MV, KR, ev) if KR else None
     print('key run', KR, KI and {k: KI[k] for k in ('green', 'red', 'line', 'static', 'n')})
+    PH = SHOT
     if a.still is not None:
+        if 11e4 <= a.still < 13e4:
+            last = frame_of(read(t_end - 0.05), t_end - 0.05, ctx)
+            if a.still < 12e4:
+                out = page_kick(last, build_kick(lambda k: read(t_start + k / FPS), tr, ball, ev), 0.97)
+            else:
+                out = page_physics(last, PH, (a.still - 12e4) or 0.97)
+            cv2.imwrite(a.out, cv2.resize(out, size, interpolation=cv2.INTER_AREA)); return
         if 10e4 <= a.still < 11e4:
             tt = KI['tp'] if a.still - 10e4 < 0.5 and KI else t_start + (a.still - 10e4)
             out = move_frame(tt, MV, ball, ev, KI, 0.6 if a.still == 10e4 else None)
             cv2.imwrite(a.out, cv2.resize(out, size, interpolation=cv2.INTER_AREA)); return
         if 9e4 <= a.still < 10e4:
-            i = int(a.still - 9e4); bt = beats[i]
+            i = int(a.still - 9e4); bt = beats[min(i, len(beats) - 1)]
+            if i >= len(beats):                               # 9e4 + 10 + s: the board at second s after the kick
+                tt = SHOT['tk'] + (a.still - 9e4 - 10)
+                out = board_frame(tt, beats, len(beats) - 1, None, ctx, db.Board(BW, BH, BX0, BY0))
+                cv2.imwrite(a.out, cv2.resize(out, size, interpolation=cv2.INTER_AREA)); return
             out = board_frame(bt['t'], beats, i, None if a.still - 9e4 - i > 0.5 else 0.5, ctx, db.Board(BW, BH, BX0, BY0))
             cv2.imwrite(a.out, cv2.resize(out, size, interpolation=cv2.INTER_AREA)); return
         if 7e4 <= a.still < 8e4:
@@ -1970,7 +2405,7 @@ def main():
             last = frame_of(read(t_end - 0.05), t_end - 0.05, ctx)
             out = pages[int(a.still // 1e4) - 1][1](last, 0.97)
         else:
-            out = frame_of(read(a.still), a.still, ctx)
+            out = frame_calm(read(a.still), a.still, ctx)
         cv2.imwrite(a.out, cv2.resize(out, size, interpolation=cv2.INTER_AREA)); return
 
     wr = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'bgr24',
@@ -1989,7 +2424,7 @@ def main():
         frames.append(np.frombuffer(buf, np.uint8).reshape(fh, fw, 3).copy())
     rd.wait()
     nT = int(TRANS_S * FPS)
-    first = frame_of(frames[0], t_start, ctx)
+    first = frame_calm(frames[0], t_start, ctx)
     n_rot = int(1.8 * FPS)
     rot_last = None
     for i in range(n_rot):
@@ -2005,7 +2440,7 @@ def main():
     rep = max(1, int(round(a.slow)))
     last = None
     for k, img in enumerate(frames):
-        last = frame_of(img, t_start + k / FPS, ctx)
+        last = frame_calm(img, t_start + k / FPS, ctx)
         for _ in range(rep):
             put(last)
     prev = last
@@ -2023,7 +2458,8 @@ def main():
     B = db.Board(BW, BH, BX0, BY0)
     bseq = []; bi = None; nfb = int(BOARD_FREEZE * FPS); k = 0
     t_stop = beats[-1]['t'] + 0.6
-    while t_start + k / FPS <= t_stop:
+    t_bstop = min(SHOT['land_t'] + 0.5, t_end) if SHOT else t_stop     # on the board: to the bar, up, and down
+    while t_start + k / FPS <= t_bstop:
         t = t_start + k / FPS
         for j, b in enumerate(beats):
             if (bi is None or j > bi) and b['t'] <= t:
@@ -2053,6 +2489,10 @@ def main():
         prev = move_frame(t, MV, ball, ev, KI, fz); put(prev)
     for _ in range(int(0.8 * FPS)):
         put(prev)
+    if SHOT:
+        KD = build_kick(lambda k: frames[min(k, len(frames) - 1)], tr, ball, ev)
+        prev = run_pages([(KICK_S, lambda last, f: page_kick(last, KD, f)),
+                          (PHYS_S, lambda last, f: page_physics(last, PH, f))], prev)
     prev = run_pages(pages[5:], prev)
     # the move explained: replay at double speed, frozen on each beat
     def frame_at(t):
