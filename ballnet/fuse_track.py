@@ -118,6 +118,9 @@ BEYOND_M = 2.0                # m beyond a line = out, BEYOND_N positions in a r
 BEYOND_N = 3
 OUT_MAX = 300                 # frames (30 s) out without a restart: the normal restart rules apply again
 STILL_M, STILL_N = 0.5, 3     # a restart ball lies still (< 0.5 m) for 3 frames
+AIR_STEP, AIR_RMAX, AIR_MISS, AIR_COST = 15.0, 150.0, 25, 1.0   # air mode: window +15 px per unseen frame, 2.5 s
+KICK_V = 90.0                 # after a kick the ball may leave in any direction at up to 90 px per 0.1 s
+NET_MIN = 0.3                 # ball-network peaks (on the gap frames) used as candidates from this score
 TURN_COST = 4.0               # a sharp turn (> 120 deg) with no player at the ball
 THROW = 20.0                  # m/s: a thrown / kicked-in restart ball coming back onto the pitch
 HELD_MAX = 100                # frames (10 s) a ball may be held past the line before it counts as out
@@ -191,9 +194,11 @@ def mark_still(frames):
         f['still'] = fl
 
 
-Hyp = collections.namedtuple('Hyp', 'cost x y vx vy miss state seen_k seen_x seen_y out_line out_k beyond parent node')
+Hyp = collections.namedtuple('Hyp', 'cost x y vx vy miss state seen_k seen_x seen_y out_line out_k beyond parent node ax ay air',
+                             defaults=(0.0, 0.0, False))
 # x, y, vx, vy: pixels of the current frame; seen_*: last frame and pixel where the ball was seen (for the reach
-# rule); out_line / out_k: the line it left over and when; beyond: positions in a row past a line
+# rule); out_line / out_k: the line it left over and when; beyond: positions in a row past a line;
+# ax, ay, air: air mode after a kick - constant acceleration (a curve in the image), wider window, longer coasting
 
 
 def track(frames, anchors):
@@ -209,6 +214,9 @@ def track(frames, anchors):
         else:
             cands = [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[4] - (STATIC_COST / CONF_W if f['static'][i] else 0),
                       'detected', f['still'][i]) for i, b in enumerate(f['balls'])]
+            for nx, ny, ns in f.get('net', ()):          # ball-network peak (gap frames): a candidate when YOLO has none near
+                if ns >= NET_MIN and all(math.hypot(nx - c[0], ny - c[1]) > 12 for c in cands):
+                    cands.append((nx, ny, ns, 'detected', False))
         dt = (f['t'] - prev_f['t']) if prev_f else 0.1
         gap = dt > 0.5                                   # a cut in the analysed frames (half time, skipped part)
         new = []
@@ -218,9 +226,14 @@ def track(frames, anchors):
             fs = frames[h.seen_k]
             return pitch_dist(fs, h.seen_x, h.seen_y, f, cx, cy), f['t'] - fs['t']
 
-        def start(h, i, cx, cy, cf, st, extra=0.0):
-            new.append(Hyp(h.cost + (0.0 if st == 'label' else BIRTH) + extra - CONF_W * cf, cx, cy, 0.0, 0.0, 0, st,
-                           k, cx, cy, None, None, 0, h.node, i))
+        def start(h, i, cx, cy, cf, st, extra=0.0, air=False, v=(0.0, 0.0)):
+            new.append(Hyp(h.cost + (0.0 if st == 'label' else BIRTH) + extra - CONF_W * cf, cx, cy, v[0], v[1], 0, st,
+                           k, cx, cy, None, None, 0, h.node, i, 0.0, 0.0, air))
+
+        def seen_px(h, cx, cy):
+            # image distance (camera-compensated) from the last seen position, and the frames since
+            sx, sy = to_frame(frames[h.seen_k], f, h.seen_x, h.seen_y)
+            return math.hypot(cx - sx, cy - sy), k - h.seen_k, sx, sy
 
         for h in beam:
             if h.state in LIVE and not gap:
@@ -228,12 +241,29 @@ def track(frames, anchors):
                 x0, y0 = to_frame(prev_f, f, h.x, h.y)
                 x1, y1 = to_frame(prev_f, f, h.x + h.vx, h.y + h.vy)
                 vx, vy = x1 - x0, y1 - y0
+                if h.air:                                    # constant acceleration: the ball curves
+                    vx, vy = vx + h.ax, vy + h.ay
                 px, py = x0 + vx, y0 + vy
                 touch = kick(f, x0, y0)
-                r = R_MAX if touch else min(R0 + R_STEP * h.miss, R_MAX)
+                if h.miss <= 4 and h.seen_k is not None:
+                    _, _, sx0, sy0 = seen_px(h, x0, y0)
+                    kicked = kick(f, sx0, sy0) or touch      # a player at the ball (now or where it was last seen)
+                else:
+                    kicked = False
+                if h.air:
+                    r = min(R0 + AIR_STEP * h.miss, AIR_RMAX)
+                else:
+                    r = R_MAX if touch else min(R0 + R_STEP * h.miss, R_MAX)
                 for i, (cx, cy, cf, st, still_c) in enumerate(cands):
                     dd = math.hypot(cx - px, cy - py)
                     if dd > r and st != 'label':
+                        # kicked: the ball can leave the player in any direction (a clearance back, a lob) -
+                        # a confident box within kicking reach of where it was last seen starts an air track
+                        if kicked and cf >= BIRTH_CONF and st == 'detected':
+                            dp, dk, sx0, sy0 = seen_px(h, cx, cy)
+                            if dp <= KICK_V * dk:
+                                start(h, i, cx, cy, cf, st, extra=-BIRTH / 2 + AIR_COST, air=True,
+                                      v=((cx - sx0) / dk, (cy - sy0) / dk))
                         continue
                     nvx, nvy = (cx - x0) / (h.miss + 1), (cy - y0) / (h.miss + 1)
                     c = h.cost + 0.5 * (min(dd, r) / (SIGMA if r <= R0 else SIGMA * 3)) ** 2 - CONF_W * cf
@@ -242,6 +272,10 @@ def track(frames, anchors):
                         c += TURN_COST                       # turned back with nobody at the ball
                     if dd > r:                               # a hand label out of reach: the label wins, at a price
                         c += BIRTH
+                        nvx, nvy = 0.0, 0.0                  # (and the jump to it is not a velocity)
+                    sp = math.hypot(nvx, nvy)
+                    if sp > KICK_V:                          # no ball moves faster than a kick
+                        nvx, nvy = nvx * KICK_V / sp, nvy * KICK_V / sp
                     # past a line: > 2 m, or > 0.5 m and lying still (a ball waiting out of play)
                     bl = beyond(f, cx, cy) or (still_c and beyond(f, cx, cy, 0.5))
                     # past the line but within 3 m, in a player's hands / at his feet, for at most HELD_MAX frames
@@ -251,14 +285,23 @@ def track(frames, anchors):
                     if nb >= BEYOND_N:                       # past a line several positions in a row: out of play
                         new.append(Hyp(c, None, None, 0, 0, 0, 'out', k, cx, cy, bl, k, 0, h.node, -2))
                     else:
+                        air = h.air and math.hypot(nvx, nvy) > 8 and not held
+                        ax = 0.5 * h.ax + 0.5 * (nvx - vx) / (h.miss + 1) if air else 0.0
+                        ay = 0.5 * h.ay + 0.5 * (nvy - vy) / (h.miss + 1) if air else 0.0
                         new.append(Hyp(c, cx, cy, nvx, nvy, 0, 'held' if held and st != 'label' else st, k, cx, cy,
                                        bl if held else None, (h.out_k if h.state == 'held' else k) if held else None,
-                                       nb, h.node, i))
+                                       nb, h.node, i, ax, ay, air))
                 if an is None or an[0] == 'none':            # not seen: coast on the prediction
-                    if h.miss + 1 <= MAX_MISS:
-                        new.append(Hyp(h.cost + MISS_COST, px, py, vx * 0.9, vy * 0.9, h.miss + 1, 'predicted',
-                                       h.seen_k, h.seen_x, h.seen_y, None, None, h.beyond, h.node, -1))
-                    else:
+                    inside = -50 <= px <= f.get('w', 1920) + 50 and -50 <= py <= f.get('h', 1080) + 50
+                    if h.miss + 1 <= (AIR_MISS if h.air else MAX_MISS) and inside:
+                        dv = 1.0 if h.air else 0.9
+                        new.append(Hyp(h.cost + MISS_COST, px, py, vx * dv, vy * dv, h.miss + 1, 'predicted',
+                                       h.seen_k, h.seen_x, h.seen_y, None, None, h.beyond, h.node, -1, h.ax, h.ay, h.air))
+                    if touch and not h.air and h.miss == 0 and inside and math.hypot(vx, vy) > 5:
+                        # kicked: the ball may now be in the air - a branch with a curve and a wider window
+                        new.append(Hyp(h.cost + MISS_COST + AIR_COST, px, py, vx, vy, 1, 'predicted', h.seen_k,
+                                       h.seen_x, h.seen_y, None, None, h.beyond, h.node, -1, 0.0, 0.0, True))
+                    if h.miss + 1 > (AIR_MISS if h.air else MAX_MISS) or not inside:
                         ln = line_of(f, h.x, h.y)               # lost next to a line = went out there
                         new.append(Hyp(h.cost + MISS_COST, None, None, 0, 0, 0, 'out' if ln else 'lost', h.seen_k,
                                        h.seen_x, h.seen_y, ln, k if ln else None, 0, h.node, -2))
@@ -290,7 +333,8 @@ def track(frames, anchors):
                 # lost (or a cut): a new start only where the ball could physically have travelled
                 if h.seen_k is not None and not gap:
                     dm, ds = seen_from(h, cx, cy)
-                    if dm is not None and dm > V_MAX * ds + REACH_M:
+                    # on the pitch, or in the image (a ball in the air projects far away on the ground)
+                    if dm is not None and dm > V_MAX * ds + REACH_M and seen_px(h, cx, cy)[0] > KICK_V * (k - h.seen_k):
                         continue
                 start(h, i, cx, cy, cf, st)
         if an and an[0] == 'ball':                                      # hard anchor: only tracks at the label
@@ -301,7 +345,7 @@ def track(frames, anchors):
                            best.node, 0)]
         best = {}
         for h in new:
-            key = (h.node, h.state) if h.node >= 0 else (h.state, h.out_line, round(h.x or -1), round(h.y or -1))
+            key = (h.node, h.state, h.air) if h.node >= 0 else (h.state, h.out_line, round(h.x or -1), round(h.y or -1), h.air)
             if key not in best or h.cost < best[key].cost:
                 best[key] = h
         beam = sorted(best.values(), key=lambda h: h.cost)[:BEAM]
@@ -314,6 +358,28 @@ def track(frames, anchors):
         p, x, y, st, cf = nodes[k][j]
         out[k] = (frames[k]['t'], x, y, st, cf)
         j = p if p is not None and p >= 0 else 0
+    return fill_gaps(frames, out)
+
+
+def fill_gaps(frames, out, max_run=AIR_MISS):
+    """Once the ball is seen again, the coasting guesses before it are replaced by the path between the two
+    sightings (interpolated in each frame's own coordinates, so a panning camera does not bend it)."""
+    seen = ('label', 'detected', 'held')
+    k = 0
+    while k < len(out):
+        if out[k][3] != 'predicted':
+            k += 1; continue
+        e = k
+        while e < len(out) and out[e][3] == 'predicted':
+            e += 1
+        s = k - 1
+        if s >= 0 and e < len(out) and out[s][3] in seen and out[e][3] in seen and e - s - 1 <= max_run:
+            for i in range(k, e):
+                ax, ay = to_frame(frames[s], frames[i], out[s][1], out[s][2])
+                bx, by = to_frame(frames[e], frames[i], out[e][1], out[e][2])
+                a = (i - s) / (e - s)
+                out[i] = (out[i][0], ax + a * (bx - ax), ay + a * (by - ay), 'predicted', 0.0)
+        k = e
     return out
 
 
@@ -347,6 +413,7 @@ def main():
     ap.add_argument('--balls', required=True); ap.add_argument('--players', required=True)
     ap.add_argument('--holdout', action='store_true', help='anchor only on training labels, score the held-out ones')
     ap.add_argument('--out', default='results/ballnet/fused')
+    ap.add_argument('--net', nargs='*', default=[], help='ball-network csv(s) frame,x,y,score (net_frames.py)')
     a = ap.parse_args()
     fb = pickle.load(gzip.open(a.balls))['frames']
     fp = pickle.load(gzip.open(a.players))['frames']
@@ -355,6 +422,15 @@ def main():
         k = min(bisect.bisect_left(tp, f['t']), len(tp) - 1)
         f['persons'] = fp[k]['persons'] if abs(tp[k] - f['t']) < 0.02 else []
     fb = [f for f in fb if D.in_play(f['t'])]
+    netp = {}
+    for p in a.net:
+        for q in csv.DictReader(open(p)):
+            netp[int(q['frame'])] = (float(q['x']), float(q['y']), float(q['score']))
+    for f in fb:
+        q = netp.get(round(f['t'] * D.FPS))
+        f['net'] = [q] if q else []
+    if netp:
+        print(f"ball-network peaks on {sum(bool(f['net']) for f in fb)} frames", flush=True)
     mark_static(fb)
     mark_still(fb)
     print(f"static boxes: {sum(sum(f['static']) for f in fb)} of {sum(len(f['balls']) for f in fb)}", flush=True)
