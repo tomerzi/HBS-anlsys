@@ -11,9 +11,10 @@ never used to choose; test is read once, for the final settings only.
 The rule "look only around the last ball" is kept throughout (restart < 0).  What a new chain anywhere after a loss
 would give (restart >= 0) is reported apart, not adopted.
 """
+import os
+os.environ.setdefault('OMP_NUM_THREADS', '1')     # one thread per process: OpenMP threads do not survive fork (the pool hangs)
 import json
 import multiprocessing as mp
-import os
 import sys
 import time
 

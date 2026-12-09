@@ -1,0 +1,69 @@
+start (hand-picked settings): train 83.4%  valid 91.0%   [0 s]
+  pass 1  grid_k=0.8    train  81.6%  valid  87.1%
+  pass 1  grid_k=1.3    train  84.6%  valid  91.0%
+  pass 1  grid_k=1.6    train  82.4%  valid  91.0%
+  -> keep grid_k=1.3  (train 84.6%)
+  pass 1  reach=200.0  train  84.5%  valid  90.5%
+  pass 1  reach=600.0  train  84.4%  valid  91.0%
+  pass 1  long=50     train  84.6%  valid  91.0%
+  pass 1  long=150    train  84.6%  valid  91.0%
+  pass 1  line=0      train  85.4%  valid  91.0%
+  -> keep line=0  (train 85.4%)
+  pass 1  b_near=-2.0   train  85.4%  valid  89.6%
+  pass 1  b_near=-1.0   train  86.1%  valid  91.0%
+  pass 1  b_near=1.0    train  84.9%  valid  91.0%
+  pass 1  b_near=2.0    train  83.7%  valid  91.0%
+  -> keep b_near=-1.0  (train 86.1%)
+  pass 1  b_ret=-2.0   train  85.9%  valid  91.0%
+  pass 1  b_ret=-1.0   train  86.1%  valid  91.0%
+  pass 1  b_ret=1.0    train  84.9%  valid  91.0%
+  pass 1  b_start=-2.0   train  86.1%  valid  91.0%
+  pass 1  b_start=-1.0   train  86.1%  valid  91.0%
+  pass 1  b_start=1.0    train  86.1%  valid  91.0%
+  pass 1  fill=0      train  79.1%  valid  74.6%
+  pass 1  fill=10     train  85.8%  valid  91.0%
+  pass 1  park=0      train  81.9%  valid  76.1%
+  pass 1  park_n=6      train  85.2%  valid  91.0%
+  pass 1  park_n=15     train  86.1%  valid  91.0%
+  pass 1  seed=0      train  82.2%  valid  91.0%
+  pass 2  grid_k=0.8    train  81.2%  valid  87.1%
+  pass 2  grid_k=1.0    train  83.3%  valid  91.0%
+  pass 2  grid_k=1.6    train  83.7%  valid  91.0%
+  pass 2  reach=200.0  train  86.0%  valid  90.5%
+  pass 2  reach=600.0  train  84.9%  valid  91.0%
+  pass 2  long=50     train  81.2%  valid  91.0%
+  pass 2  long=150    train  85.3%  valid  91.0%
+  pass 2  line=1      train  84.6%  valid  91.0%
+  pass 2  b_near=-2.0   train  85.4%  valid  89.6%
+  pass 2  b_near=0.0    train  85.4%  valid  91.0%
+  pass 2  b_near=1.0    train  84.9%  valid  91.0%
+  pass 2  b_near=2.0    train  83.7%  valid  91.0%
+  pass 2  b_ret=-2.0   train  85.9%  valid  91.0%
+  pass 2  b_ret=-1.0   train  86.1%  valid  91.0%
+  pass 2  b_ret=1.0    train  84.9%  valid  91.0%
+  pass 2  b_start=-2.0   train  86.1%  valid  91.0%
+  pass 2  b_start=-1.0   train  86.1%  valid  91.0%
+  pass 2  b_start=1.0    train  86.1%  valid  91.0%
+  pass 2  fill=0      train  79.1%  valid  74.6%
+  pass 2  fill=10     train  85.8%  valid  91.0%
+  pass 2  park=0      train  81.9%  valid  76.1%
+  pass 2  park_n=6      train  85.2%  valid  91.0%
+  pass 2  park_n=15     train  86.1%  valid  91.0%
+  pass 2  seed=0      train  82.2%  valid  91.0%
+
+fitted settings: {"grid_k": 1.3, "reach": 375.0, "long": 300, "line": 0, "b_near": -1.0, "b_ret": 0.0, "b_start": 0.0, "fill": 5, "park": 1, "park_n": 10, "seed": 1}
+
+agreement with the hand labels (within 18 px, or "no ball" where you saw none):
+                                        hand-picked    fitted
+  train, all hand labels                     83.4%      86.1%   (1328 frames)
+  train, labelled on their own               79.6%      84.2%   (796 frames)
+  train, approved in the review page         89.1%      89.1%   (532 frames)
+  valid, all hand labels                     91.0%      91.0%   (201 frames)
+  valid, labelled on their own               91.0%      91.0%   (201 frames)
+  test, all hand labels                      87.8%      89.3%   (205 frames)
+  test, labelled on their own                87.8%      89.3%   (205 frames)
+
+not adopted: a new chain anywhere after the ball is lost (breaks "look only around the last ball"):
+  restart cost 0.0: train 20.6%  valid 1.5%  test 22.9%
+  restart cost 4.0: train 32.2%  valid 52.2%  test 42.9%
+  restart cost 8.0: train 41.4%  valid 55.2%  test 42.9%
