@@ -1837,7 +1837,7 @@ def move_frame(t, MV, ball, ev, KI, fz):
         q = MV.at(KI['tid'], t)
         if q:
             c = P.px(*q)
-            pill(ui, (c[0], c[1] - 34), f'הריצה המהירה: {KI["v"]:.0f} קמ״ש', 22, INK, BALL, 'mb', (12, 6))
+            pill(ui, (c[0], c[1] - 34), f'ריצת התוקף: {KI["v"]:.0f} קמ״ש', 22, INK, BALL, 'mb', (12, 6))
     else:
         fast = hold('move_fast', t, step=2.0, fn=lambda: {tid: round(sp_) for tid, tm_, _, sp_ in sorted(items, key=lambda q: -q[3])[:3]
                                              if sp_ >= FAST_KMH and tm_ != 'other'})
@@ -1882,7 +1882,7 @@ def move_frame(t, MV, ball, ev, KI, fz):
     ui.card((xl, y, xr, CH - 110), fill=(22, 27, 36, 245), r=24)
     if fz is not None and KI:
         al = int(255 * ease(fz / 0.2))
-        ui.text('הריצה המהירה במהלך', (xr - 30, y + 44), 26, BALL, True, 'rm', al)
+        ui.text('ריצת התוקף המרכזית', (xr - 30, y + 44), 26, BALL, True, 'rm', al)
         ui.text(f'תוקף רץ ב-{KI["v"]:.0f} קמ״ש', (xr - 30, y + 102), 44, WHITE, True, 'rm', al)
         c0, c1, dg = KI['green']; _, _, dr = KI['red']
         lines = [f'באותן שתי שניות מרכז ההגנה זז {dg:.1f} מ׳ {dir_word(c1[0] - c0[0], c1[1] - c0[1]) if c0 and c1 else ""}',
