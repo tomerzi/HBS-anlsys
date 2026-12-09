@@ -104,6 +104,14 @@ valid בוחר הגדרות (עומק העצים, הסף של "אין כדור")
 1. להריץ על כל 65 הקטעים ולתייג מדגם חדש שלא נראה, כדי לקבל בדיקה בלתי תלויה גדולה יותר מ-test.
 2. להעביר את המשקלים של הפריימים הקשים לרשת הפיקסלים (`ballnet/train_multi.py`), כי הטעויות שנשארו הן פריימים שהגלאי לא ראה בהם את הכדור.
 
+## הגלאי מחפש רק סביב הכדור הקודם (`ballnet/train_window.py`, Kaggle)
+ממשיך לאמן את הרשת הקיימת (`claude_runpod/multi/runpod_run/best.pt`) על התיוגים המאושרים בלבד (`trust = human`, ועוד תשובות הרצפים מ-`data/label_meta.csv`), עם אותו פיצול train / valid / test ואותם משקלים לפריימים הקשים.
+הרשת רואה רק חלון של 384x384 פיקסלים ברזולוציה מלאה סביב המקום שבו הכדור היה, לא את כל הפריים, ומתאמנת גם על חלונות סביב מועמד שגוי (כדור רזרבי, גרב).
+הדוח משווה: לפני (הרשת הקיימת על כל הפריים ב-960 פיקסלים), הרשת הקיימת בחלון בלי אימון, ואחרי.
+`--track` כותב `window_cands.json`: עד 3 מועמדים לכל פריים ב-65 הקטעים, רק סביב המקום האחרון של הכדור.
+הרצה: `ballnet/kaggle_train_window.py` בקרנל Kaggle עם GPU ואינטרנט, והדאטה-סט `tomerzi331/hbs-analyze`. קודם `SMOKE = True`.
+בדיקה מקומית על המעבד, על הקליפ שבריפו: `python ballnet/train_window.py --video claude_runpod/ball_physics_videos/physics1_long_ball_then_passes_0h07m27s_raw.mp4 --video-t0 447.447 --smoke --track`.
+
 ## הרצה
 ```bash
 pip install scikit-learn joblib numpy
