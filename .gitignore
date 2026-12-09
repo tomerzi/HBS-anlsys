@@ -5,3 +5,4 @@ tools/funnel_check/page_*.html
 *.part
 ball_search/model.joblib
 ball_search/tracks.json
+ball_search/data/tune_trials.jsonl

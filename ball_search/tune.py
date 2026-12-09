@@ -57,6 +57,30 @@ def evaluate(P):
     return r
 
 
+DONE = os.path.join(C.HERE, 'data', 'tune_trials.jsonl')     # every finished trial, so a restart resumes
+
+
+def done():
+    D = {}
+    if os.path.exists(DONE):
+        for line in open(DONE):
+            try:
+                x = json.loads(line); D[json.dumps(x['P'], sort_keys=True)] = {k: tuple(v) for k, v in x['r'].items()}
+            except Exception:
+                pass
+    return D
+
+
+def evaluate_saved(P):
+    k = json.dumps(P, sort_keys=True); D = done()
+    if k in D:
+        return D[k]
+    r = evaluate(P)
+    with open(DONE, 'a') as fh:
+        fh.write(json.dumps(dict(P=P, r=r)) + '\n')
+    return r
+
+
 def pct(r, k):
     a, n = r.get(k, (0, 0))
     return 100.0 * a / n if n else float('nan')
@@ -66,7 +90,7 @@ def main():
     L = []
     say = lambda *a: (print(time.strftime('%H:%M:%S'), *a, flush=True), L.append(' '.join(str(v) for v in a)))
     init(); P = dict(K.P0); t0 = time.time()
-    base = evaluate(P); best = base[ 'train'][0]
+    base = evaluate_saved(P); best = base['train'][0]
     say(f'start (hand-picked settings): train {pct(base, "train"):.1f}%  valid {pct(base, "valid"):.1f}%   [{time.time() - t0:.0f} s]')
     trials = [(dict(P), base)]
     with mp.get_context('fork').Pool(2, initializer=lambda: None) as pool:     # workers inherit the warm score cache
@@ -74,7 +98,7 @@ def main():
             changed = False
             for name, values in GRID.items():
                 cands = [dict(P, **{name: v}) for v in values if v != P[name]]
-                res = pool.map(evaluate, cands)
+                res = pool.map(evaluate_saved, cands)
                 trials += list(zip(cands, res))
                 for q, r in zip(cands, res):
                     say(f'  pass {rnd}  {name}={q[name]!s:6s} train {pct(r, "train"):5.1f}%  valid {pct(r, "valid"):5.1f}%')
@@ -84,8 +108,8 @@ def main():
                     say(f'  -> keep {name}={P[name]}  (train {pct(res[top], "train"):.1f}%)')
             if not changed:
                 break
-        final = pool.apply(evaluate, (P,))
-        rs = pool.map(evaluate, [dict(P, restart=v) for v in (0.0, 4.0, 8.0)])
+        final = pool.apply(evaluate_saved, (P,))
+        rs = pool.map(evaluate_saved, [dict(P, restart=v) for v in (0.0, 4.0, 8.0)])
     say('\nfitted settings: ' + json.dumps({k: P[k] for k in GRID}))
     say('\nagreement with the hand labels (within %.0f px, or "no ball" where you saw none):' % K.TRACK_HIT)
     say(f"{'':38s}{'hand-picked':>13s}{'fitted':>10s}")
