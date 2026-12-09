@@ -577,72 +577,138 @@ def page_numbers(last, f, ev, ball):
         ui.card((CW // 2 - w // 2, y, CW // 2 + w // 2, y + 110), fill=(*BALL, ak), r=55)
         ui.text('והסיום: הכדור חוצה את קו השער בגובה המשקוף, כ-2.4 מטר', (CW // 2, y + 55), 40, INK, True, 'mm', ak)
     ag = int(255 * ease((f - 0.55) / 0.2))
-    ui.text('כל המספרים הם ' + EST, (CW // 2, 1100), 30, EST_C, False, 'mm', ag)
+    ui.text(EST, (CW // 2, 1100), 30, EST_C, False, 'mm', ag)
     ui.text('הכדור: תיוג ידני ופיזיקה  ·  השחקנים: זיהוי אוטומטי בכל פריים  ·  HBS-anlsys', (CW // 2, 1160), 26,
             MUTED, False, 'mm', ag)
     return ui.done()
 
 
-def page_where(last, A, f):
+def cell_counts(pts, n):
+    """Average number of points in each of the 4 x 5 squares per analysed frame."""
+    S = dm.cell_shares(pts) * len(pts)
+    return S / max(n, 1)
+
+
+def grid_frame(ui, P, a, row_x):
+    """Named rows on the right of the pitch, named columns above it."""
+    for d0, d1, name in dm.ROWS:
+        y = (P.px(0, max(d0, D0))[1] + P.px(0, d1)[1]) // 2
+        ui.text(name, (row_x, y), 24, (206, 212, 220), True, 'rm', a)
+    for u0, u1, name in dm.COLS:
+        x = (P.px(u1, 0)[0] + P.px(u0, 0)[0]) // 2
+        ui.text(name, (x, P.oy - 24), 21, (176, 184, 196), False, 'mm', a)
+
+
+def grid_lines(img, P):
+    for d0, _, _ in dm.ROWS[1:]:
+        cv2.line(img, P.px(U1, d0), P.px(U0, d0), (120, 136, 132), 2, cv2.LINE_AA)
+    for u0, _, _ in dm.COLS[:-1]:
+        cv2.line(img, P.px(u0, D0), P.px(u0, D1), (120, 136, 132), 2, cv2.LINE_AA)
+
+
+def page_where(last, A, ev, f):
     img = page_bg(last)
-    s = (CW - 120 - 2 * 44) / 3 / (U1 - U0); pw = int((U1 - U0) * s)
-    xs = [60 + k * (pw + 44) for k in range(3)][::-1]
-    pitches = [dm.Pitch(x, 250, s) for x in xs]
+    s = 14.0; pw, ph = int((U1 - U0) * s), int((D1 - D0) * s)
+    oy = 350
+    PR = dm.Pitch(CW - 60 - 170 - pw, oy, s)                 # right: who had more players where
+    PL = dm.Pitch(PR.ox - 70 - 170 - pw, oy, s)              # left: where the ball was
     US = dm.cell_unseen(A['unseen'])
-    data = [(A['red'], RED, 'אדום', 'איפה השחקנים האדומים בילו את הזמן'),
-            (A['green'], GREEN, 'ירוק', 'איפה השחקנים הירוקים בילו את הזמן'),
-            (A['ball'], BALL, 'הכדור', 'איפה הכדור היה')]
-    shares = [dm.cell_shares(p) for p, *_ in data]
-    for k, (P, S, (pts, col, name, sub)) in enumerate(zip(pitches, shares, data)):
-        fk = f - 0.08 * k
-        cv2.rectangle(img, (P.ox - 8, P.oy - 8), (P.ox + P.pw + 8, P.oy + P.ph + 8), bgr((24, 30, 40)), -1)
+    n = A.get('nframes') or 1
+    R, G = cell_counts(A['red'], n), cell_counts(A['green'], n)
+    BS = dm.cell_shares(A['ball'])
+    for P in (PR, PL):
+        cv2.rectangle(img, (P.ox - 10, P.oy - 10), (P.ox + P.pw + 10, P.oy + P.ph + 10), bgr((24, 30, 40)), -1)
         P.grass(img)
-        dm.heat_grid(img, None, P, S, US, col, 255, fk)
-        P.unseen(img, P.mask_from_grid(A['unseen']) > 0.5); P.lines(img)
-        for d0, _, _ in dm.ROWS[1:]:
-            cv2.line(img, P.px(U1, d0), P.px(U0, d0), (90, 104, 100), 1, cv2.LINE_AA)
-        for u0, _, _ in dm.COLS[:-1]:
-            cv2.line(img, P.px(u0, D0), P.px(u0, D1), (90, 104, 100), 1, cv2.LINE_AA)
+    # map 1: each square in the colour of the team that had more players there
+    k_in = ease((f - 0.1) / 0.4)
+    ov = img.copy()
+    for i, (d0, d1, _) in enumerate(dm.ROWS):
+        for j, (u0, u1, _) in enumerate(dm.COLS):
+            r, g = R[i, j], G[i, j]
+            if r + g < 0.05:
+                continue
+            diff = r - g
+            col = GREY if abs(diff) < 0.25 else (RED if diff > 0 else GREEN)
+            k = (0.30 + 0.70 * min(1.0, abs(diff) / 2.0)) * k_in
+            c = np.array(bgr(col), np.float32) * k + np.array(bgr(dm.PITCH_B), np.float32) * (1 - k)
+            p, q = PR.px(u1, max(d0, D0)), PR.px(u0, d1)
+            cv2.rectangle(ov, (p[0] + 2, p[1] + 2), (q[0] - 2, q[1] - 2), tuple(int(v) for v in c), -1)
+    blend(img, ov, 0.9)
+    # map 2: the ball, shaded by time, with its path and the touches
+    dm.heat_grid(img, None, PL, BS, US, BALL, 255, f)
+    for P in (PR, PL):
+        P.unseen(img, P.mask_from_grid(A['unseen']) > 0.5); P.lines(img); grid_lines(img, P)
+    pts = [PL.px(max(U0, min(U1, u)), max(D0, min(D1, d))) for u, d in A['ball']]
+    m = int(len(pts) * min(1.0, max(0.0, (f - 0.25) / 0.45)))
+    if m > 1:
+        cv2.polylines(img, [np.array(pts[:m], np.int32)], False, (255, 255, 255), 3, cv2.LINE_AA)
     ui = UI(img); a = int(255 * ease(f / 0.1))
-    title(ui, 2, 'איפה המהלך התרחש', 'המגרש מחולק ל-20 משבצות. בכל משבצת: אחוז מהזמן שם. צבע חזק יותר = יותר זמן. השער למעלה', a)
-    for k, (P, S, (pts, col, name, sub)) in enumerate(zip(pitches, shares, data)):
-        ak = int(255 * ease((f - 0.08 * k) / 0.2))
-        dm.heat_labels(ui, P, S, US, col, ak, f - 0.08 * k)
-        y0 = P.oy + P.ph + 26; dy = int((1 - back_out((f - 0.1 - 0.08 * k) / 0.25)) * 40)
-        ui.card((P.ox - 8, y0 + dy, P.ox + P.pw + 8, y0 + 190 + dy), fill=(22, 27, 36, ak), r=22)
-        ui.d.rounded_rectangle((P.ox + P.pw - 4, y0 + dy, P.ox + P.pw + 8, y0 + 190 + dy), 5, fill=(*col, ak))
-        ui.text(name, (P.ox + P.pw - 24, y0 + 44 + dy), 44, col, True, 'rm', ak)
-        ui.text(sub, (P.ox + P.pw - 24, y0 + 96 + dy), 25, (196, 202, 210), False, 'rm', ak)
-        ui.text('רוב הזמן: ' + dm.where_most(S), (P.ox + P.pw - 24, y0 + 148 + dy), 32, WHITE, True, 'rm', ak)
-    # time in the key areas, the two teams side by side
-    zones = dm.make_zones_B()
-    tot = lambda pts, fn: 100 * sum(fn(u, d) for u, d in pts) / max(len(pts), 1)
-    inz = lambda u, d: bool(dm.zone_of(u, d, zones)); inb = lambda u, d: abs(u) <= BOX[0] and 0 <= d <= BOX[1]
-    yb = pitches[0].oy + pitches[0].ph + 26 + 190 + 30
-    ak = int(255 * ease((f - 0.3) / 0.2)); dy = int((1 - back_out((f - 0.3) / 0.25)) * 40)
-    ui.card((60, yb + dy, CW - 60, yb + 200 + dy), fill=(22, 27, 36, ak), r=22)
-    ui.text('זמן בשטחים החשובים', (CW - 90, yb + 56 + dy), 34, GOLD, True, 'rm', ak)
-    ui.text('אחוז מזמן השחקנים שנראו', (CW - 90, yb + 104 + dy), 23, MUTED, False, 'rm', ak)
-    for k, (lab, fn, lc) in enumerate([('ברחבה', inb, WHITE), ('באזורי Assist', inz, ZONE)]):
-        xr_ = CW - 560 - k * 980; xl = xr_ - 860
-        ui.text(lab, (xr_, yb + 44 + dy), 28, lc, True, 'rm', ak)
-        for j, (tm, col) in enumerate([('red', RED), ('green', GREEN)]):
-            v = tot(A[tm], fn); yy = yb + 100 + j * 50 + dy
-            ui.d.rounded_rectangle((xl, yy - 13, xr_ - 100, yy + 13), 13, fill=(46, 52, 64, ak))
-            w = int((xr_ - 100 - xl) * v / 100 * ease((f - 0.35) / 0.4))
-            ui.d.rounded_rectangle((xr_ - 100 - w, yy - 13, xr_ - 100, yy + 13), 13, fill=(*col, ak))
-            ui.text(f'{v:.0f}%', (xr_, yy), 30, col, True, 'rm', ak)
-    # colour scale and the honest note
-    ag = int(255 * ease((f - 0.35) / 0.2))
-    ys = CH - 120
-    ui.text('פחות זמן', (CW - 60, ys), 22, MUTED, False, 'rm', ag)
-    for i in range(10):
-        x = CW - 200 - i * 34
-        ui.d.rounded_rectangle((x - 30, ys - 12, x, ys + 12), 5, fill=(*WHITE, int(ag * (0.12 + 0.88 * (i / 9)))))
-    ui.text('יותר זמן', (CW - 200 - 10 * 34 - 12, ys), 22, MUTED, False, 'rm', ag)
-    ui.text('המסגרת הלבנה: המשבצת עם הכי הרבה זמן  ·  "לא נראה" ושטח מקווקו: המצלמה לא ראתה אותם', (60, ys), 22, MUTED,
-            False, 'lm', ag)
-    pill(ui, (60, CH - 60), EST, 22, EST_C, EST_BG, 'lm', (16, 8), alpha=ag, outline=(*EST_C, ag))
+    title(ui, 2, 'איפה המהלך התרחש',
+          'המגרש מחולק ל-20 אזורים עם שם. מימין: איזו קבוצה הייתה עם יותר שחקנים בכל אזור. משמאל: איפה הכדור היה. השער למעלה', a)
+    a2 = int(255 * ease((f - 0.08) / 0.2))
+    for P, head, sub, col in ((PR, 'מי שלט בכל אזור', 'ממוצע השחקנים בכל רגע: אדום למעלה, ירוק למטה', WHITE),
+                              (PL, 'איפה הכדור היה', 'אחוז מהזמן בכל אזור · הקו: מסלול הכדור · עיגול: נגיעה', BALL)):
+        ui.text(head, (P.ox + P.pw + 170, 228), 40, col, True, 'rm', a2)
+        ui.text(sub, (P.ox + P.pw + 170, 276), 24, (196, 202, 210), False, 'rm', a2)
+        grid_frame(ui, P, a2, P.ox + P.pw + 170)
+    a3 = int(255 * ease((f - 0.3) / 0.25))
+    for i, (d0, d1, _) in enumerate(dm.ROWS):
+        for j, (u0, u1, _) in enumerate(dm.COLS):
+            p, q = PR.px(u1, max(d0, D0)), PR.px(u0, d1); cx, cy = (p[0] + q[0]) // 2, (p[1] + q[1]) // 2
+            r, g = R[i, j], G[i, j]
+            if US[i, j] > 0.6 and r + g < 0.05:
+                ui.text('לא נראה', (cx, cy), 18, (150, 158, 170), False, 'mm', a3)
+                continue
+            if r + g < 0.05:
+                continue
+            ui.d.rounded_rectangle((cx - 44, cy - 38, cx + 44, cy + 38), 12, fill=(12, 16, 26, int(a3 * 0.78)))
+            ui.text(f'{r:.1f}', (cx, cy - 17), 28, RED, True, 'mm', a3)
+            ui.text(f'{g:.1f}', (cx, cy + 17), 28, GREEN, True, 'mm', a3)
+    dm.heat_labels(ui, PL, BS, US, BALL, a2, f)
+    for e in ev:
+        if e['kind'] != 'touch' or m <= 1:
+            continue
+        x, y = PL.px(max(U0, min(U1, e['X'])), max(D0, min(D1, e['Y'])))
+        col = TEAM.get(e['team'], WHITE)
+        ui.d.ellipse((x - 13, y - 13, x + 13, y + 13), fill=(*col, a3), outline=(*INK, a3), width=2)
+        ui.text(str(e['n']), (x, y), 15, INK, True, 'mm', a3)
+    # what the maps say, in words
+    cells = [(R[i, j] - G[i, j], i, j) for i in range(len(dm.ROWS)) for j in range(len(dm.COLS)) if R[i, j] + G[i, j] >= 0.05]
+    red_up = sorted((c for c in cells if c[0] >= 0.25), reverse=True)
+    if red_up:
+        _, i, j = red_up[0]
+        f1 = [f'{dm.ROWS[i][2]}, {dm.COLS[j][2]}', f'{R[i, j]:.1f} אדומים מול {G[i, j]:.1f} ירוקים בממוצע',
+              f'עוד {len(red_up) - 1} אזורים כאלה' if len(red_up) > 1 else 'האזור היחיד שבו התוקפים היו יותר']
+    else:
+        f1 = ['בשום אזור', 'הירוקים היו יותר, או שווים, בכל אזור', '']
+    ser = A['series']
+    rb = float(np.mean([s_['red_box'] for s_ in ser])) if ser else 0
+    gb = float(np.mean([s_['green_box'] for s_ in ser])) if ser else 0
+    sh = A.get('at_shot')
+    f2 = [f'{rb:.1f} אדומים מול {gb:.1f} ירוקים', 'בממוצע, לאורך כל המהלך',
+          f'ברגע הבעיטה: {sh["red_box"]} מול {sh["green_box"]}' if sh else '']
+    f3 = ['רוב הזמן: ' + dm.where_most(BS), f'{100 * A["ball_in_box"]:.0f}% מהזמן ברחבה',
+          f'{100 * A["air"]:.0f}% מהזמן באוויר, מעל הראשים']
+    cw = (CW - 120 - 2 * 40) // 3; yc = PR.oy + PR.ph + 50; hc = 230
+    for k, (head, col, lines) in enumerate((('איפה התוקפים היו יותר', RED, f1), ('ברחבה', WHITE, f2),
+                                            ('הכדור', BALL, f3))):
+        ak = int(255 * ease((f - 0.4 - 0.06 * k) / 0.2)); dy = int((1 - back_out((f - 0.4 - 0.06 * k) / 0.25)) * 40)
+        xr = CW - 60 - k * (cw + 40); xl = xr - cw
+        ui.card((xl, yc + dy, xr, yc + hc + dy), fill=(22, 27, 36, ak), r=22)
+        ui.d.rounded_rectangle((xr - 10, yc + dy, xr, yc + hc + dy), 5, fill=(*col, ak))
+        ui.text(head, (xr - 34, yc + 42 + dy), 28, col, True, 'rm', ak)
+        ui.text(lines[0], (xr - 34, yc + 104 + dy), 40, WHITE, True, 'rm', ak)
+        ui.text(lines[1], (xr - 34, yc + 154 + dy), 26, (200, 206, 214), False, 'rm', ak)
+        ui.text(lines[2], (xr - 34, yc + 196 + dy), 26, (200, 206, 214), False, 'rm', ak)
+    ag = int(255 * ease((f - 0.45) / 0.2)); ys = CH - 62
+    x = CW - 60
+    for lab, col in (('יותר אדומים', RED), ('שווה בערך', GREY), ('יותר ירוקים', GREEN)):
+        ui.d.rounded_rectangle((x - 30, ys - 13, x, ys + 13), 6, fill=(*col, ag))
+        ui.text(lab, (x - 42, ys), 22, (206, 212, 220), False, 'rm', ag)
+        x -= 42 + 22 * len(lab) // 2 + 70
+    ui.text('צבע חזק = הפרש גדול', (x, ys), 22, MUTED, False, 'rm', ag)
+    pill(ui, (60, ys), EST + '  ·  השחקנים נספרו רק כשהמצלמה ראתה אותם', 22, EST_C, EST_BG, 'lm', (16, 8), alpha=ag,
+         outline=(*EST_C, ag))
     return ui.done()
 
 
@@ -712,7 +778,7 @@ def page_analyst(last, A, moments, f):
         ui.d.ellipse((xr - 16, yb + 106, xr, yb + 122), fill=(*col, gk))
         ui.text(head, (xr - 28, yb + 114), 29, WHITE, True, 'rm', gk)
         ui.text(sub, (xr - 28, yb + 160), 22, MUTED, False, 'rm', gk)
-    pill(ui, (60, CH - 52), 'כל הערכים הם ' + EST + '  ·  כיוון המבט: מתנוחת הגוף, לא זיהוי פנים', 22, EST_C, EST_BG,
+    pill(ui, (60, CH - 52), EST + '  ·  כיוון המבט: מתנוחת הגוף, לא זיהוי פנים', 22, EST_C, EST_BG,
          'lm', (16, 8), alpha=a, outline=(*EST_C, a))
     return ui.done()
 
@@ -822,7 +888,7 @@ def page_qa(last, A, ev, ball, f):
         lines.append(cur)
         for k, l_ in enumerate(lines[:3]):
             ui.text(l_, (x2 + dx - 110, y1 + 118 + k * 44), 31, WHITE, False, 'rm', ak)
-    pill(ui, (60, CH - 60), 'כל התשובות נשענות על ' + EST, 22, EST_C, EST_BG, 'lm', (16, 8), alpha=a, outline=(*EST_C, a))
+    pill(ui, (60, CH - 60), EST, 22, EST_C, EST_BG, 'lm', (16, 8), alpha=a, outline=(*EST_C, a))
     return ui.done()
 
 
@@ -1105,7 +1171,7 @@ def features_page(last, tiles, f):
         ui.text(tl['name'], (x2 - 22, yt + 40), 34, tl['col'], True, 'rm', ak)
         ui.text('בלי: ' + tl['without'], (x2 - 22, yt + 92), 24, MUTED, False, 'rm', ak)
         ui.text('עם: ' + tl['with'], (x2 - 22, yt + 136), 26, WHITE, True, 'rm', ak)
-    pill(ui, (60, CH - 52), 'כל הערכים הם ' + EST, 22, EST_C, EST_BG, 'lm', (16, 8), alpha=a, outline=(*EST_C, a))
+    pill(ui, (60, CH - 52), EST, 22, EST_C, EST_BG, 'lm', (16, 8), alpha=a, outline=(*EST_C, a))
     return ui.done()
 
 
@@ -1165,6 +1231,7 @@ def main():
         GAZE = gz.build(pickle.load(open(POSE_PKL, 'rb')), dm.PER, lambda tt: dac.state_at(tr, tt), t_start, FPS, ptk.place)
         pickle.dump(GAZE, open(GAZE_PKL, 'wb'))
     A = dm.analyse(Frames if Frames.fr else tr, ball, ev, t_start, t_end)
+    A['nframes'] = len(Frames.fr) or len(tr.fr)
     panel = Panel(ball, ev)
     ctx = dict(tr=tr, ball=ball, ev=ev, panel=panel)
 
@@ -1233,7 +1300,7 @@ def main():
 
     size = (int(round(CW * a.height / CH / 2)) * 2, a.height)
     pages = [(OUTRO_S, lambda last, f: page_numbers(last, f, ev, ball)),
-             (HEAT_S, lambda last, f: page_where(last, A, f)),
+             (HEAT_S, lambda last, f: page_where(last, A, ev, f)),
              (ANALYST_S, lambda last, f: page_analyst(last, A, moments, f)),
              (QA_S, lambda last, f: page_qa(last, A, ev, ball, f))]
     P2 = dm.Pitch(SX + STORY_W + 48, SYV + 40, (CW - 60 - (SX + STORY_W + 48) - 16) / (U1 - U0))

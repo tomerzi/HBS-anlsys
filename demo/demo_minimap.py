@@ -55,7 +55,7 @@ CARD, CARD2 = (16, 20, 28, 220), (26, 31, 41, 255)
 BG = (11, 14, 20)
 TEAM = {'red': RED, 'green': GREEN, 'other': GREY}
 PITCH_A, PITCH_B, LINE = (24, 70, 58), (20, 62, 52), (220, 232, 236)
-EST = 'הערכה: המצלמה דו-ממדית והעולם תלת-ממדי'
+EST = 'המידות הן הערכה ממצלמה יחידה (תמונה דו-ממדית של עולם תלת-ממדי)'
 
 
 def bgr(c):
@@ -683,7 +683,7 @@ def intro(img, f):
         x = W // 2 + 450 - k * 300
         ui.card((x - 130, 620, x + 130, 672), fill=(30, 36, 46, int(a * 0.9)), r=26, outline=(*col, a), width=2)
         ui.text(lab, (x, 646), 24, col, True, 'mm', a)
-    ui.text('כל המיקומים, הגבהים והמהירויות הם ' + EST, (W // 2, 740), 26, EST_C, False, 'mm', a)
+    ui.text(EST, (W // 2, 740), 26, EST_C, False, 'mm', a)
     return ui.done()
 
 
@@ -712,7 +712,7 @@ def outro(img, f, ev, ball):
         ui.text('והסיום: הכדור חוצה את קו השער בגובה המשקוף, כ-2.4 מטר', (W // 2, 645), 34, INK, True,
                 'mm', int(255 * g))
     g = ease((f - 0.5) / 0.25)
-    ui.text('כל המספרים הם ' + EST, (W // 2, 770), 28, EST_C, False, 'mm', int(255 * g))
+    ui.text(EST, (W // 2, 770), 28, EST_C, False, 'mm', int(255 * g))
     ui.text('הכדור: תיוג ידני ופיזיקה  ·  השחקנים: זיהוי אוטומטי  ·  HBS-anlsys', (W // 2, 825), 24, (190, 194, 200), False,
             'mm', int(255 * g))
     return ui.done()
@@ -973,7 +973,7 @@ def page_qa(bg, A, ev, ball, f):
         lines.append(cur)
         for k, ln_ in enumerate(lines[:3]):
             ui.text(ln_, (x2 + dx - 100, y1 + 106 + k * 38), 28, WHITE, False, 'rm', ak)
-    ui.text('כל התשובות נשענות על ' + EST, (W // 2, VH - 30), 22, EST_C, False, 'mm', a)
+    ui.text(EST, (W // 2, VH - 30), 22, EST_C, False, 'mm', a)
     return ui.done()
 
 
@@ -1078,7 +1078,7 @@ def page_analyst(bg, A, ev, ball, mm_shot, f, P=None):
         ui.text(f'צורת ההגנה הירוקה, חציון: רוחב {A["g_width"]:.0f} מטר, עומק {A["g_depth"]:.0f} מטר  ·  '
                 f'הכדור ברחבה {100 * A["ball_in_box"]:.0f}% מהזמן, באזורי Assist {100 * A["ball_in_zone"]:.0f}%',
                 (R, 160), 22, (190, 194, 200), False, 'rm', a)
-    ui.text('כל הערכים הם ' + EST + ': המיקומים, הגבהים והמהירויות משוחזרים ממנה', (L, VH - 30), 21, EST_C, False, 'lm', a)
+    ui.text(EST, (L, VH - 30), 21, EST_C, False, 'lm', a)
     return ui.done()
 
 
