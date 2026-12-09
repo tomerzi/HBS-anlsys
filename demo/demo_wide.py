@@ -492,7 +492,7 @@ class Panel:
             for tg in ('ball', 'rival', 'mate', 'goal', 'away'):
                 if cnt.get(tg) and n:
                     w_ = (bx1 - bx0) * cnt[tg] / n
-                    ui.d.rounded_rectangle((xx - w_ + 2, yy - 11, xx, yy + 11), 6, fill=(*LOOK_COL[tg], 255))
+                    ui.d.rounded_rectangle((min(xx - w_ + 2, xx - 1), yy - 11, xx, yy + 11), 6, fill=(*LOOK_COL[tg], 255))
                     if w_ > 26:
                         ui.text(str(cnt[tg]), (xx - w_ / 2, yy), 16, INK, True, 'mm')
                     xx -= w_
@@ -816,9 +816,9 @@ def page_gaze(last, G, gmap, f):
         ui.d.rounded_rectangle((bx0, by - 22, bx1, by + 22), 14, fill=(34, 40, 52, al))
         for tg in ('ball', 'rival', 'mate', 'goal', 'away'):
             w_ = (bx1 - bx0) * cnt.get(tg, 0) / n * ease((f - 0.2) / 0.3)
-            if w_ <= 1:
+            if w_ <= 4:
                 continue
-            ui.d.rounded_rectangle((xx - w_ + 2, by - 22, xx, by + 22), 8, fill=(*LOOK_COL[tg], al))
+            ui.d.rounded_rectangle((min(xx - w_ + 2, xx - 1), by - 22, xx, by + 22), 8, fill=(*LOOK_COL[tg], al))
             if w_ > 60:
                 ui.text(f'{100 * cnt.get(tg, 0) / n:.0f}%', (xx - w_ / 2, by), 22, INK, True, 'mm', al)
             xx -= w_
