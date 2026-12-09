@@ -15,7 +15,33 @@ from scipy.optimize import linear_sum_assignment
 
 SC = 1920 / 1280            # clip pixels -> picture pixels
 MAX_GAP = 15                # frames (0.5 s) a track may be unseen and still be filled in
-MIN_LEN = 10                # frames: shorter tracks are noise
+MIN_LEN = 10                # frames: shorter tracks are noise (unless the VLM saw them twice)
+STITCH = 30                 # frames: a track that ends may be continued by one that starts this soon after
+TILE_Y = (308, 411)         # the VLM's tile edges (rows of 720 px: 0-411 and 308-720), where a person can be cut
+SEEN_GAP = 3                # frames: a gap this short between sightings (the VLM runs every 3rd frame) counts as seen
+
+
+def merge_vlm(arr):
+    """VLM boxes (x1, y1, x2, y2, conf) from overlapping tiles: drop boxes inside others, join a person cut at a tile edge."""
+    bs = [list(map(float, b[:4])) for b in arr]
+    changed = True
+    while changed:
+        changed = False
+        for i in range(len(bs)):
+            for j in range(len(bs)):
+                if i == j:
+                    continue
+                a, b = bs[i], bs[j]
+                xo = max(0, min(a[2], b[2]) - max(a[0], b[0])) / max(min(a[2] - a[0], b[2] - b[0]), 1e-6)
+                gap = max(a[1], b[1]) - min(a[3], b[3])
+                u = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]
+                if inside(a, b) > 0.7 or iou(a, b) > 0.5 or (xo > 0.6 and -6 < gap < 8 and (u[3] - u[1]) < 4.5 * (u[2] - u[0]) and
+                                                                  any(abs(e - y) < 6 for e in (min(a[3], b[3]), max(a[1], b[1])) for y in TILE_Y)):
+                    bs[j] = u if not inside(a, b) > 0.7 else b
+                    del bs[i]; changed = True; break
+            if changed:
+                break
+    return bs
 
 
 def iou(a, b):
@@ -52,7 +78,7 @@ def shirt(img, box):
     return v
 
 
-def build(video, dets, t_start, fps, state_at, U=(-38, 38), D=(-4, 70)):
+def build(video, dets, t_start, fps, state_at, U=(-38, 38), D=(-4, 70), vlm=None):
     """Returns per frame k a list of (tid, team, u, d, box, seen) and the tracks."""
     cap = cv2.VideoCapture(video)
     obs = []                                   # per frame: list of dict(u, d, box, team_hint, feat)
@@ -66,7 +92,10 @@ def build(video, dets, t_start, fps, state_at, U=(-38, 38), D=(-4, 70)):
         I2W = np.linalg.inv(st['W2I'])
         old = [(tm, box) for _, tm, u, d, box in st['players']]
         cur = []
-        for x1, y1, x2, y2, conf, _ in arr:
+        vb = merge_vlm(vlm[k]) if vlm and k in vlm else []
+        src = [(b, 0.9, True) for b in vb]
+        src += [(a[:4], a[4], False) for a in arr if all(iou(a[:4], b) < 0.3 and inside(a[:4], b) < 0.6 for b in vb)]
+        for (x1, y1, x2, y2), conf, isv in src:
             box = [x1 * SC, y1 * SC, x2 * SC, y2 * SC]
             if box[3] - box[1] < 22:
                 continue
@@ -75,12 +104,13 @@ def build(video, dets, t_start, fps, state_at, U=(-38, 38), D=(-4, 70)):
                 continue
             hint = max(((iou(box, ob), tm) for tm, ob in old), default=(0, None))
             cur.append(dict(u=u, d=d, box=box, conf=float(conf), hint=hint[1] if hint[0] > 0.3 else None,
-                            feat=shirt(img, box)))
-        # two boxes on one player: keep the surer one
-        cur.sort(key=lambda o: -(o['box'][3] - o['box'][1]))        # tallest first: whole bodies beat parts
+                            feat=shirt(img, box), vlm=isv))
+        # two boxes on one player: keep the surer one (the VLM's boxes first: it separates players standing close)
+        cur.sort(key=lambda o: (not o['vlm'], -(o['box'][3] - o['box'][1])))
         keep = []
         for o in cur:
-            if all(iou(o['box'], q['box']) < 0.5 and inside(o['box'], q['box']) < 0.6 and not same_spot(o, q) for q in keep):
+            if all(iou(o['box'], q['box']) < 0.5 and inside(o['box'], q['box']) < 0.6 and
+                   (o['vlm'] and q['vlm'] or not same_spot(o, q)) for q in keep):
                 keep.append(o)
         obs.append(keep)
     # tracking on the pitch
@@ -114,9 +144,35 @@ def build(video, dets, t_start, fps, state_at, U=(-38, 38), D=(-4, 70)):
         else:
             new = cur
         for o in new:
-            tk = dict(id=len(tracks), k=[], u=[], d=[], box=[], votes={}, feats=[])
+            tk = dict(id=len(tracks), k=[], u=[], d=[], box=[], votes={}, feats=[], nv=0)
             add(tk, k, o); tracks.append(tk); live.append(tk)
-    tracks = [tk for tk in tracks if len(tk['k']) >= MIN_LEN]
+    # stitch: a track that ends, continued by one that starts soon after, close enough for a run
+    tracks.sort(key=lambda tk: tk['k'][0])
+    for tk in tracks:
+        tk['alive'] = True
+    for b in tracks:
+        best = None
+        for a in tracks:
+            if a is b or not a['alive'] or a['k'][-1] >= b['k'][0] or b['k'][0] - a['k'][-1] > STITCH:
+                continue
+            gap = b['k'][0] - a['k'][-1]
+            dist = math.hypot(b['u'][0] - a['u'][-1], b['d'][0] - a['d'][-1])
+            if dist > 1.0 + 7.0 * gap / 30:
+                continue
+            va, vb_ = a['votes'], b['votes']
+            if va and vb_ and max(va, key=va.get) != max(vb_, key=vb_.get):
+                continue
+            if best is None or dist < best[0]:
+                best = (dist, a)
+        if best:
+            a = best[1]
+            for kk, u, d, bx in zip(b['k'], b['u'], b['d'], b['box']):
+                a['k'].append(kk); a['u'].append(u); a['d'].append(d); a['box'].append(bx)
+            for t_, n_ in b['votes'].items():
+                a['votes'][t_] = a['votes'].get(t_, 0) + n_
+            a['feats'] = (a['feats'] + b['feats'])[:60]; a['nv'] += b['nv']
+            b['alive'] = False
+    tracks = [tk for tk in tracks if tk['alive'] and (len(tk['k']) >= MIN_LEN or tk['nv'] >= 2)]
     # team: vote of overlapping match-file players, else nearest shirt colour
     lab = [(f, max(tk['votes'], key=tk['votes'].get)) for tk in tracks if tk['votes'] for f in tk['feats']]
     if lab:
@@ -145,15 +201,19 @@ def build(video, dets, t_start, fps, state_at, U=(-38, 38), D=(-4, 70)):
             U_ = np.convolve(np.pad(U_, 2, mode='edge'), k5, 'valid'); D_ = np.convolve(np.pad(D_, 2, mode='edge'), k5, 'valid')
         W_, H_ = np.interp(full, ks, ws), np.interp(full, ks, hs)
         seen = dict(zip(tk['k'], tk['box']))
+        near = set(tk['k'])                              # short gaps between sightings count as seen
+        for a, b in zip(ks, ks[1:]):
+            if b - a <= SEEN_GAP:
+                near.update(range(a, b))
         ok = np.ones(len(full), bool)                    # a gap is filled only if the jump across it is a run
         for a, b in zip(range(len(ks) - 1), range(1, len(ks))):
             gap = ks[b] - ks[a]
-            if gap > 1 and math.hypot(us[b] - us[a], ds[b] - ds[a]) / (gap / 30) > 8.0:
+            if gap > 1 and math.hypot(us[b] - us[a], ds[b] - ds[a]) / (gap / 30) > 8.0 + 15.0 / gap:
                 ok[ks[a] + 1 - ks[0]:ks[b] - ks[0]] = False
         for kk, u, d, w, h, good in zip(full, U_, D_, W_, H_, ok):
             if not good:
                 continue
-            per[kk].append((tk['id'], tk['team'], float(u), float(d), seen.get(kk), (float(w), float(h)), kk in seen))
+            per[kk].append((tk['id'], tk['team'], float(u), float(d), seen.get(kk), (float(w), float(h)), kk in near))
     # a filled-in player where a seen one already stands is the same player twice: drop it
     for k, P in enumerate(per):
         keep = [p for p in P if p[6]]
@@ -171,6 +231,7 @@ def build(video, dets, t_start, fps, state_at, U=(-38, 38), D=(-4, 70)):
 
 def add(tk, k, o):
     tk['k'].append(k); tk['u'].append(o['u']); tk['d'].append(o['d']); tk['box'].append(o['box'])
+    tk['nv'] += o.get('vlm', False)
     if o['hint']:
         tk['votes'][o['hint']] = tk['votes'].get(o['hint'], 0) + 1
     if o['feat'] is not None and len(tk['feats']) < 40:
