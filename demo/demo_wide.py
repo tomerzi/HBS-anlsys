@@ -122,6 +122,21 @@ def state(tr, ball, ev, t):
     return st
 
 
+def role(tm, u, d):
+    """Who a pawn without a team is.  Checked by eye (a VLM pass over crops of every such player): the one in front
+    of the goal is the defending goalkeeper, the one past the touchline carries a flag, the rest is the referee."""
+    if tm != 'other':
+        return tm
+    if d < 6 and abs(u) < 9:
+        return 'gk'
+    if abs(u) > 33.5:
+        return 'line'
+    return 'ref'
+
+
+ROLE_TXT = {'gk': 'שוער', 'line': 'עוזר שופט', 'ref': 'שופט'}
+
+
 def cone_pts(u, d, v, radius, n=9):
     """The vision cone of a player on the pitch: apex at the feet, an arc of CONE_DEG each side."""
     a0 = math.atan2(v[1], v[0]); pts = [(u, d)]
@@ -1370,7 +1385,7 @@ def board_frame(t, beats, bi, fz, ctx, B):
             if tid in bl:
                 cv2.circle(layer, P.px(u, d), int((1.5 + 0.3 * pulse) * db.TEX_S), bgr(RED), 4, cv2.LINE_AA)
     B.ground(cam, layer, img)
-    ui_marks = []
+    ui_marks = []; role_marks = []
     if st:
         items = []
         for tid, tm, u, d, _ in st['players']:
@@ -1386,7 +1401,10 @@ def board_frame(t, beats, bi, fz, ctx, B):
         for it in sorted(items, key=lambda q: -q[0]):
             if it[1] == 'p':
                 _, _, tid, tm, x0, y0, h = it
-                spr = (B.sprites_hi if tid == st['holder'] else B.sprites)[tm]
+                rl = role(tm, *next((q[2], q[3]) for q in st['players'] if q[0] == tid))
+                spr = (B.sprites_hi if tid == st['holder'] else B.sprites)[tm] if rl in ('red', 'green', 'line') else B.sprites[rl]
+                if rl in ROLE_TXT:
+                    role_marks.append((x0, y0 - h * 1.1, ROLE_TXT[rl], rl))
                 db.paste(img, spr, x0, y0 + h * (45 / 320) / (275 / 320), h / (275 / 320))
                 if tid in bl:
                     ui_marks.append((x0, y0 - h * 1.05 / (275 / 320) * (275 / 320) - 10))
@@ -1415,6 +1433,8 @@ def board_frame(t, beats, bi, fz, ctx, B):
                 hc = cam.px(u, d, db.PAWN_H * 0.9)
                 ui.d.line((hc, (int(hc[0] + (bc[0] - hc[0]) * k), int(hc[1] + (bc[1] - hc[1]) * k))),
                           fill=(*BALL, 170), width=3)
+    for x, y, txt, rl in role_marks:
+        pill(ui, (int(x), int(y)), txt, 18, WHITE, db.GK_COL if rl == 'gk' else (60, 66, 78), 'mb', (10, 5), alpha=220)
     for x, y in ui_marks:
         pill(ui, (int(x), int(y)), 'אף מגן לא רואה אותו', 20, WHITE, RED, 'mb', (12, 6), alpha=int(200 + 55 * pulse))
     for e in ev:
@@ -2177,8 +2197,8 @@ def build_kick(frames_at, tr, ball, ev):
         im, kn = kick_tile(frames_at(k), R_['good'][k], R_['ids'], ball_px(k) if k <= kc + 1 else None, size)
         tiles.append(dict(img=im, name=name, knee=kn, knee_deg=S[k]['knee'], sub=subs[name]))
     leg = 'שמאל' if R_['kick'] == 'L' else 'ימין'
-    cards = [('הרגל הבועטת', leg, 'הקרסול שפוגש את הכדור, בשלד', WHITE),
-             ('החלק ברגל', part, why, BALL),
+    cards = [('הרגל הבועטת', leg, 'לפי השלד; רגל התמיכה ננעצת ממש ליד הכדור', WHITE),
+             ('החלק ברגל (הוסק מהכדור)', part, why + '. בסרטון עצמו הרגל מטושטשת מדי', BALL),
              ('כוח ממוצע במגע', f'{R_["force"]:.0f} ניוטון', f'כמו משקל של {R_["force"] / 9.81:.0f} ק״ג, למשך כ-10 אלפיות שנייה', RED),
              ('מהירות כף הרגל', f'{3.6 * R_["foot_speed"]:.0f} קמ״ש',
               f'הכדור יצא מהר ממנה: {SHOT["kmh"]:.0f} קמ״ש, {SHOT["launch"]:.0f}° מעל הדשא', GREEN)]

@@ -33,6 +33,9 @@ def _shade(rgba, col, light=(-0.55, -0.35)):
     return out
 
 
+GK_COL = (10, 120, 96)                                   # the defending goalkeeper: a darker green
+
+
 def pawn_sprite(col, hi=None, scale=4):
     """A board-game pawn: a wide base, a waisted body, a collar and a round head.  RGBA, 200 x 320 at scale 1."""
     W, H = 200 * scale, 320 * scale
@@ -138,6 +141,7 @@ class Board:
         self.P.grass(tex)
         self.tex = tex
         self.sprites = {k: pawn_sprite(c) for k, c in (('red', RED), ('green', GREEN), ('other', (120, 128, 140)))}
+        self.sprites['gk'] = pawn_sprite(GK_COL); self.sprites['ref'] = pawn_sprite((52, 56, 66))
         self.sprites_hi = {k: pawn_sprite(c, hi=BALL) for k, c in (('red', RED), ('green', GREEN), ('other', (120, 128, 140)))}
         self.ball = ball_sprite()
 
