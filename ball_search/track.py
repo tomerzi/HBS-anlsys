@@ -60,6 +60,8 @@ P0 = dict(
     park=1,            # drop candidates parked outside the lines
     park_n=PARK_N,
     seed=1,            # a stretch that follows another continues from its ball
+    start_win=10 ** 9, # frames from the start of a stretch (without a seed) in which the whole picture may be searched;
+                       # after that a ball is looked for only around the previous one (10**9 = anywhere, the old behaviour)
     restart=-1.0,      # < 0: never start a new chain after the first (the rule: look only around the last ball);
                        # >= 0: a new chain may start anywhere after the old one ended, at this cost
 )
@@ -162,6 +164,7 @@ def track(s, M, I2W, REF, seed=None, P=None):
             g = proj(I2W[i], xy) if ok else np.full((len(xy), 2), np.nan)
             ref[i] = proj(REF @ I2W[i], xy) if ok else np.full((len(xy), 2), np.nan)
             out_line[i] = lines_of(g) if ok else np.zeros((len(xy), 3), bool); band[i] = bands_of(g) if ok else np.zeros((len(xy), 3), bool)
+    first = next((i for i in range(n) if Cs[i]), None)  # first frame of the stretch with a candidate
     ended = -np.inf                                    # best chain that ended more than MAX_GAP frames ago (for restart)
     for i in range(n):
         c = Cs[i]
@@ -171,9 +174,12 @@ def track(s, M, I2W, REF, seed=None, P=None):
         if not c:
             continue
         start, ret = _far_ret(M, c); start = start + P['b_start']; ret = ret + P['b_ret']
-        if not pre or i < pre:                           # with a seed, a chain may start only on the seed's ball
+        if pre and i < pre:                              # with a seed, a chain may start only on the seed's ball
             for j in range(len(c)):
-                best[i][j] = start[j] if not pre else 0.0
+                best[i][j] = 0.0
+        elif not pre and first is not None and i < first + P['start_win']:
+            for j in range(len(c)):                      # no seed: the whole picture, only at the start of the stretch
+                best[i][j] = start[j]
         elif P['restart'] >= 0 and np.isfinite(ended):   # a new chain, anywhere, after the old one ended
             for j in range(len(c)):
                 best[i][j] = ended - P['restart'] + start[j]

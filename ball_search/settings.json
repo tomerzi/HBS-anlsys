@@ -10,9 +10,11 @@
   "fill": 5,
   "park": 1,
   "park_n": 10,
-  "seed": 1
+  "seed": 1,
+  "start_win": 3
  },
  "train": 86.144578313253,
  "valid": 91.04477611940298,
- "test": 89.26829268292683
+ "test": 89.26829268292683,
+ "note": "start_win=3 added on 9.12: the whole picture is searched only in the first 3 frames of a stretch that does not continue from the one before; the match with the hand labels did not change (train 86.1, valid 91.0, test 89.3). start_win=1: train 85.3, valid 91.0, test 89.8."
 }
