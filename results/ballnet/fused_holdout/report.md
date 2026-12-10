@@ -1,10 +1,10 @@
 # Fused ball tracker (held-out labels only)
 
-44111 analysed frames in play (10 fps), 954 hand-labelled anchor frames.
+59219 analysed frames in play (10 fps), 954 hand-labelled anchor frames.
 
-States: detected 24770, out 8331, predicted 5191, lost 3568, held 1369, label 882
+States: detected 34003, out 10165, predicted 7359, lost 5134, held 1676, label 882
 
-Implausible steps (> 150 px in 0.1 s after camera compensation, no hand label involved): 3
+Implausible steps (> 150 px in 0.1 s after camera compensation, no hand label involved): 5
 
 | labels | method | ball frames hit | no-ball frames right |
 |---|---|---|---|
