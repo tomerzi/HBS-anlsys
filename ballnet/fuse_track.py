@@ -116,7 +116,8 @@ REACH_M = 3.0                 # m added to the reach (detection noise, ball in t
 WALK = 8.0                    # m/s: a player carrying the used ball back to the line
 BEYOND_M = 2.0                # m beyond a line = out, BEYOND_N positions in a row (line calibration is off by up to ~2 m)
 BEYOND_N = 3
-OUT_MAX = 300                 # frames (30 s) out without a restart: the normal restart rules apply again
+BACK_IN_CONF = float(os.environ.get('BACK_IN_CONF', 0.5))  # strong box well inside the lines ends an 'out'
+OUT_MAX = 300                # frames (30 s) out without a restart: the normal restart rules apply again
 STILL_M, STILL_N = 0.5, 3     # a restart ball lies still (< 0.5 m) for 3 frames
 AIR_STEP, AIR_RMAX, AIR_MISS, AIR_COST = 15.0, 150.0, 25, 1.0   # air mode: window +15 px per unseen frame, 2.5 s
 SPEED_R = 0.4                 # search window grows by 0.4 x the ball's speed (px per frame)
@@ -331,6 +332,9 @@ def track(frames, anchors):
                         start(h, i, cx, cy, cf, st)
                     elif dm is not None and dm <= THROW * ds + 2.0 and not beyond(f, cx, cy) and cf >= BIRTH_CONF:
                         start(h, i, cx, cy, cf, st, extra=BIRTH / 2)
+                    # D: a strong moving box well inside the lines = the ball is back in play anywhere
+                    elif cf >= BACK_IN_CONF and not still and line_of(f, cx, cy) is None:
+                        start(h, i, cx, cy, cf, st, extra=BIRTH)
                     continue
                 # lost (or a cut): a new start only where the ball could physically have travelled
                 if h.seen_k is not None and not gap:
